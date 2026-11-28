@@ -363,8 +363,13 @@ GlassOutline row), the changelog sync's empty state committed (tweb's
 upstream entries were stale build leftovers), exteraGram pinned in
 `.research/exteraGram` at `b4d852f4` as the `.extera` contract reference
 (Sources updated; read-only, no copying), typecheck + production build +
-bundle checks green — `dist/` is the beta 1 artifact. The deploy itself
-belongs to the user's Cloudflare account (CF Pages Git integration or
-`wrangler pages deploy dist`); the routes and settings are recorded in
-progress.md packet 098. Next concrete action: the user connects hosting;
-afterwards verify the deployed app boots and note the live URL here.
+bundle checks green — `dist/` is the beta 1 artifact. **Beta 1 is live at
+https://exterayond.pages.dev** (the `exterayond` Pages project, Personal
+account): the dashboard's git-connected build kept failing with
+Cloudflare's transient "internal error" before any build command ran, so
+the built `dist/` went up as a direct upload (wrangler 4.169.0, 1444 files
+in 44.5 s), which coexists with the git integration. Verified from a
+browser without an account: the app boots, the night-theme login page
+renders and the QR-login canvas loads. Authenticated checks remain the
+user's. The CF git build may still be retried for auto-deploys later;
+direct upload is the working path meanwhile.

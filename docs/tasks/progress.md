@@ -4330,11 +4330,20 @@ pinned source for app behavior. Read only — no code is copied.
 chunks, no miscompiled defaults, no lost string literals). `dist/` is 61 MB
 and is the beta 1 artifact for upload.
 
-**Hosting.** Per the user's direction the build is hosted on Cloudflare;
-the deploy step belongs to the user's Cloudflare account. Recorded routes:
-CF Pages Git integration on `vxrn0/exterayond` (build command
-`node src/scripts/generate_changelog.js && pnpm exec vite build`, output
-`dist`, env `NODE_VERSION=24`, `PNPM_VERSION=11.16.0`) — every push to main
-auto-deploys; or direct upload via `wrangler pages deploy dist` with the
-user's own wrangler auth. No tags, package.json version untouched, per the
-user's instruction.
+**Hosting.** Per the user's direction the build is hosted on Cloudflare.
+The dashboard's git-connected Pages build failed with Cloudflare's own
+"Failed: an internal error occurred" right after the clone, before any
+build command ran (transient per their community threads: retry, then
+disable build caching, then support). The deploy went through wrangler
+instead: the `exterayond` project already existed in the user's Personal
+account (dashboard-created), and the built `dist/` was uploaded directly
+(wrangler 4.169.0, `CLOUDFLARE_ACCOUNT_ID` picked from the account list,
+1444 files in 44.5 s). **Live at https://exterayond.pages.dev.** Verified
+from a browser without an account: root serves the app (`<title>exterayond`),
+SPA fallback works, hashed chunks load, the night-theme login page renders
+and the QR-login canvas appears after the MTProto handshake. Authenticated
+checks remain the user's. Git integration may be retried later for
+auto-deploys (build command `node src/scripts/generate_changelog.js &&
+pnpm exec vite build`, output `dist`, env `NODE_VERSION=24`,
+`PNPM_VERSION=11.16.0`); direct uploads coexist with it. No tags,
+package.json version untouched, per the user's instruction.
