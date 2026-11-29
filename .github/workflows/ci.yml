@@ -30,3 +30,10 @@ jobs:
         run: pnpm run typecheck
       - name: Unit tests
         run: pnpm test --run
+        env:
+          # * the non-secret transport build flags the local .env carries; the
+          # * credentials stay out of the repo and are not needed by tests
+          VITE_MTPROTO_WORKER: "1"
+          VITE_MTPROTO_AUTO: "1"
+          VITE_MTPROTO_HAS_HTTP: "1"
+          VITE_MTPROTO_HAS_WS: "1"
