@@ -363,13 +363,18 @@ GlassOutline row), the changelog sync's empty state committed (tweb's
 upstream entries were stale build leftovers), exteraGram pinned in
 `.research/exteraGram` at `b4d852f4` as the `.extera` contract reference
 (Sources updated; read-only, no copying), typecheck + production build +
-bundle checks green — `dist/` is the beta 1 artifact. **Beta 1 is live at
+bundle checks green — `dist/` is the beta 1 artifact. **Beta 1 (dist-only
+upload) broke for fresh visitors and is superseded: beta 2 is live at
 https://exterayond.pages.dev** (the `exterayond` Pages project, Personal
-account): the dashboard's git-connected build kept failing with
-Cloudflare's transient "internal error" before any build command ran, so
-the built `dist/` went up as a direct upload (wrangler 4.169.0, 1444 files
-in 44.5 s), which coexists with the git integration. Verified from a
-browser without an account: the app boots, the night-theme login page
-renders and the QR-login canvas loads. Authenticated checks remain the
-user's. The CF git build may still be retried for auto-deploys later;
-direct upload is the working path meanwhile.
+account; direct uploads via wrangler, coexisting with the dashboard's git
+integration whose builds still fail with Cloudflare's own transient
+"internal error" before any build command). Beta 1 carried two defects,
+both fixed and verified on the live host (progress.md packet 099): the
+production bundle hung every RPC in the PFS path — production builds now
+ship with PFS off (`?pfs=1` re-enables; the prod-only compile failure
+itself is an open hunt), and the artifact lacked `public/` (`copyPublicDir:
+false` — deploys must use the merged `public + dist` tree, what
+`scripts/publish-local.mjs` builds). Beta-1 visitors additionally keep a
+poisoned SW cache until a hard refresh. Verified from a browser without an
+account: the QR login card renders fully and matches the official
+web.telegram.org/k side by side. Authenticated checks remain the user's.

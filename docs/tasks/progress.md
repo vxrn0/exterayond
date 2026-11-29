@@ -4347,3 +4347,45 @@ auto-deploys (build command `node src/scripts/generate_changelog.js &&
 pnpm exec vite build`, output `dist`, env `NODE_VERSION=24`,
 `PNPM_VERSION=11.16.0`); direct uploads coexist with it. No tags,
 package.json version untouched, per the user's instruction.
+
+## 099 / beta 1 broke for fresh visitors — two bugs found, beta 2 live (2026-11-29)
+
+The user reported the deployed beta 1 spinning forever on the QR login. The
+hunt (in-browser, the app's own log buffer via ?debug=1) found **two
+independent defects**, each sufficient alone:
+
+**1. The production bundle hangs every RPC in the PFS path.** Transport
+healthy (ping/pong ~100 ms), all RPCs sent with the baked credentials and
+never answered; `help.getConfig`, `auth.exportLoginToken` sat in "Request is
+still processing". Differential: the same dist served locally behaved
+identically, `?noPfs=1` cleared it instantly, and dev + PFS runs fine — a
+prod-only compilation failure in the temp auth keys path (source of the hunt
+recorded; `?pfs=1` re-enables PFS to test a fix). Fix shipped: `Modes.pfs`
+is off when `import.meta.env.PROD` (f9836b2), dev untouched.
+
+**2. The deploy artifact was dist-only.** `vite.config.ts` sets
+`copyPublicDir: false` and `scripts/publish-local.mjs` exists exactly to
+merge `public/ + dist/` — the beta 1 upload carried neither the icon font
+`tgico.ttf` (placeholder boxes instead of icons) nor `assets/img/
+logo_padded.svg`, whose fetch `paintQrCode` performs relatively: on the
+live host the request hit the SPA fallback, returned 200 text/html, and
+`await drawingPromise` in `paintQrCode` hung forever with the preloader in
+place (SignQRCard's loop stopped at one exportLoginToken — a paint throw
+would log only to raw console.error, invisible to the buffer). Beta 2
+deploys the merged tree (`tmp/startup-verified-dist`).
+
+**3. Returning beta-1 visitors keep a poisoned SW cache.** The service
+worker had cached the 200-text/html fallback responses under the asset
+URLs, and since the SW file hash did not change between builds, the browser
+never updated it. Manually deleting `caches` + unregistering fixed the test
+tab; the same applies to any beta-1 visitor — a hard refresh (or clearing
+site data) is required once.
+
+Verification: on the live https://exterayond.pages.dev with default flags —
+logo and icon font now serve with their real content types, the QR login
+card renders fully (QR + logo + icons + passkey row), matching the official
+web.telegram.org/k opened side by side in the same browser. Unit-suite
+impact: none (vitest runs with PROD=false, pfs stays on there; the
+real-server PFS suite remains TG_API_SEED-gated). Typecheck, bundle check
+and the startup check re-ran clean; the langPack.strings churn the dev
+server's watcher produced during the session was reverted before commit.
