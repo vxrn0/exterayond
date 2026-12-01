@@ -257,8 +257,8 @@ describe('exteraless .extera backup (EtgBackup contract)', () => {
   });
 
   it('round trips the tab counter alias the way Android exports it', async() => {
-    // * Android's alias is a boolean: true = counters on (mode 0), false = off
-    // * (mode 2); the except-muted mode never round-trips through the format
+    // * Android's alias is a boolean: true = counters on (maps to default
+    // * mode 1, "Except muted"), false = off (mode 2)
     setExterayondSetting('IgnoreUnreadCount', 1);
     const exported = JSON.parse(etgBackup.buildBackup(false, exterayondSettings));
     expect(exported.exteraconfig.tabCounter).toBe(true);
@@ -269,9 +269,9 @@ describe('exteraless .extera backup (EtgBackup contract)', () => {
     expect(exterayondSettings.IgnoreUnreadCount).toBe(2);
 
     expect(applyExteraBackup({[SECTION_EXTERA]: {tabCounter: true}}).applied).toBe(1);
-    expect(exterayondSettings.IgnoreUnreadCount).toBe(0);
+    expect(exterayondSettings.IgnoreUnreadCount).toBe(1);
     expect(applyExteraBackup({[SECTION_EXTERA]: {tabCounter: 3}}).applied).toBe(0);
-    expect(exterayondSettings.IgnoreUnreadCount).toBe(0);
+    expect(exterayondSettings.IgnoreUnreadCount).toBe(1);
   });
 
   it('round trips all sticker-time modes and gives the composite mode precedence', () => {
@@ -498,6 +498,13 @@ describe('exteraless .extera backup (EtgBackup contract)', () => {
     expect(read).not.toBeNull();
     expect(read!.knownCount).toBe(2);
     expect(read!.unsupported).toEqual([]);
+
+    // * unmapped -1 entries are skipped by applyBackup, so readBackup must not
+    // * count them in knownCount and must surface them in unsupported
+    const unmapped = etgBackup.readBackup(JSON.stringify({[SECTION_EXTERA]: {doubleTapAction: 3, doubleTapActionOutOwner: 4}}));
+    expect(unmapped).not.toBeNull();
+    expect(unmapped!.knownCount).toBe(0);
+    expect(unmapped!.unsupported).toEqual(['doubleTapAction', 'doubleTapActionOutOwner']);
   });
 
   it('leaves the ChatsConfig toggles EtgBackup never carries out of the format', () => {

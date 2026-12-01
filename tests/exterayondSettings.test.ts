@@ -86,7 +86,6 @@ describe('exterayond settings store', () => {
       OEChatsStickerShape: 1,
       OEChatsBottomButton: 1,
       OEChatsAlwaysSendInHD: true,
-      OEChatsKeepAttachButton: false,
       OEChatsHideCameraTile: false,
       OEChatsStickerTimeSide: false,
       HideTimeForSticker: false,
@@ -759,6 +758,27 @@ describe('exterayond settings store', () => {
     expect(localStorageStub.getItem('unrelated-preferences')).toBe('keep');
     expect(localStorageStub.getItem('plugin_settings_example')).toBe('keep');
     expect({...((await loadStore()).exterayondSettings)}).toEqual(OE_DEFAULTS);
+  });
+
+  test('reset dispatches exterayond_settings_changed when values actually moved', async() => {
+    const {setExterayondSetting, resetExterayondSettings} = await loadStore();
+    const rootScope = (await import('@lib/rootScope')).default;
+    const events: any[] = [];
+    const listener = (payload: any) => events.push(payload);
+    rootScope.addEventListener('exterayond_settings_changed', listener);
+
+    try {
+      // * already at defaults: reset emits nothing
+      resetExterayondSettings();
+      expect(events).toEqual([]);
+
+      setExterayondSetting('OEAppearanceAvatarCorners', 12);
+      events.length = 0;
+      resetExterayondSettings();
+      expect(events).toEqual([{key: 'reset', value: true}]);
+    } finally {
+      rootScope.removeEventListener('exterayond_settings_changed', listener);
+    }
   });
 
   test('reset applies defaults in memory when browser storage refuses removal', async() => {

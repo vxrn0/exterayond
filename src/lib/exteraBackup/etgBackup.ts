@@ -211,9 +211,10 @@ const SUPPORTED: SupportedEntry[] = [
   {section: SECTION_EXTERA, key: 'stickerSize', kind: 'float', min: 4, max: 20, storeKey: 'stickerSize'},
   {section: SECTION_EXTERA, key: 'stickerTimeMode', kind: 'int', min: 0, max: 2, storeKey: 'StickerTimeMode'},
   {section: SECTION_EXTERA, key: 'bottomButton', kind: 'int', min: 0, max: 2, storeKey: 'OEChatsBottomButton'},
-  // * Android's alias is a boolean: true = counters on (mode 0), false = off
-  // * (mode 2); the middle mode never round-trips through the format
-  {section: SECTION_EXTERA, key: 'tabCounter', kind: 'bool', storeKey: 'IgnoreUnreadCount', toEtg: (value) => value !== 2, toOurs: (value) => value ? 0 : 2},
+  // * Android's alias is a boolean: true = counters on (maps to the default
+  // * mode 1, "Except muted"), false = off (mode 2); mode 0 ("All chats")
+  // * cannot be distinguished from 1 in .extera format
+  {section: SECTION_EXTERA, key: 'tabCounter', kind: 'bool', storeKey: 'IgnoreUnreadCount', toEtg: (value) => value !== 2, toOurs: (value) => value ? 1 : 2},
   // * Android exports AppearanceConfig.glassOutlineStyle under the same name
   // * (EtgBackup.java:408, integer 0..2): the outline style of the glass
   // * surfaces — GLARE (stock) / SOLID (divider ring, shadow off) / HIDDEN
@@ -390,10 +391,18 @@ export const etgBackup = {
         for(const key of Object.keys(section)) {
           const entry = known.get(key);
           if(entry) {
-            // * a supported key counts once it has a value of the right shape,
-            // * like the Android reader's countKnownKeys
+            // * a supported key counts once it has a value of the right shape
+            // * and maps to a supported target (unmapped -1 double-tap values
+            // * are skipped by applyBackup and reported unsupported)
             if(isExpected(entry, section[key])) {
-              knownCount++;
+              const mapped = entry.toOurs ?
+                entry.toOurs(entry.kind === 'bool' ? Number(section[key]) : section[key] as number) :
+                undefined;
+              if(entry.toOurs && mapped === null) {
+                unsupportedSet.add(key);
+              } else {
+                knownCount++;
+              }
             }
           } else if((PLUGIN_FLAG_KEYS as readonly string[]).includes(key) &&
             typeof section[key] === 'boolean') {

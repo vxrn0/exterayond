@@ -83,6 +83,11 @@ export const OE_DEFAULTS = {
   TypefaceUseDefault: true,
   OEAppearanceNewLoadingStyle: true,
   SliderStyle: 2,
+  /**
+   * Android `NaConfig.SwitchStyle` defaults to 2 (`SWITCH_STYLE_MD3`), while
+   * `OpenExteraAppearanceActivity` / `EtgBackup` toggle to 3 (`SWITCH_STYLE_M3`);
+   * any value `>= 2` enables MD3 switches.
+   */
   SwitchStyle: 2,
   OEAppearanceNewNavigationBarStyle: false,
   OEAppearanceM3ListItems: false,
@@ -330,7 +335,6 @@ export const OE_DEFAULTS = {
   OEChatsStickerShape: 1,
   OEChatsBottomButton: 1,
   OEChatsAlwaysSendInHD: true,
-  OEChatsKeepAttachButton: false,
   /**
    * Android ChatsConfig.hideCameraTile. Web K's attach menu has no camera
    * tile, so the setting's outcome is the base's permanent behavior; the key
@@ -831,6 +835,11 @@ const setExterayondSetting = <K extends ExterayondSettingsKey>(key: K, value: Ex
   const previous = exterayondSettings[key];
   setExterayondSettings({[key]: clamped} as Partial<ExterayondSettings>);
   persist(unwrap(exterayondSettings));
+  if(previous !== clamped) {
+    // * the generic announcement the extera cloud's auto-sync debounce reads
+    // * (every key, unlike the per-key live event below)
+    rootScope.dispatchEventSingle('exterayond_settings_changed', {key, value: clamped});
+  }
   if(LIVE_EVENT_KEYS.includes(key) && previous !== clamped) {
     rootScope.dispatchEventSingle('exterayond_settings_updated', {key, value: clamped});
   }
@@ -889,6 +898,10 @@ const resetExterayondSettings = () => {
 
   if(GHOST_INDICATOR_KEYS.some((key) => previous[key] !== OE_DEFAULTS[key])) {
     rootScope.dispatchEventSingle('exterayond_ghost_mode_changed', {key: 'reset', value: false});
+  }
+
+  if((Object.keys(OE_DEFAULTS) as ExterayondSettingsKey[]).some((key) => previous[key] !== OE_DEFAULTS[key])) {
+    rootScope.dispatchEventSingle('exterayond_settings_changed', {key: 'reset', value: true});
   }
 };
 
