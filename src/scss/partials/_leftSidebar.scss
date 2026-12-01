@@ -2039,4 +2039,45 @@ html.oe-hide-new-chat-button #new-menu {
   }
 }
 
+.exteraless-ayu-mark-input-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: .375rem;
+  padding: .5rem 1rem .75rem;
+}
+
+.exteraless-ayu-mark-label {
+  font-size: .8125rem;
+  color: var(--secondary-text-color);
+}
+
+.exteraless-ayu-mark-input {
+  width: 100%;
+}
+
+.exteraless-ayu-color-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+}
+
+.exteraless-ayu-color-input {
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+  border: 1px solid var(--border-color);
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+
+  &::-webkit-color-swatch-wrapper {
+    padding: 0;
+  }
+
+  &::-webkit-color-swatch {
+    border: none;
+    border-radius: 50%;
+  }
+}
+
 

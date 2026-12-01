@@ -7,6 +7,7 @@ import {i18n} from '@lib/langPack';
 import {toastNew} from '@components/toast';
 import confirmationPopup from '@components/confirmationPopup';
 import {useSuperTab} from '@components/solidJsTabs/superTabProvider';
+import {hotReloadGuard} from '@lib/solidjs/hotReloadGuardProvider';
 import noop from '@helpers/noop';
 import {resetExterayondPreferences} from '@stores/exterayondPreferences';
 import {
@@ -157,6 +158,12 @@ const ExterayondOther = () => {
 
   return (
     <>
+      <Section caption="Exterayond.Ayu.Info">
+        <Row clickable={() => tab.slider.createTab(hotReloadGuard.tabs.AppExterayondAyuMomentsTab).open()}>
+          <Row.Icon icon="history_clear" />
+          <Row.Title>{i18n('Exterayond.Ayu')}</Row.Title>
+        </Row>
+      </Section>
       <Section name="Exterayond.Ghost" caption="Exterayond.Ghost.Notice">
         {/* GHOST-01 — the master toggle (GhostModeActivity's TypeCheck2 row);
             the counter is Android's "%d/5" essentials-in-ghost-state */}
