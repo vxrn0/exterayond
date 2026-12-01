@@ -103,6 +103,27 @@ import getPhotoInput from '@appManagers/utils/photos/getPhotoInput';
 import {increment, MonoforumDialog} from '@lib/storages/monoforumDialogs';
 import {getExterayondGhostFlags, ghostBlocksTyping, ghostOfflineAfterSendApplies, ghostReadAfterSendApplies, ghostScheduledSendApplies, ghostSilentByDefault, ghostSuppressesReadReceipts, GHOST_OFFLINE_AFTER_SEND_DELAY, GHOST_SCHEDULED_SEND_DELAY_SECONDS, setExterayondGhostFlags as storeGhostFlags} from '@lib/exterayondGhost';
 import type {ExterayondGhostFlags, ExterayondGhostSendMethod} from '@lib/exterayondGhost';
+import {
+  clearAyuDatabase as clearAyuDbStorage,
+  cloneMessageForAyuStorage,
+  exportAyuDatabase as exportAyuDbStorage,
+  getAyuDbStats as getAyuDbStatsStorage,
+  getDeletedMessagesForPeer,
+  getEditHistoryForMessage,
+  getExterayondAyuFlags,
+  getSavedReadDateForMessage,
+  importAyuDatabase as importAyuDbStorage,
+  makeDeletedKey,
+  makeEditedKey,
+  makeReadDateKey,
+  saveDeletedMessageRecord,
+  saveEditedMessageRecord,
+  saveReadDateRecord,
+  setExterayondAyuFlags as storeAyuFlags,
+  shouldSaveDeletedMessage,
+  shouldSaveEditedMessage
+} from '@lib/exterayondAyu';
+import type {AyuChatKind, AyuDeletedMessageRecord, ExterayondAyuFlags} from '@lib/exterayondAyu';
 import formatStarsAmount from '@appManagers/utils/payments/formatStarsAmount';
 import {makeMessageMediaInputForSuggestedPost} from '@appManagers/utils/messages/makeMessageMediaInput';
 import createObservedState, {wrapObject} from '@helpers/createObservedState';
@@ -6844,6 +6865,119 @@ export class AppMessagesManager extends AppManager {
     storeGhostFlags(flags);
   }
 
+  private ayuDeletedCache = new Map<PeerId, Promise<AyuDeletedMessageRecord[]>>();
+
+  private getAyuAccountId(): string {
+    return String(this.rootScope.myId || '0');
+  }
+
+  private getAyuChatKind(peerId: PeerId): AyuChatKind {
+    if(this.appPeersManager.isBroadcast(peerId)) return 'channel';
+    if(this.appPeersManager.isAnyGroup(peerId)) return 'group';
+    return 'private';
+  }
+
+  private isAyuPeerArchived(peerId: PeerId): boolean {
+    const dialog = this.getDialogOnly(peerId);
+    return dialog?.folder_id === 1;
+  }
+
+  private getCachedAyuDeletedForPeer(peerId: PeerId): Promise<AyuDeletedMessageRecord[]> {
+    let promise = this.ayuDeletedCache.get(peerId);
+    if(!promise) {
+      promise = getDeletedMessagesForPeer(this.getAyuAccountId(), peerId);
+      this.ayuDeletedCache.set(peerId, promise);
+    }
+    return promise;
+  }
+
+  public setExterayondAyuFlags(flags: ExterayondAyuFlags) {
+    storeAyuFlags(flags);
+    if(flags.SaveLocalLastSeen) {
+      void this.appUsersManager.hydrateAyuLastSeen();
+    }
+  }
+
+  public getAyuEditHistory(peerId: PeerId, mid: number) {
+    return getEditHistoryForMessage(this.getAyuAccountId(), peerId, mid);
+  }
+
+  public getAyuReadDate(peerId: PeerId, mid: number) {
+    return getSavedReadDateForMessage(this.getAyuAccountId(), peerId, mid);
+  }
+
+  public getAyuDbStats() {
+    return getAyuDbStatsStorage(this.getAyuAccountId());
+  }
+
+  public exportAyuDatabase() {
+    return exportAyuDbStorage(this.getAyuAccountId());
+  }
+
+  public async importAyuDatabase(raw: unknown) {
+    const res = await importAyuDbStorage(this.getAyuAccountId(), raw);
+    this.ayuDeletedCache.clear();
+    void this.appUsersManager.hydrateAyuLastSeen(true);
+    return res;
+  }
+
+  public async clearAyuDatabase() {
+    await clearAyuDbStorage(this.getAyuAccountId());
+    this.ayuDeletedCache.clear();
+    this.appUsersManager.clearAyuLastSeenCache();
+  }
+
+  private async mergeAyuDeletedIntoHistory(
+    peerId: PeerId,
+    threadId: number | undefined,
+    baseHistory: number[],
+    isEnd: {top: boolean, bottom: boolean}
+  ): Promise<number[]> {
+    const records = await this.getCachedAyuDeletedForPeer(peerId);
+    if(!records.length) {
+      return baseHistory;
+    }
+
+    const existing = new Set<number>(baseHistory);
+    const newest = baseHistory.length ? baseHistory[0] : undefined;
+    const oldest = baseHistory.length ? baseHistory[baseHistory.length - 1] : undefined;
+    const storage = this.getHistoryMessagesStorage(peerId);
+
+    const toInsert: number[] = [];
+    for(const rec of records) {
+      if(existing.has(rec.mid)) continue;
+      if(threadId !== undefined && rec.threadId !== threadId) continue;
+
+      const inWindow = baseHistory.length === 0 ?
+        (isEnd.top && isEnd.bottom) :
+        (
+          (rec.mid <= newest && rec.mid >= oldest) ||
+          (isEnd.bottom && rec.mid > newest) ||
+          (isEnd.top && rec.mid < oldest)
+        );
+      if(!inWindow) continue;
+
+      if(!storage.has(rec.mid)) {
+        const cloned = cloneMessageForAyuStorage(rec.message);
+        (cloned as any).exterayondDeleted = true;
+        (cloned as any).exterayondDeletedAt = rec.deletedAt;
+        this.saveMessages([cloned], {storage});
+        const stored = this.getMessageFromStorage(storage, rec.mid) as any;
+        if(stored) {
+          stored.exterayondDeleted = true;
+          stored.exterayondDeletedAt = rec.deletedAt;
+        }
+      }
+      toInsert.push(rec.mid);
+    }
+
+    if(!toInsert.length) {
+      return baseHistory;
+    }
+
+    return [...baseHistory, ...toInsert].sort((a, b) => b - a);
+  }
+
   /**
    * Ghost Mode's send-pipeline hook (packet 084): the web's "message went
    * out" point. Android hangs GHOST-07/GHOST-06 off `AyuGhostUtils
@@ -11470,6 +11604,31 @@ export class AppMessagesManager extends AppManager {
     this.forgetAnchoredEphemeralsAtMids(peerId, [mid]);
 
     const oldMessage: Message = this.getMessageFromStorage(storage, mid);
+    if(oldMessage?._ === 'message' && message?._ === 'message') {
+      const ayuFlags = getExterayondAyuFlags();
+      if(shouldSaveEditedMessage(ayuFlags, {
+        peerId,
+        isArchived: this.isAyuPeerArchived(peerId),
+        oldText: oldMessage.message || '',
+        newText: message.message || '',
+        oldEntities: oldMessage.entities,
+        newEntities: message.entities
+      })) {
+        const savedAt = Date.now();
+        const editDate = oldMessage.edit_date || oldMessage.date || Math.floor(savedAt / 1000);
+        void saveEditedMessageRecord({
+          key: makeEditedKey(this.getAyuAccountId(), peerId, mid, editDate, savedAt),
+          accountId: this.getAyuAccountId(),
+          peerId,
+          mid,
+          text: oldMessage.message || '',
+          entities: oldMessage.entities ? JSON.parse(JSON.stringify(oldMessage.entities)) : undefined,
+          date: oldMessage.date || editDate,
+          editDate,
+          savedAt
+        });
+      }
+    }
     const richMessageChanged = this.releaseEditedMessageRichMedia(oldMessage, message);
     const newMessage = this.modifyMessage(oldMessage, () => {
       this.saveMessages([message], {storage});
@@ -11608,6 +11767,17 @@ export class AppMessagesManager extends AppManager {
 
     if(peerId.isUser() && isOut) {
       this.appUsersManager.forceUserOnline(peerId.toUserId());
+    }
+
+    if(isOut && maxId > 0 && getExterayondAyuFlags().OEAyuSaveReadDate) {
+      const readAt = Math.floor(Date.now() / 1000);
+      void saveReadDateRecord({
+        key: makeReadDateKey(this.getAyuAccountId(), peerId, maxId),
+        accountId: this.getAyuAccountId(),
+        peerId,
+        maxId,
+        readAt
+      });
     }
 
     if(threadId) {
@@ -12263,6 +12433,68 @@ export class AppMessagesManager extends AppManager {
     }
 
     if(options.clearSearchCounters !== false) this.clearSearchCountersCache(peerId);
+
+    const ayuFlags = getExterayondAyuFlags();
+    if(ayuFlags.EnableSaveDeletedMessages) {
+      const storage = this.getHistoryMessagesStorage(peerId);
+      const chatType = this.getAyuChatKind(peerId);
+      const isArchived = this.isAyuPeerArchived(peerId);
+      const isBotChat = peerId.isUser() && this.appUsersManager.isBot(peerId.toUserId());
+      const isForum = this.appPeersManager.isForum(peerId);
+      const isBotforum = this.appPeersManager.isBotforum(peerId);
+      const keptMids: number[] = [];
+      const remainingMids: number[] = [];
+
+      for(const mid of mids) {
+        const msg = this.getMessageFromStorage(storage, mid);
+        if(msg?._ === 'message') {
+          const fromId = msg.fromId;
+          const isFromBot = !!fromId && fromId.isUser() && this.appUsersManager.isBot(fromId.toUserId());
+          if(shouldSaveDeletedMessage(ayuFlags, {
+            peerId,
+            chatType,
+            isArchived,
+            isBotChat,
+            isFromBot,
+            isService: false
+          })) {
+            keptMids.push(mid);
+            const deletedAt = Math.floor(Date.now() / 1000);
+            (msg as any).exterayondDeleted = true;
+            (msg as any).exterayondDeletedAt = deletedAt;
+            const threadId = (isForum || isBotforum) ?
+              getMessageThreadId(msg, {isForum, isBotforum}) :
+              undefined;
+            this.ayuDeletedCache.delete(peerId);
+            void saveDeletedMessageRecord({
+              key: makeDeletedKey(this.getAyuAccountId(), peerId, mid),
+              accountId: this.getAyuAccountId(),
+              peerId,
+              mid,
+              threadId,
+              date: msg.date || deletedAt,
+              deletedAt,
+              message: cloneMessageForAyuStorage(msg)
+            });
+            this.rootScope.dispatchEvent('message_edit', {
+              storageKey: storage.key,
+              peerId,
+              mid,
+              message: msg
+            });
+            continue;
+          }
+        }
+        remainingMids.push(mid);
+      }
+
+      if(keptMids.length) {
+        mids = remainingMids;
+        if(!mids.length) {
+          return new Set<number>();
+        }
+      }
+    }
 
     const historyUpdated = this.handleDeletedMessages(
       peerId,
@@ -13612,9 +13844,31 @@ export class AppMessagesManager extends AppManager {
         offsetIdOffset = slice?.offsetIdOffset || historyStorage.count;
       }
 
+      const rawHistory = Array.from(f);
+      if(
+        getExterayondAyuFlags().EnableSaveDeletedMessages &&
+        options.peerId &&
+        !options.searchType &&
+        !options.inputFilter &&
+        !options.isCacheableSearch
+      ) {
+        return this.mergeAyuDeletedIntoHistory(
+          options.peerId,
+          options.threadId,
+          rawHistory as number[],
+          isEnd
+        ).then((mergedHistory) => ({
+          count: historyStorage.count,
+          history: mergedHistory,
+          isEnd,
+          offsetIdOffset,
+          messages: undefined as ReturnType<AppMessagesManager['getMessageByPeer']>[]
+        }));
+      }
+
       return {
         count: historyStorage.count,
-        history: Array.from(f),
+        history: rawHistory,
         isEnd,
         offsetIdOffset,
         messages: options.isCacheableSearch ? f.map((v) => this.getMessageByPeer(v.split('_')[0].toPeerId(), +v.split('_')[1])) : undefined
