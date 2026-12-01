@@ -33,6 +33,7 @@ import {ROOT_SECTION_ID} from '@lib/settingsSearch/registry';
 import {bumpRecentSettingsSearch} from '@lib/settingsSearch/recent';
 import {bindManagersToSession} from '@lib/accounts/bindManagersToAccount';
 import {exterayondSettings} from '@stores/exterayondSettings';
+import {registerSettingsSearchOpener} from '@lib/settingsSearch/searchOpener';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Helper — wraps a sub-tab declaration. If the tab has a static `getInitArgs`,
@@ -200,6 +201,10 @@ const Settings = () => {
   };
 
   onMount(() => {
+    // The hub's header search (and anything else outside this tab) reaches the
+    // search layer through the opener bridge; see @lib/settingsSearch/searchOpener.
+    registerSettingsSearchOpener(openSearch);
+
     tab.container.classList.add('settings-container', 'transition', 'zoom-fade');
     tab.header.append(searchBtn, btnMenu);
 
@@ -222,6 +227,7 @@ const Settings = () => {
 
   onCleanup(() => {
     appNavigationController.removeByType(NAVIGATION_TYPE);
+    registerSettingsSearchOpener();
     inputSearch.remove();
     // the header outlives the component (it belongs to the tab), so take the
     // buttons back out — otherwise a hot reload leaves a second set behind
@@ -378,7 +384,9 @@ const Settings = () => {
       <Section>
         <div class="profile-buttons">
           <Row clickable={() => tab.slider.createTab(hotReloadGuard.tabs.AppExterayondTab).open()}>
-            <Row.Icon icon="star_filled" />
+            {/* the app sign as the tile, like Android's exteraless_icon_tile in
+                SettingsActivity — the app icon instead of the gear */}
+            <Row.Icon icon="star_filled" noBackground class="exteraless-entry-icon" />
             <Row.Title>{i18n('Exterayond.Preferences')}</Row.Title>
             <Row.Subtitle>{i18n('Exterayond.Info')}</Row.Subtitle>
           </Row>
