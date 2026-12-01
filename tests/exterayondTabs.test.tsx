@@ -1,10 +1,15 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+import {IntersectionObserverMock} from '@tests/mocks/intersectionObserver';
 import {render} from 'solid-js/web';
+
+vi.stubGlobal('IntersectionObserver', IntersectionObserverMock);
+vi.mock('@environment/webpSupport', () => ({default: false}));
 import {JSX} from 'solid-js';
 import Exteraless from '@components/sidebarLeft/tabs/exterayondTab';
 import ExterayondAppearance, {accentIntToHex} from '@components/sidebarLeft/tabs/exterayondAppearanceTab';
 import ExterayondChats from '@components/sidebarLeft/tabs/exterayondChatsTab';
 import ExterayondGeneral from '@components/sidebarLeft/tabs/exterayondGeneralTab';
+import ExterayondIconPacks from '@components/sidebarLeft/tabs/exterayondIconPacksTab';
 import ExterayondOther from '@components/sidebarLeft/tabs/exterayondOtherTab';
 import ExterayondSelectRow from '@components/exterayondSelectRow';
 import {CLICK_EVENT_NAME} from '@helpers/dom/clickEvent';
@@ -32,6 +37,7 @@ const mocks = vi.hoisted(() => ({
   toast: vi.fn(),
   appearanceTabCtor: class AppExterayondAppearanceTab {},
   chatsTabCtor: class AppExterayondChatsTab {},
+  iconPacksTabCtor: class AppExterayondIconPacksTab {},
   quickReactionTabCtor: class AppQuickReactionTab {}
 }));
 
@@ -52,6 +58,7 @@ vi.mock('@lib/solidjs/hotReloadGuardProvider', () => ({
     tabs: {
       AppExterayondAppearanceTab: mocks.appearanceTabCtor,
       AppExterayondChatsTab: mocks.chatsTabCtor,
+      AppExterayondIconPacksTab: mocks.iconPacksTabCtor,
       AppQuickReactionTab: mocks.quickReactionTabCtor
     }
   }
@@ -437,6 +444,16 @@ describe('the exteraless Appearance tab', () => {
     expect(accentIntToHex(-1)).toBe('#ffffff');
     expect(accentIntToHex(undefined)).toBe('#8774e1');
   });
+
+  it('opens the Icon Packs tab from the Appearance hub row', () => {
+    const created = {open: vi.fn()};
+    mocks.tab.slider.createTab.mockReturnValueOnce(created);
+    mocks.tab.slider.createTab.mockClear();
+
+    rowByIcon('brush').click();
+    expect(mocks.tab.slider.createTab).toHaveBeenCalledWith(mocks.iconPacksTabCtor);
+    expect(created.open).toHaveBeenCalled();
+  });
 });
 
 describe('the exteraless Chats tab', () => {
@@ -692,41 +709,14 @@ describe('the Translation and General select rows (packet 085, TRANS-05)', () =>
     document.body.replaceChildren();
   });
 
-  it('renders IdDcType and translator mode as ExterayondSelectRow controls with stock defaults', () => {
+  it('renders IdDcType as an ExterayondSelectRow control with stock default', () => {
     const selectRows = [...document.querySelectorAll<HTMLElement>('.exterayond-select-row')];
     expect(selectRows.map((row) => ({
       title: selectRowTitle(row),
       value: selectRowValue(row)
     }))).toEqual([
-      {title: 'Exterayond.IdDcType', value: 'Exterayond.IdDcType.TelegramApi'},
-      // * the stock default is off — the popup's copy stays byte-for-byte stock
-      {title: 'Exterayond.Translate.Mode', value: 'Exterayond.Translate.Mode.Off'}
+      {title: 'Exterayond.IdDcType', value: 'Exterayond.IdDcType.TelegramApi'}
     ]);
-  });
-
-  it('writes the mode through the store when an option is selected', async() => {
-    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
-      callback(0);
-      return 1;
-    });
-
-    const selectRow = document.querySelector<HTMLElement>('.section[data-name="Exterayond.Translate"] .exterayond-select-row');
-    selectRow.click();
-    await Promise.resolve();
-    await Promise.resolve();
-
-    const options = [...document.querySelectorAll<HTMLElement>('.btn-menu-select.active .btn-menu-item')];
-    expect(options.map((item) => item.querySelector('.btn-menu-item-text')?.textContent)).toEqual([
-      'Exterayond.Translate.Mode.Off',
-      'Exterayond.Translate.Mode.Manual',
-      'Exterayond.Translate.Mode.All'
-    ]);
-    expect(options[0].querySelector('.btn-menu-item-icon-right')).toBeTruthy();
-    dispatchMenuClick(options[2]);
-
-    const [settings] = useExterayondSettings();
-    expect(settings.translatorMode).toBe(2);
-    expect(selectRowValue(selectRow)).toBe('Exterayond.Translate.Mode.All');
   });
 
   it('writes IdDcType through the store when an option is selected', async() => {
@@ -771,7 +761,7 @@ describe('ExterayondSelectRow fallback and disabled behavior', () => {
     const dispose = mount(() => (
       <ExterayondSelectRow
         title={'Exterayond.IdDcType' as any}
-        subtitle={'Exterayond.Translate.Mode.Info' as any}
+        subtitle={'Exterayond.ZalgoFilter.Info' as any}
         value={99}
         options={[
           {value: 0, label: 'Exterayond.IdDcType.Hidden' as any},
@@ -783,7 +773,7 @@ describe('ExterayondSelectRow fallback and disabled behavior', () => {
 
     const row = document.querySelector<HTMLElement>('.exterayond-select-row');
     expect(selectRowValue(row)).toBe('Exterayond.IdDcType.Hidden');
-    expect(row.querySelector('.row-subtitle')?.textContent).toBe('Exterayond.Translate.Mode.Info');
+    expect(row.querySelector('.row-subtitle')?.textContent).toBe('Exterayond.ZalgoFilter.Info');
 
     row.click();
     await Promise.resolve();
@@ -954,5 +944,81 @@ describe('the Ghost Mode section of the Other tab (packets 081–082, 084)', () 
     expect(settings.showGhostModeStatus).toBe(true);
     expect(settings.sendReadMessagePackets).toBe(false);
     expect(ghostSubtitle()).toBe('5/5');
+  });
+});
+
+describe('the Icon Packs hub tab (ICONS-01..06)', () => {
+  let dispose: () => void;
+
+  beforeEach(() => {
+    mocks.toast.mockClear();
+    mocks.confirmation.mockReset();
+    resetExterayondSettings();
+    dispose = mount(() => <ExterayondIconPacks />);
+  });
+
+  afterEach(() => {
+    dispose();
+    resetExterayondSettings();
+    document.body.replaceChildren();
+  });
+
+  it('toggles OEIconPacksEnabled and creates a custom pack with an editor search view', async() => {
+    const enableCheckbox = document.querySelector<HTMLInputElement>('.row-checkbox-toggle input');
+    expect(enableCheckbox.checked).toBe(false);
+    enableCheckbox.click();
+    expect(useExterayondSettings()[0].OEIconPacksEnabled).toBe(true);
+
+    // Open Create Custom Pack form
+    const createRow = [...document.querySelectorAll<HTMLElement>('.row')]
+    .find((row) => row.querySelector('.row-title')?.textContent === 'Exterayond.IconPacks.Create');
+    createRow.click();
+
+    const form = document.querySelector<HTMLFormElement>('form.exteraless-icon-pack-create-form');
+    expect(form).toBeTruthy();
+    const inputs = [...form.querySelectorAll<HTMLInputElement>('input')];
+    inputs[0].value = 'UI Pack';
+    inputs[0].dispatchEvent(new Event('input', {bubbles: true}));
+    form.dispatchEvent(new Event('submit', {bubbles: true, cancelable: true}));
+
+    await vi.waitFor(() => {
+      expect(mocks.toast).toHaveBeenCalledWith({
+        langPackKey: 'Exterayond.IconPacks.Created',
+        langPackArguments: ['UI Pack']
+      });
+    });
+
+    // Enter editor view for the created pack
+    const editBtn = document.querySelector<HTMLButtonElement>('button[aria-label="Exterayond.IconPacks.Edit"]');
+    expect(editBtn).toBeTruthy();
+    editBtn.click();
+
+    await vi.waitFor(() => {
+      expect(document.querySelector<HTMLInputElement>('input.exteraless-icon-pack-search')).toBeTruthy();
+    });
+
+    const searchInput = document.querySelector<HTMLInputElement>('input.exteraless-icon-pack-search');
+    searchInput.value = 'search';
+    searchInput.dispatchEvent(new Event('input', {bubbles: true}));
+
+    await vi.waitFor(() => {
+      const names = [...document.querySelectorAll<HTMLElement>('.exteraless-icon-pack-name-cell span:last-child')]
+      .map((el) => el.textContent);
+      expect(names).toContain('search');
+      expect(names.every((n) => n.includes('search'))).toBe(true);
+    });
+
+    // Clean up created pack via Delete button in list view
+    const backRow = [...document.querySelectorAll<HTMLElement>('.row')]
+    .find((row) => row.querySelector('.row-title')?.textContent === 'Exterayond.IconPacks.Back');
+    backRow.click();
+
+    mocks.confirmation.mockResolvedValueOnce(undefined);
+    const deleteBtn = document.querySelector<HTMLButtonElement>('button[aria-label="Exterayond.IconPacks.Delete"]');
+    deleteBtn.click();
+
+    await vi.waitFor(() => {
+      expect(mocks.toast).toHaveBeenCalledWith({langPackKey: 'Exterayond.IconPacks.Deleted'});
+    });
   });
 });
