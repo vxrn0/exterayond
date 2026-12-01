@@ -39,8 +39,11 @@ test('streaming progress updates its active arc rather than the newly inserted t
   expect(loader.circle.classList.contains('preloader-path-new')).toBe(true);
   loader.setProgress(50);
   const wave = loader.preloader.querySelector<SVGPathElement>('.preloader-md3-wave');
+  expect(loader.preloader.querySelector('svg.preloader-circular')?.classList.contains('is-r19')).toBe(true);
+  expect(loader.preloader.classList.contains('is-md3-zero')).toBe(false);
   expect(wave.style.strokeDasharray).toBe(loader.circle.style.strokeDasharray);
   expect(parseFloat(loader.circle.style.strokeDasharray)).toBeCloseTo(59.3056);
   loader.setProgress(0);
   expect(wave.style.strokeDasharray).toBe('');
+  expect(loader.preloader.classList.contains('is-md3-zero')).toBe(true);
 });

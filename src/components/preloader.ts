@@ -104,7 +104,7 @@ export default class ProgressivePreloader {
     } else {
       this.preloader.innerHTML = `
       <div class="you-spin-me-round">
-      <svg xmlns="http://www.w3.org/2000/svg" class="preloader-circular" viewBox="${this.streamable ? '25 25 50 50' : '27 27 54 54'}">
+      <svg xmlns="http://www.w3.org/2000/svg" class="preloader-circular ${this.streamable ? 'is-r19' : 'is-r24'}" viewBox="${this.streamable ? '25 25 50 50' : '27 27 54 54'}">
       <circle class="preloader-md3-track" cx="${this.streamable ? '50' : '54'}" cy="${this.streamable ? '50' : '54'}" r="${this.streamable ? 19 : 24}" fill="none"/>
       <path class="preloader-md3-wave" d="${this.streamable ? MD3_STREAM_PATH : MD3_PATH}" pathLength="${this.streamable ? 118.61 : 149.82}"/>
       <circle class="preloader-path-new" cx="${this.streamable ? '50' : '54'}" cy="${this.streamable ? '50' : '54'}" r="${this.streamable ? 19 : 24}" fill="none" stroke-miterlimit="10"/>
@@ -348,6 +348,7 @@ export default class ProgressivePreloader {
     }
 
     if(percents === 0) {
+      this.preloader.classList.add('is-md3-zero');
       this.circle.style.strokeDasharray = '';
       if(this.md3Wave) this.md3Wave.style.strokeDasharray = '';
       if(this.track) {
@@ -356,6 +357,8 @@ export default class ProgressivePreloader {
       }
       return;
     }
+
+    this.preloader.classList.remove('is-md3-zero');
 
     try {
       this.totalLength ||= this.circle.getTotalLength();

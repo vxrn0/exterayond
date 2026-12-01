@@ -35,6 +35,44 @@ $transition: .2s ease-in-out;
     stroke-dashoffset: -98;
   }
 
+  // * ProgressivePreloader uses r=24 (149.82) or streamable r=19 (118.61),
+  // * unlike putPreloader's r=20 (125.66); match each circumference cleanly.
+  .preloader-circular.is-r24 {
+    .preloader-md3-wave {
+      stroke-dasharray: 112, 149.82;
+    }
+
+    .preloader-md3-track {
+      stroke-dasharray: 28, 149.82;
+      stroke-dashoffset: -117;
+    }
+  }
+
+  .preloader-circular.is-r19 {
+    .preloader-md3-wave {
+      stroke-dasharray: 89, 118.61;
+    }
+
+    .preloader-md3-track {
+      stroke-dasharray: 21, 118.61;
+      stroke-dashoffset: -94;
+    }
+  }
+
+  // * At 0% progress or manual (awaiting download click), hide the active arc
+  // * instead of falling back to the 75% indeterminate wave.
+  .preloader-container.manual,
+  .preloader-container.is-md3-zero {
+    .preloader-md3-wave {
+      opacity: 0;
+    }
+
+    .preloader-md3-track {
+      stroke-dasharray: none;
+      stroke-dashoffset: 0;
+    }
+  }
+
   .preloader-path {
     stroke: currentColor;
     stroke-width: 3;
