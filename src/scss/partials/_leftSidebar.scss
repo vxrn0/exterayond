@@ -1253,56 +1253,98 @@
   }
 }
 
+// * Canonical M3 Expressive slider: split active & inactive tracks with a real
+// * transparent gap around the pill handle (no solid-surface outline hack, so
+// * it stays clean over MD3 list cards, dialogs, and chat audio bubbles).
+@mixin oe-md3-slider-track($track-height, $handle-height, $gap: 8px, $stop-dot: false) {
+  --height: #{$track-height};
+  --thumb-size: 4px;
+  --border-radius: #{calc($track-height / 2)};
+  --focus-scale: 1;
+  background-color: transparent;
+
+  &:before {
+    inset: 0;
+    inset-inline-start: auto;
+    inset-inline-end: 0;
+    width: max(0px, calc(100% - var(--oe-slider-progress, 0%) - #{$gap}));
+    opacity: 1;
+    background-color: color-mix(in srgb, var(--color) 20%, transparent);
+    border-start-start-radius: 2px;
+    border-end-start-radius: 2px;
+    border-start-end-radius: var(--border-radius);
+    border-end-end-radius: var(--border-radius);
+  }
+
+  @if $stop-dot {
+    &:after {
+      content: "";
+      position: absolute;
+      width: 4px;
+      height: 4px;
+      border-radius: 50%;
+      background-color: var(--color);
+      inset-inline-end: 4px;
+      top: 50%;
+      transform: translateY(-50%);
+      pointer-events: none;
+    }
+  }
+
+  .progress-line__filled:not(.progress-line__loaded) {
+    background-color: transparent;
+    border-radius: 0;
+
+    &:before {
+      content: "";
+      position: absolute;
+      inset-block: 0;
+      inset-inline-start: 0;
+      width: max(0px, calc(100% - #{$gap}));
+      background-color: var(--color);
+      border-start-start-radius: var(--border-radius);
+      border-end-start-radius: var(--border-radius);
+      border-start-end-radius: 2px;
+      border-end-end-radius: 2px;
+      pointer-events: none;
+    }
+
+    &:after {
+      width: 4px;
+      height: $handle-height;
+      top: calc((var(--height) - #{$handle-height}) / 2);
+      border-radius: 2px;
+      transform: translateX(calc(2px * var(--reflect))) scaleX(1);
+    }
+  }
+
+  &.is-focused .progress-line__filled:not(.progress-line__loaded):after {
+    transform: translateX(calc(2px * var(--reflect))) scaleX(.65);
+  }
+}
+
 :root.oe-md3-sliders .range-setting-selector {
-  padding-block: 1.25rem;
+  padding-block: 1.125rem;
 
   .progress-line {
-    --height: 8px;
-    --thumb-size: 3px;
-    --border-radius: 4px;
-    background-color: color-mix(in srgb, var(--primary-color) 20%, var(--surface-color));
-
-    &__filled {
-      border-radius: inherit;
-      box-shadow: calc(6px * var(--reflect)) 0 0 var(--surface-color);
-
-      &:after {
-        height: 24px;
-        top: -8px;
-        border-radius: 2px;
-        outline: 6px solid var(--surface-color);
-        transform: translateX(calc(1.5px * var(--reflect)));
-      }
-    }
+    @include oe-md3-slider-track(12px, 28px, 8px, true);
   }
 
   .range-setting-selector-value {
     color: var(--primary-color);
-    background: color-mix(in srgb, var(--primary-color) 12%, var(--surface-color));
-    padding-inline: .375rem;
-    border-radius: .5rem;
+    background: color-mix(in srgb, var(--primary-color) 12%, transparent);
+    padding: .125rem .5rem;
+    border-radius: 999px;
+    font-weight: 500;
     font-variant-numeric: tabular-nums;
   }
 }
 
-// * V-3 coverage extension: Android's SliderStyle=2 restyles every
-// * SeekBarView, and the web's other slider family is the chat audio rows'
-// * seek line — it takes the same M3 track and gap handle the settings
-// * sliders wear. Voice rows keep their waveform look (their handle is
-// * hidden by `.audio.is-voice`); the mini player's and the media viewer's
-// * sliders keep their own chrome (the V-3 audit lists them as waiting).
+// * V-3 coverage extension: chat audio rows' seek line takes the same M3
+// * split-track and gap handle in a compact bubble height; voice rows keep
+// * their waveform look (`.audio.is-voice`).
 :root.oe-md3-sliders .audio:not(.is-voice) .progress-line {
-  --height: 8px;
-  --border-radius: 4px;
-  --thumb-size: 3px;
-
-  &__filled:after {
-    height: 24px;
-    top: -8px;
-    border-radius: 2px;
-    outline: 6px solid var(--surface-color);
-    transform: translateX(calc(1.5px * var(--reflect)));
-  }
+  @include oe-md3-slider-track(8px, 20px, 6px, false);
 }
 
 .exterayond-md3-options summary,
@@ -1796,20 +1838,67 @@
 
 // ── exteraless Preferences hub ───────────────────────────────────────────────
 
+// * The About header — the port of Android's AboutHeaderCell: the app logo
+// * (tapping it opens the updates sheet, like Android's UpdaterSheet), the
+// * name and the version line, sitting on the window background — Android
+// * marks the cell TAG_NOT_SECTION, so no section card around it.
 .exteraless-about {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   text-align: center;
-  padding: 1.5rem 1rem .75rem;
+  padding: 2.5rem 1rem 1.75rem;
+
+  &-logo {
+    width: 72px;
+    height: 72px;
+    padding: 0;
+    border: none;
+    border-radius: 18px;
+    background: none;
+    cursor: pointer;
+
+    img {
+      width: 100%;
+      height: 100%;
+      user-select: none;
+      transition: filter .2s;
+    }
+
+    // * the image covers the whole tile, so the gray hover plate would hide
+    // * behind it — the press feedback dims the image instead
+    html.no-touch &:hover img {
+      filter: brightness(.9);
+    }
+
+    html.no-touch &:active img {
+      filter: brightness(.8);
+    }
+  }
 
   &-name {
-    font-size: 1.375rem;
+    margin-top: 1rem;
+    font-size: 1.25rem;
     font-weight: var(--font-weight-bold);
     color: var(--primary-text-color);
   }
 
-  &-tagline {
-    margin-top: .25rem;
-    font-size: .8125rem;
+  &-version {
+    margin-top: .125rem;
+    font-size: .9375rem;
+    font-weight: var(--font-weight-bold);
     color: var(--secondary-text-color);
+  }
+}
+
+// * The Settings entry of the hub carries the app icon as its tile, like
+// * Android's exteraless_icon_tile (the app sign instead of the gear). The
+// * glyph underneath is hidden — the image is the whole tile.
+.exteraless-entry-icon {
+  background: url('/assets/img/android-chrome-192x192.png') center / cover no-repeat;
+
+  .row-icon-icon {
+    display: none;
   }
 }
 

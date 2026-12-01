@@ -78,9 +78,7 @@ export default class RangeSelector {
     this.setMinMax(this.min, this.max);
     seek.value = '' + value;
 
-    if(value) {
-      this.setProgress(value);
-    }
+    this.setProgress(value);
 
     const stepStr = '' + this.step;
     const index = stepStr.indexOf('.');
@@ -151,8 +149,11 @@ export default class RangeSelector {
   }
 
   public setFilled(value: number) {
-    let percents = (value - this.min) / (this.max - this.min);
+    let percents = this.max > this.min ? (value - this.min) / (this.max - this.min) : 0;
     percents = clamp(percents, 0, 1);
+
+    // * expose percentage for background-agnostic M3 Expressive slider gaps
+    this.container.style.setProperty('--oe-slider-progress', (percents * 100) + '%');
 
     // using scaleX and width even with vertical because it will be rotated
     if(this.useTransform) {

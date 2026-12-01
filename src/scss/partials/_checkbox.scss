@@ -456,25 +456,83 @@
 }
 
 :root.oe-md3-switches .checkbox-field-toggle {
-  --size: 26px;
+  --size: 28px;
+  --transition: .2s cubic-bezier(.2, 0, 0, 1);
 
   .checkbox-toggle {
-    --toggle-width: 42.25px;
+    --toggle-width: 48px;
     height: var(--size);
     border-radius: 999px;
-    border-width: 1.625px;
+    border: 2px solid var(--secondary-color);
     background-color: color-mix(in srgb, var(--secondary-color) 12%, var(--surface-color));
   }
 
   .checkbox-toggle-circle {
-    width: 19.5px;
-    height: 19.5px;
-    inset-inline-start: 1.625px;
-    transform: scale(.667);
+    width: 20px;
+    height: 20px;
+    inset-inline-start: 2px;
+    transform: translateX(0) scale(.75);
+    box-shadow: 0 0 0 0 transparent;
+
+    @include animation-level(1) {
+      transition: background-color var(--transition), transform var(--transition), box-shadow var(--transition);
+    }
+
+    // * canonical M3 checkmark inside the selected thumb (hidden on locked toggles)
+    &:not(.with-lock):after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 5px;
+      height: 9px;
+      border-right: 2px solid currentColor;
+      border-bottom: 2px solid currentColor;
+      transform: translate(-50%, -60%) rotate(45deg) scale(.5);
+      opacity: 0;
+      pointer-events: none;
+
+      @include animation-level(1) {
+        transition: opacity var(--transition), transform var(--transition);
+      }
+    }
   }
 
-  [type="checkbox"]:checked:not(.is-fake-disabled) + .checkbox-toggle .checkbox-toggle-circle {
-    transform: translateX(calc(16.25px * var(--reflect))) scale(1);
+  [type="checkbox"]:checked:not(.is-fake-disabled) + .checkbox-toggle {
+    border-color: transparent;
+    background-color: var(--primary-color);
+
+    .checkbox-toggle-circle {
+      color: var(--primary-color);
+      background-color: var(--surface-color);
+      transform: translateX(calc(20px * var(--reflect))) scale(1);
+
+      &:not(.with-lock):after {
+        opacity: 1;
+        transform: translate(-50%, -60%) rotate(45deg) scale(1);
+      }
+    }
+  }
+
+  @include hover() {
+    .row:hover &,
+    &:hover {
+      .checkbox-toggle-circle {
+        box-shadow: 0 0 0 6px color-mix(in srgb, var(--secondary-color) 12%, transparent);
+      }
+
+      [type="checkbox"]:checked:not(.is-fake-disabled) + .checkbox-toggle .checkbox-toggle-circle {
+        box-shadow: 0 0 0 6px color-mix(in srgb, var(--primary-color) 16%, transparent);
+      }
+    }
+  }
+
+  .row:active & .checkbox-toggle-circle {
+    transform: translateX(0) scale(.88);
+  }
+
+  .row:active & [type="checkbox"]:checked:not(.is-fake-disabled) + .checkbox-toggle .checkbox-toggle-circle {
+    transform: translateX(calc(20px * var(--reflect))) scale(1.08);
   }
 
   &.checkbox-field-toggle-restriction .checkbox-toggle {
