@@ -2026,3 +2026,50 @@ account or device — that part is yours; the steps mark where.
   this packet).
 - **[no chat data]**
 - PASS/FAIL:
+
+### 8.4 The hub's About header, updates sheet and header menu (packet 100, appended)
+
+- Settings → the "exterayond Preferences" row: its tile is now the app's own
+  icon (the green scalloped ">"), not a generic star.
+- Open the hub: above the "exterayond" name sits the app logo (72px, rounded),
+  and under the name a version line — the running build ("2.2 (680)"). The
+  header sits on the background, not inside a section card, like the phone.
+- Tap the logo: the Updates sheet opens — the same states as Android's
+  UpdaterSheet (checking spinner / "You are on the latest version" / "A new
+  version is available" with the deployed version, its changelog and a "Reload
+  to update" button / an error state when the version file cannot be fetched).
+- The hub's header carries two buttons, Android's root action-bar items:
+  **search** (jumps to Settings with its settings-search layer open — typing
+  finds every row, the hub's sub-screens included) and **backup** (opens the
+  Other tab's `.extera` backup section).
+- The check is safe on a hostile server: a missing changelog answered with the
+  SPA's index.html is not rendered as notes (regression-tested).
+- RTL: the version strings ("2.2 (680)") stay left-to-right inside a
+  right-to-left layout; the sheet mirrors around them.
+- **[no chat data; the About header and the header buttons need the signed-in
+  client — user's visual acceptance]**
+- PASS/FAIL:
+
+### 8.5 The settings-in-the-cloud sync (packet 101, appended)
+
+- The hub's header cloud button opens the "Cloud" popup: hero, Status ("This
+  device" / "Cloud"), Actions (Upload / Restore / Clear), Options (Auto-sync).
+  Without a cloud copy the restore and clear rows sit grayed, like the phone.
+- "Upload to cloud" writes the `.extera` JSON through the storage bot the
+  exteraless app uses (`@exteralesscloudbot`): a toast "Settings uploaded to
+  the cloud", "This device" gains a date. On the phone (exteraless → Cloud →
+  the same account) the same copy is readable — and a web upload restores
+  there too.
+- "Restore from cloud" asks first (the web applies live — the confirmation
+  says no reload is needed, unlike Android's restart), then replaces the
+  settings with the cloud copy; Android-only keys in a phone-written copy
+  are reported unsupported, never faked.
+- "Clear cloud" asks first, then wipes `neko_settings*` from the storage bot.
+- Auto-sync on: change any setting — after the 1200 ms debounce the copy
+  uploads by itself; the toast does not show for auto-sync (only errors
+  surface).
+- RTL and LTR both checked: the sheet mirrors, the dates sit at the inline
+  end.
+- **[the real bot round-trip needs an authenticated session — user's
+  acceptance]**
+- PASS/FAIL:

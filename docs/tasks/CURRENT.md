@@ -8,6 +8,76 @@ the source of truth for completion counts and pending feature IDs.
 
 ## Priority
 
+**Packet 102 (2026-12-01, Beta 3 audit & polish — Stages A, B, C).** Audited
+the settings stack and MD3 chrome ahead of Beta 3 (explicitly excluding MD3
+player work for now):
+- **Stage A (native select rows, hub cleanup, search hygiene):** added
+  `ExterayondSelectRow` (Web K `Row` + `createButtonMenuSelect`), replaced 12
+  discrete non-player enum `RangeSettingSelector` sliders across General,
+  Appearance, and Chats, split the untitled Appearance/Chats dumps into logical
+  sections, moved `OEAppearanceMd3Dialogs` out of the 7-item `<details>` list,
+  and cleaned `generate_settings_search.js` / `generated.ts` (index select row
+  titles without option noise, mark toggle wrappers as `toggle`, drop
+  `Stock`/`Max`/`Off`/`Empty`/`MoveUp`/`MoveDown`/`Delete`/`Reset` noise).
+- **Stage B (Accent Color, Cloud Sync, and settings bugs):** fixed `ColorPicker`
+  `0×0`/`NaN%` mount & resize bugs, live accent swatch/palette preview
+  (`overrideTintHex`), silent picker sync on Reset/theme change, unsigned 24-bit
+  hex masking, and clickable Accent Color row; fixed Cloud Sync restore→auto-sync
+  overwrite loop, latent `bytesToBase64` gzip-trailer truncation, Android
+  section preservation + full `exterayond` snapshot round-trip, stale chunk
+  cleanup, reactive local sync date, and reset auto-sync trigger; disabled
+  `Settings` toggle and boundary arrows in `MainMenu`, aligned `_row.scss`
+  fallback (`24px`) and `_chatBubble.scss` `var(--oe-bubble-radius)` uses,
+  removed dead `OEChatsKeepAttachButton`, added numeric version comparison +
+  Retry + SW update nudge to Updater, fixed Plugins tab `cycleTrust`/Safe Mode/
+  `confirmationPopup`, fixed `etgBackup` `IgnoreUnreadCount`/double-tap
+  `knownCount` & `resetExterayondPreferences`, and restored `importGraphBudget`
+  with HMR boundaries on `exteraCloud.ts` and `stories/exterayond.ts`.
+- **Stage C (canonical MD3 chrome, excluding player):** rebuilt `oe-md3-switches`
+  (integer `48×28`, checked checkmark, hover state-layer, press scale),
+  `oe-md3-sliders` (background-agnostic split-track gap via `--oe-slider-progress`
+  in `RangeSelector` — no `outline` hack), `oe-md3-list-items` (removed outer
+  card wrapper, added real `2px` gap covering rows/sliders/forms/`<details>`,
+  disabled forced `SeparateHeaders`), `oe-md3-dialogs` (`28px` radius, calm
+  tonal surfaces, sentence-case pill buttons, filled focused SearchBar, preserve
+  frosted `GlassMessageMenu` unless `oe-no-glass-menus`), `oe-md3-navigation`
+  (single animated M3 pill on `#folders-tabs`, rounded floating sidebar), and
+  `oe-md3-loading` (`is-r24`/`is-r19` arcs and hidden wave at `0%`/manual).
+Verified: targeted Vitest suites green (`importGraphBudget` included), `tsc`,
+`oxlint`, `scss-types`, `vite build`, and `check-bundle-mangling` clean.
+
+**Packet 101 (2026-11-30, user-directed porting — "продолжай переносить").**
+The cloud settings sync — the phone's second hub action-bar item — is ported:
+`lib/exteraCloud.ts` implements the `CloudStorageHelper`/`CloudSettingsHelper`
+contract verbatim (the `@exteralesscloudbot` KV under the `neko_settings*`
+keys, gzip_base64_v1, 3000-char chunks, 50-key restore batches, the 1200 ms
+auto-sync debounce), the payload is the project's `.extera` JSON so
+web→phone restores carry the extera settings, and `showExterayondCloudPopup`
+is the `OpenExteraCloudActivity` port (hero, status dates, upload/restore/
+clear with Android's grayed-idle states, auto-sync option). The store gained
+the generic `exterayond_settings_changed` announcement; the hub header cloud
+button opens the popup. Verified: 63 unit tests green across the touched
+suites, tsc/lint/build clean, the popup screenshotted in RTL and LTR; the
+real bot round-trip is the user's acceptance (runbook 8.5). The Android
+"include API keys" option is recorded not-ported (AI-config, no web
+counterpart). Checklist count unchanged (89/296).
+
+**Packet 100 (2026-11-29, user-directed polish — "the hub looks worse than
+the phone").** The Android hub root (`OpenExteraSettingsActivity`,
+`AboutHeaderCell`, `UpdaterSheet`) was audited and three gaps ported: the
+About header now carries the app logo (tap → the new `UpdaterSheet` port, a
+popup with checking/latest/available/failed states, the deployed changelog
+and a reload-to-update action) and the version line, sitting bare on the
+background; the hub tab header gained search (jump to Settings' search layer
+via `lib/settingsSearch/searchOpener.ts`) and backup (the Other tab) buttons
+like Android's action-bar items; the Settings entry row wears the app icon as
+its tile. `docs/CHANGELOG.md` seeded so the changelog pipeline stops 404ing.
+Popup verified in the sandbox (LTR/RTL, all states); the About header and
+header buttons await the user's visual acceptance (runbook 8.4). Unit tests
+59 green across the touched suites, tsc/lint/build clean. The checklist count
+is unchanged (89/296) — this packet was polish of the hub chrome, not a
+catalog feature.
+
 **Layout note (2026-11-02):** the unit suite lives at a root `tests/` (moved
 from `src/tests/`) and the Playwright browser suites at `tests/browser/`
 (moved from the root `e2e/`); the `e2e` name now belongs only to the

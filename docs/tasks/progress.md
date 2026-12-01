@@ -4389,3 +4389,179 @@ impact: none (vitest runs with PROD=false, pfs stays on there; the
 real-server PFS suite remains TG_API_SEED-gated). Typecheck, bundle check
 and the startup check re-ran clean; the langPack.strings churn the dev
 server's watcher produced during the session was reverted before commit.
+
+## 100 / the hub wears the phone's About header, updates sheet and header menu (2026-11-29)
+
+User-directed polish ("the view does not satisfy — keep improving; research how
+exteraGram/exteraless does it and port it"). The Android source audit of the hub
+root screen (`OpenExteraSettingsActivity` + `AboutHeaderCell` + `UpdaterSheet`)
+found three things the phone has and the web lacked; all three are now ported.
+
+**1. The About header (`AboutHeaderCell`).** Android's hub header is the app
+logo (72dp, launcher-mask radius 18, tap opens the updater sheet), the name and
+the version line — sitting on the window background (`TAG_NOT_SECTION`), not in
+a section card. The web version was a bare text card without logo or version.
+Now: the exterayond app icon (`android-chrome-192x192.png`, 72px, radius 18px,
+brightness-dim press feedback — the gray hover plate hides behind the image),
+the name, and the version line from `App.versionFull` ("2.2 (680)"); the header
+renders bare on the background like Android. The tagline stays where Android
+keeps it — on the entry row in Settings (`OpenExteraInfo` is that row's
+subtitle there). Android's long-press toggles the launcher icon shape —
+hardware-bound, unsupported.
+
+**2. The updates sheet (`UpdaterSheet`).** Tapping the logo opens
+`showExterayondUpdatesPopup` (`components/popups/exterayondUpdates.tsx` +
+module scss): the same states as Android (checking / latest / available /
+failed) driven by `checkForUpdates` (`lib/exterayondUpdates.ts`) — fetch
+`version` no-cache, compare against the running build, fetch the deployed
+version's changelog (`changelogs/<lang>_<version>.md`, account language first,
+English fallback — the same resolution as the in-app what's-new message),
+rendered rich through `parseMarkdown` + `wrapRichText`. Android's
+download-and-install becomes the web's honest equivalent: a "Reload to update"
+footer button (`location.reload`). The fetches guard against a server that
+answers a miss with the SPA's index.html (the dev server does; beta 1's
+poisoned-cache bug was born of the same fallback). Verified in the popup
+sandbox: latest state, available state with the reload button, a rendered
+changelog, and RTL (the version strings are LTR islands — without `dir="ltr"`
+the build code reordered to "(680) 2.2"). The popup has a sandbox story
+(`stories/exterayond.ts`, the popup-coverage ratchet demanded one).
+
+**3. The header menu.** Android's root screen action bar carries search and
+cloud items; the hub tab header now carries the same two `ButtonIcon`s:
+search (jumps to the Settings tab and reveals its search layer through a small
+bridge, `lib/settingsSearch/searchOpener.ts` — the generated index covers every
+row the hub and its sub-screens render) and cloud (`OpenExteraCloudActivity`'s
+web surface: the `.extera` backup in the Other tab). The Settings entry row
+itself now wears the app icon as its tile, like Android's
+`exteraless_icon_tile` in `SettingsActivity` ("the app sign instead of the
+gear") — a local `.exteraless-entry-icon` class painting the image over the
+glyph.
+
+**Changelog seed.** `docs/CHANGELOG.md` created with a `### 2.2` section —
+the mechanism `generate_changelog.js` already expected (packet 099 recorded it
+404ing silently); `public/changelogs/en_2.2.md` now builds.
+
+Verification: unit tests — new `tests/exterayondUpdates.test.ts` (latest /
+available + changelog / language fallback to English / failed / the HTML
+fallback guard), the popup-coverage, hub-tabs and settings-search suites all
+green (59), tsc + scss-types + oxlint clean, production build and
+check-bundle-mangling clean. Visual: the popup verified in the popup sandbox in
+LTR and RTL across its states; the About header and the header buttons render
+only in the signed-in client — the user's visual acceptance is pending (runbook
+8.4).
+
+## 101 / the settings-in-the-cloud sync — OpenExteraCloudActivity ported (2026-11-30)
+
+Continuing the user-directed porting ("продолжай переносить"): the cloud
+settings sync — the phone's second hub action-bar item — now works on the web
+through the **same storage the phone writes**.
+
+**The storage contract (`CloudStorageHelper` @8b7ec40), ported 1:1.** The
+settings travel through the storage bot `@exteralesscloudbot` (id 8856509355)
+via `bots.invokeWebViewCustomMethod` — the web already had the manager method
+(`appAttachMenuBotsManager`), whose `params` argument was double-stringified;
+fixed to pass a prebuilt JSON string raw (it had no callers). The KV verbs
+(`saveStorageValue` / `getStorageValues` / `deleteStorageValues`) map onto the
+Android names, and the keys are the Android keys verbatim: `neko_settings`
+(chunks count), `neko_settings_<i>` (3000-char chunks, the Android
+`MAX_CHUNK_CHARS`), `neko_settings_updated_at`, `neko_settings_encoding` =
+`gzip_base64_v1`; restore batches 50 keys per call (`RESTORE_BATCH_SIZE`).
+
+**The payload is this project's own contract.** The cloud record is the
+`.extera` JSON (`buildExteraBackup`), not Android's
+`SettingsBackupHelper` whitelist — the phone's own cloud payload carries only
+the old NekoX-era keys and not even the exteraless OE configs, while a
+web upload restores on the phone too (`importSettings` applies every section
+generically, `exteraconfig`/`pillstackconfig` included). A phone→web restore
+degrades honestly: the web applies `mainconfig` via the EtgBackup mapping and
+reports the Android-only sections as unsupported. The encoding is the same
+gzip→base64 (web `CompressionStream`), with the same plain-text fallback for
+an old unencoded record.
+
+**The lib (`lib/exteraCloud.ts`) and its wiring.** The four operations
+(sync / restore / clear / fetch cloud date) bind `bindManagersToSession`
+before the first await (the managers-before-await rule — a mid-operation
+account switch must not move settings into another account's storage bot).
+Auto-sync is the Android debounce (1200 ms) over a new generic store
+announcement: `setExterayondSetting` now dispatches
+`exterayond_settings_changed` for every key that actually moved (the live
+per-key event keeps its narrower role), and the module registers the listener
+at boot from `index.ts`'s dynamic import — it must stay out of the worker
+graph (`atob`). The local sync date and the auto-sync flag live in
+localStorage (`extera_cloud`), like Android's own `nekocloud` prefs. Android's
+"include API keys" option is not ported (the AI-config section it governs has
+no web counterpart — recorded as not-ported, never faked).
+
+**The screen (`showExterayondCloudPopup`).** `OpenExteraCloudActivity` as a
+popup: the hero (title + subtitle), the Status rows ("This device" / "Cloud",
+the cloud date resolved from the storage bot, "checking…" while it loads),
+the Actions (Upload / Restore / Clear, each with its busy label and the
+others grayed — Android's `state != IDLE` guard; restore and clear sit
+disabled until a cloud copy exists, like Android's alpha-0.5 rows), the
+Options (Auto-sync toggle with its caption). Restore and Clear confirm
+through the shared confirmation popup; failures surface as toasts with the
+storage error text. Android restarts the app after a restore — the web
+settings apply live, so the confirmation says "no reload needed" instead.
+The hub header's cloud button now opens this popup (it previously jumped to
+the Other tab).
+
+Verification: unit tests — new `tests/exteraCloudPayload.test.ts` (the
+gzip_base64_v1 round-trip, no-wrap base64, compression beats base64 overhead
+on repetitive settings, the 3000-char chunking contract, the empty payload)
+plus the settings-store suite (48) covering the new announcement path and the
+popup-coverage ratchet (the popup got a sandbox story); 63 green across the
+touched suites, tsc + oxlint clean, production build and check-bundle clean.
+Visual: the popup verified in the popup sandbox in RTL and LTR (max-width
+fixed after the first RTL screenshot showed the start side clipped); the real
+bot round-trip needs an authenticated session — the user's acceptance
+(runbook 8.5).
+
+## 102 / Beta 3 audit & polish — Stages A, B, C (2026-12-01)
+
+Full audit of the settings hub, stores, cloud/backup, and MD3 chrome ahead of
+Beta 3 (MD3 full/mini player explicitly excluded per user direction).
+
+- **Stage A — Native selectors, section layout, search index.** Added
+  `src/components/exterayondSelectRow.tsx` (`Row` + `createButtonMenuSelect`,
+  single-select with checkmark, reactive `titleRight`). Replaced all 12
+  non-player discrete enum sliders across General, Appearance, and Chats.
+  Reorganized Appearance (`Glass Effects`, `Interface`, `Themes & Wallpaper`,
+  `Navigation`, moved `OEAppearanceMd3Dialogs` below the 7-row `<details>`) and
+  Chats (`Messages & Bubbles`, `Replies`, `Stickers & Input`, `Interface &
+  Hiding`, `Confirmations`, moved `showAddToSavedMessages`/`CopyPhoto`/
+  `showReport` into `Message Menu`). Updated `generate_settings_search.js` and
+  regenerated `generated.ts` to index select rows cleanly, tag `GhostEssentialRow`
+  / `ToggleRow` as `toggle`, and exclude conditional/empty/action noise.
+- **Stage B — Accent Color, Cloud Sync, and settings bugs.** Fixed `ColorPicker`
+  0x0 resize collapse and `NaN%` dragger positioning, unsigned 24-bit accent hex
+  masking, lazy load only while `<details>` is open, silent sync on load/Reset/
+  `theme_changed`, live swatch + `applyCurrentPalette(overrideTintHex)` tinting,
+  and clickable row toggle. Fixed Cloud Sync restore→auto-sync overwrite loop,
+  trailing-zero gzip-base64 truncation (`btoa` over `Uint8Array`), preserving
+  Android sections alongside a full `exterayond` snapshot on upload/restore,
+  stale chunk cleanup, bounded restore (`1..500`), reactive `localTick()` date,
+  and `resetExterayondSettings` change announcement. Disabled `Settings` toggle
+  and edge arrows in `MainMenu`, aligned `_row.scss` (`24px`) and
+  `_chatBubble.scss` radius vars, removed dead `OEChatsKeepAttachButton`, added
+  numeric version comparison + Retry + SW update nudge to Updater, fixed Plugins
+  tab reactivity/Safe Mode/`confirmationPopup`, fixed `etgBackup`
+  `IgnoreUnreadCount` round-trip & double-tap `knownCount`, extended
+  `resetExterayondPreferences`, and added HMR `accept()` boundaries on
+  `exteraCloud.ts` and `stories/exterayond.ts` (green `importGraphBudget`).
+- **Stage C — Canonical MD3 chrome (non-player).** Rebuilt `oe-md3-switches`
+  (integer `48×28`, checked CSS checkmark, hover halo, press scale),
+  `oe-md3-sliders` (split active/inactive tracks with transparent handle gap via
+  `--oe-slider-progress` in `RangeSelector`, stop dot, pill value badge),
+  `oe-md3-list-items` (removed card-in-card wrapper, `2px` flex gap across rows,
+  sliders, forms, `<details>`, disabled forced `SeparateHeaders`),
+  `oe-md3-dialogs` (`28px` radius, `5%`/`9%` tonal ladder, matching header,
+  sentence-case pill buttons, filled focused SearchBar, preserve frosted glass
+  menus unless `oe-no-glass-menus`), `oe-md3-navigation` (single animated M3
+  pill on `#folders-tabs`, rounded floating sidebar), and `oe-md3-loading`
+  (`is-r24`/`is-r19` arcs + hidden wave on `0%`/manual).
+
+Verification: targeted Vitest suites green (including `importGraphBudget`,
+`exterayondAccentColor`, `exteraCloudSync`, `exterayondMd3DialogsChrome`,
+`md3Loading`, `exterayondTabs`, `exteraBackup`, `settingsSearchIndex`),
+`tsc --noEmit` 0 errors, `oxlint` 0 warnings/errors, `scss-types`, `vite build`
+(13.68s), and `check-bundle-mangling` (679 chunks) clean.
