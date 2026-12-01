@@ -23,6 +23,7 @@ import showStoriesStealthModePopup from '@components/popups/storiesStealthMode';
 import buttonKeyDown from '@helpers/solid/buttonKeyDown';
 import Modes from '@config/modes';
 import {hotReloadGuard} from '@lib/solidjs/hotReloadGuardProvider';
+import confirmOpenStory from '@components/stories/confirmOpenStory';
 import createStyleRule from '@helpers/dom/createStyleRule';
 
 const TEST_COUNT = 0;
@@ -101,9 +102,12 @@ function _StoriesList(props: {
       return onContainerClick(e);
     }
 
-    actions.resetIndexes();
-    actions.set({peer});
-    setViewerPeer(peer);
+    void confirmOpenStory().then((confirmed) => {
+      if(!confirmed) return;
+      actions.resetIndexes();
+      actions.set({peer});
+      setViewerPeer(peer);
+    });
   };
 
   const foldedLength = createMemo(() => Math.min(maxStackedItems(), peers().length - (myIndex() !== -1 ? 1 : 0)));

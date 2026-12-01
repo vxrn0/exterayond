@@ -46,6 +46,7 @@ import {copyTextToClipboard} from '@helpers/clipboard';
 import {handleShareStory} from './share';
 import wrapPeerTitle from '../wrappers/peerTitle';
 import {hotReloadGuard} from '@lib/solidjs/hotReloadGuardProvider';
+import confirmOpenStory from '@components/stories/confirmOpenStory';
 import {bindManagersToSession} from '@lib/accounts/bindManagersToAccount';
 
 const ALL_ALBUMS_ID = -1;
@@ -521,7 +522,9 @@ function StoriesGrid(props: {
         'aria-label': `${I18n.format('OpenStory', true)}, ${formatFullSentTime((storyItem as StoryItem.storyItem).date).textContent}`,
         'onKeyDown': buttonKeyDown,
         'onClick': () => {
-          setViewerId(storyItem.id);
+          void confirmOpenStory().then((confirmed) => {
+            if(confirmed) setViewerId(storyItem.id);
+          });
         }
       },
       childrenClassName: 'grid-item-media',

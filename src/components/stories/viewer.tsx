@@ -117,6 +117,7 @@ import A11yButton from '@components/a11yButton';
 import {hotReloadGuard} from '@lib/solidjs/hotReloadGuardProvider';
 import {hotListen} from '@helpers/hotModule';
 import {bindManagersToSession} from '@lib/accounts/bindManagersToAccount';
+import confirmOpenStory from '@components/stories/confirmOpenStory';
 
 const STORY_HEADER_AVATAR_SIZE = 32;
 const STORY_SCALE_SMALL = 0.33;
@@ -3657,6 +3658,9 @@ export const createStoriesViewerWithPeer = async(
   }
 ): Promise<void> => {
   const managers = bindManagersToSession(rootScope.managers);
+  if(!(await confirmOpenStory())) {
+    return;
+  }
   const [, rest] = splitProps(props, ['peerId', 'id']);
   const peerStories = await managers.appStoriesManager.getPeerStories(props.peerId);
   const storyIndex = props.id ? peerStories.stories.findIndex((story) => story.id === props.id) : undefined;
