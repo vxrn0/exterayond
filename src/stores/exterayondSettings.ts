@@ -496,15 +496,14 @@ export const OE_DEFAULTS = {
    */
   showGhostModeStatus: false,
   /**
-   * Android `NaConfig.translatorMode` ("TranslatorMode", int 0..2, default
-   * 0) — TRANS-05 (packet 085): how a manual translation relates to its
-   * original — 0 replaces, 1/2 keep the original beside it. The decisions
-   * live in `src/lib/exterayondTranslate.ts`; the first wired consumer is
-   * the translate popup's copy (the manual takeaway), the inline-into-message
-   * pipeline is the annotated long tail. Android's `EtgBackup` exports no
-   * translator keys, so no backup alias.
+   * Android `IconPacksConfig.kt` (`ICONS-01..06`):
+   * - `OEIconPacksEnabled`: master switch (default false; stock Web K untouched).
+   * - `OEIconPacksActive`: comma-separated active pack IDs in priority order (first = highest).
+   * - `OEIconPacksEditing`: pack ID currently open in the icon editor, or empty.
    */
-  translatorMode: 0
+  OEIconPacksEnabled: false,
+  OEIconPacksActive: '',
+  OEIconPacksEditing: ''
 } as const;
 
 export type ExterayondSettingsKey = keyof typeof OE_DEFAULTS;
@@ -525,7 +524,6 @@ const NUMERIC_RANGES: {[K in NumericKey]: readonly [min: number, max: number]} =
   OEAppearanceSectionRadius: [0, OE_AVATAR_CORNERS_MAX],
   OEAppearanceGlassOutlineStyle: [0, 2],
   SliderStyle: [0, 2],
-  translatorMode: [0, 2],
   SwitchStyle: [0, 3],
   OEChatsStickerShape: [0, 2],
   OEChatsBottomButton: [0, 2],
@@ -827,7 +825,7 @@ if(typeof document !== 'undefined') {
  * The settings whose consumers re-read the store from this event; no new bus,
  * no effect per row or message.
  */
-const LIVE_EVENT_KEYS: ExterayondSettingsKey[] = ['DisableNumberRounding', 'IgnoreUnreadCount', 'HideAllTab', 'OEAppearanceWallpaperPattern', 'OEAppearanceThemePalette', 'OEPillActivePills', 'OEPillHiddenPills', 'OEAppearanceMainMenuLayout', 'HideStoriesFromHeader', 'silentMessageByDefault', 'OEAppearanceAttachedSidebar', 'MediaViewerMenuItemForward', 'hideGroupSticker'];
+const LIVE_EVENT_KEYS: ExterayondSettingsKey[] = ['DisableNumberRounding', 'IgnoreUnreadCount', 'HideAllTab', 'OEAppearanceWallpaperPattern', 'OEAppearanceThemePalette', 'OEPillActivePills', 'OEPillHiddenPills', 'OEAppearanceMainMenuLayout', 'HideStoriesFromHeader', 'silentMessageByDefault', 'OEAppearanceAttachedSidebar', 'MediaViewerMenuItemForward', 'hideGroupSticker', 'OEIconPacksEnabled', 'OEIconPacksActive', 'OEIconPacksEditing'];
 
 /** Sets one setting (validated) and writes the whole record back. */
 const setExterayondSetting = <K extends ExterayondSettingsKey>(key: K, value: ExterayondSettingValue<K>) => {
@@ -1448,6 +1446,7 @@ if(typeof document !== 'undefined') {
       }
 
       style.setProperty('--oe-sticker-radius', stickerShapeToCss(exterayondSettings.OEChatsStickerShape));
+      classList.toggle('oe-icon-packs-enabled', exterayondSettings.OEIconPacksEnabled);
     });
 
     return dispose;

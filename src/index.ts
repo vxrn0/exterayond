@@ -33,6 +33,8 @@ void import('@stores/exterayondThemePalette');
 // * the extera cloud's auto-sync listens for every settings change; it must
 // * stay out of the worker graph (atob), so it boots as its own tab-side module
 void import('@lib/exteraCloud');
+// * icon packs stylesheet applies at boot when enabled
+void import('@lib/exterayondIconPacks');
 import '@lib/debug/mountLogExport'; // main-thread-only: wires window.downloadLogs / collectLogs
 import '@lib/debug/memoryReport'; // main-thread-only: wires window.memoryReport
 import '@lib/debug/memoryWatch'; // main-thread-only: wires window.memoryWatch (crash-proof memory series)

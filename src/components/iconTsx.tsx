@@ -10,7 +10,7 @@ export type IconTsxProps = {
 export const IconTsx = (inProps: IconTsxProps) => {
   const [props, rest] = splitProps(inProps, ['icon', 'class']);
   return (
-    <span aria-hidden="true" class={classNames('tgico', getIconMirrorClass(props.icon), props.class)} {...rest}>
+    <span aria-hidden="true" data-oe-icon={props.icon} class={classNames('tgico', getIconMirrorClass(props.icon), props.class)} {...rest}>
       {getIconContent(props.icon)}
     </span>
   );
