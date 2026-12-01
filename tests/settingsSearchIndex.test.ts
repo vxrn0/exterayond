@@ -30,6 +30,48 @@ describe('settings search index', () => {
       expect(appearanceKeys).toContain(key);
     }
     expect(keys).not.toContain('Reset');
+
+    for(const ghostKey of [
+      'Exterayond.Ghost.NoReadMessages',
+      'Exterayond.Ghost.NoReadStories',
+      'Exterayond.Ghost.NoOnline',
+      'Exterayond.Ghost.NoTyping',
+      'Exterayond.Ghost.OfflineAfter'
+    ]) {
+      expect(generated.entries.find((entry) => entry.sectionId === 'AppExterayondOtherTab' && entry.titleLangKey === ghostKey)?.kind).toBe('toggle');
+    }
+
+    const generalKeys = generated.entries.filter((entry) => entry.sectionId === 'AppExterayondGeneralTab')
+    .map((entry) => entry.titleLangKey);
+    expect(generalKeys).toContain('Exterayond.IdDcType');
+    expect(generalKeys).toContain('Exterayond.Translate.Mode');
+    expect(generalKeys).not.toContain('Exterayond.IdDcType.Hidden');
+    expect(generalKeys).not.toContain('Exterayond.Translate.Mode.Manual');
+
+    expect(chatKeys).toContain('Exterayond.DoubleTapIncoming');
+    expect(chatKeys).toContain('Exterayond.DoubleTapOutgoing');
+    expect(chatKeys).toContain('Exterayond.HashtagSearch.Chats');
+    expect(chatKeys).toContain('Exterayond.HashtagSearch.Channels');
+    expect(chatKeys).not.toContain('Exterayond.BottomButton.Hide');
+    expect(chatKeys).not.toContain('Exterayond.BottomButton.Mute');
+    expect(chatKeys).not.toContain('Exterayond.BottomButton.Discuss');
+
+    const allKeys = new Set(generated.entries.map((entry) => entry.titleLangKey));
+    for(const noiseKey of [
+      'Exterayond.BubbleRadius.Stock',
+      'Exterayond.SectionRadius.Max',
+      'Exterayond.SectionRadius.Off',
+      'Exterayond.PillStack.Empty',
+      'Exterayond.Plugins.Empty',
+      'Exterayond.MainMenu.NotCustomized',
+      'Exterayond.MainMenu.MoveUp',
+      'Exterayond.MainMenu.MoveDown',
+      'Exterayond.MainMenu.Divider.Remove',
+      'Exterayond.Plugins.Delete',
+      'Exterayond.AccentColor.Reset'
+    ]) {
+      expect(allKeys.has(noiseKey as any), `unexpected noise key ${noiseKey}`).toBe(false);
+    }
   });
 
   it('is up to date with the settings tabs', () => {

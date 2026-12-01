@@ -47,9 +47,10 @@ const DENY_CALLEES = /toast|confirmation|Alert|alert|Popup|popup|placeholder|Pla
 // the caption of a button belong to the screen they open, not to the row
 const DENY_PROPS = new Set([
   'caption', 'captionArgs', 'subtitle', 'description', 'placeholder', 'nameArgs',
-  'inputLabel', 'buttonText', 'placeholderText', 'errorText', 'confirmText', 'descriptionText'
+  'inputLabel', 'buttonText', 'placeholderText', 'errorText', 'confirmText', 'descriptionText',
+  'textRight'
 ]);
-const DENY_KEY_SHAPE = /(Info\d*$|Caption|Desc$|Description|Help$|Notice|Hint$|Subtitle$|Warning|AreYouSure|Alert|Empty$|Loading|Error\.|Confirm|Cleared$|Copied)/;
+const DENY_KEY_SHAPE = /(Info\d*$|Caption|Desc$|Description|Help$|Notice|Hint$|Subtitle$|Warning|AreYouSure|Alert|Empty$|Loading|Error\.|Confirm|Cleared$|Copied|NotCustomized$|Move(Up|Down)$|Plugins\.Delete$|AccentColor\.Reset$|Divider\.Remove$)/;
 // Too generic to ever be a useful hit on its own.
 const STOP_KEYS = new Set([
   'On', 'Off', 'Delete', 'Clear', 'Save', 'Done', 'Cancel', 'OK', 'Ok', 'Edit', 'Add', 'Close',
@@ -487,6 +488,34 @@ const analyzeFile = (file, knownTabs) => {
     }
   });
 
+  // * local components that wrap a toggle `<Row>` (e.g. `GhostEssentialRow`)
+  const toggleComponents = new Set();
+  for(const [name, init] of locals) {
+    let hasToggleRow = false;
+    walkNode(init, (n) => {
+      if(hasToggleRow) return false;
+      if(n.type === 'JSXElement' && jsxName(n.openingElement) === 'Row' &&
+        (findDescendantElement(n, 'Row.CheckboxField') || findDescendantElement(n, 'Row.CheckboxFieldToggle'))) {
+        hasToggleRow = true;
+        return false;
+      }
+    });
+    if(hasToggleRow) toggleComponents.add(name);
+  }
+
+  // * `ExterayondSelectRow`'s `options` prop holds choice labels, not settings rows
+  const selectOptionsLocals = new Set();
+  babel.traverse(ast, {
+    JSXAttribute(p) {
+      const attrName = p.node.name.type === 'JSXIdentifier' ? p.node.name.name : '';
+      if(attrName !== 'options') return;
+      const parentName = p.parentPath?.node?.type === 'JSXOpeningElement' ? jsxName(p.parentPath.node) : '';
+      if(parentName !== 'ExterayondSelectRow') return;
+      const expr = p.node.value?.type === 'JSXExpressionContainer' ? p.node.value.expression : null;
+      if(expr?.type === 'Identifier') selectOptionsLocals.add(expr.name);
+    }
+  });
+
   /**
    * Which menu a label is buried in, if any. The header menu (`ButtonMenuToggle`)
    * holds controls the search can point at by opening it; every other menu is a
@@ -507,9 +536,33 @@ const analyzeFile = (file, knownTabs) => {
   };
 
   const push = (kind, langKey, extra) => {
-    if(!isLangKey(langKey) || captured.has(langKey)) return;
+    if(!isLangKey(langKey)) return;
+    if(kind !== 'subsection' && DENY_KEY_SHAPE.test(langKey)) return;
+    if(captured.has(langKey)) {
+      if(kind === 'toggle') {
+        const existing = entries.find((entry) => entry.langKey === langKey);
+        if(existing && (existing.kind === 'row' || existing.kind === 'option')) {
+          existing.kind = 'toggle';
+        }
+      }
+      return;
+    }
     captured.add(langKey);
     entries.push({kind, langKey, ...extra});
+  };
+
+  const isSelectOptionsContext = (path) => {
+    for(let cur = path.parentPath; cur; cur = cur.parentPath) {
+      const n = cur.node;
+      if(n.type === 'VariableDeclarator' && n.id.type === 'Identifier' && selectOptionsLocals.has(n.id.name)) {
+        return true;
+      }
+      if(n.type === 'JSXAttribute' && n.name.type === 'JSXIdentifier' && n.name.name === 'options') {
+        const parentName = cur.parentPath?.node?.type === 'JSXOpeningElement' ? jsxName(cur.parentPath.node) : '';
+        if(parentName === 'ExterayondSelectRow') return true;
+      }
+    }
+    return false;
   };
 
   const isExcludedContext = (path) => {
@@ -522,9 +575,12 @@ const analyzeFile = (file, knownTabs) => {
         if(DENY_CALLEES.test(name)) return true;
       } else if(n.type === 'JSXAttribute' && n.name.type === 'JSXIdentifier' && DENY_PROPS.has(n.name.name)) {
         return true;
+      } else if(n.type === 'JSXElement') {
+        const tag = jsxName(n.openingElement);
+        if(tag === 'Row.Subtitle' || tag === 'Row.Midtitle') return true;
       }
     }
-    return false;
+    return isSelectOptionsContext(path);
   };
 
   babel.traverse(ast, {
@@ -630,6 +686,8 @@ const analyzeFile = (file, knownTabs) => {
     // Option lists: `[['day', 'ThemeDay'], ...]` and `[{value, langKey}, ...]`,
     // including titles built by template from a list of keys.
     ArrayExpression(p) {
+      if(isSelectOptionsContext(p)) return;
+
       // `ButtonMenuToggle({buttons: [...]})` — those controls are not on the
       // screen until the menu is opened, and the search has to open it to point
       // at one, the way tdesktop's `ShowLogOutMenu` does.
@@ -688,6 +746,7 @@ const analyzeFile = (file, knownTabs) => {
       }
 
       if(/^[A-Z]/.test(name)) {
+        const entryKind = toggleComponents.has(name) ? 'toggle' : 'row';
         for(const attribute of element.openingElement.attributes) {
           if(attribute.type !== 'JSXAttribute' || attribute.name.type !== 'JSXIdentifier') continue;
 
@@ -696,7 +755,24 @@ const analyzeFile = (file, knownTabs) => {
           if(DENY_PROPS.has(prop)) continue;
 
           const value = stringAttr(element, prop);
-          if(value && !DENY_KEY_SHAPE.test(value)) push('row', value);
+          if(value && !DENY_KEY_SHAPE.test(value)) push(entryKind, value);
+        }
+
+        if(toggleComponents.has(name)) {
+          const directKey = findI18nKey(element.children);
+          if(directKey) push('toggle', directKey);
+          for(const child of element.children || []) {
+            if(child.type !== 'JSXExpressionContainer') continue;
+            const expr = child.expression;
+            if(expr.type === 'MemberExpression' && expr.object.type === 'Identifier' && locals.has(expr.object.name)) {
+              walkNode(locals.get(expr.object.name), (n) => {
+                if(n.type === 'CallExpression' && n.callee.type === 'Identifier' && I18N_CALLEES.has(n.callee.name)) {
+                  const arg = n.arguments.find((a) => a.type === 'StringLiteral');
+                  if(arg) push('toggle', arg.value);
+                }
+              });
+            }
+          }
         }
       }
     }
