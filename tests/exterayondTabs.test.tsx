@@ -7,6 +7,7 @@ vi.mock('@environment/webpSupport', () => ({default: false}));
 import {JSX} from 'solid-js';
 import Exteraless from '@components/sidebarLeft/tabs/exterayondTab';
 import ExterayondAppearance, {accentIntToHex} from '@components/sidebarLeft/tabs/exterayondAppearanceTab';
+import ExterayondAyuMoments from '@components/sidebarLeft/tabs/exterayondAyuMomentsTab';
 import ExterayondChats from '@components/sidebarLeft/tabs/exterayondChatsTab';
 import ExterayondGeneral from '@components/sidebarLeft/tabs/exterayondGeneralTab';
 import ExterayondIconPacks from '@components/sidebarLeft/tabs/exterayondIconPacksTab';
@@ -35,15 +36,19 @@ const mocks = vi.hoisted(() => ({
   openUrl: vi.fn(),
   confirmation: vi.fn(),
   toast: vi.fn(),
+  pickUser: vi.fn(),
   appearanceTabCtor: class AppExterayondAppearanceTab {},
   chatsTabCtor: class AppExterayondChatsTab {},
   iconPacksTabCtor: class AppExterayondIconPacksTab {},
+  ayuMomentsTabCtor: class AppExterayondAyuMomentsTab {},
+  otherTabCtor: class AppExterayondOtherTab {},
   quickReactionTabCtor: class AppQuickReactionTab {}
 }));
 
 vi.mock('@components/confirmationPopup', () => ({default: mocks.confirmation}));
 vi.mock('@components/lottieAnimation', () => ({default: (): null => null}));
 vi.mock('@components/toast', () => ({toastNew: mocks.toast}));
+vi.mock('@components/popups/pickUser', () => ({default: mocks.pickUser}));
 vi.mock('@components/emoticonsDropdown/tabs/SuperStickerRenderer', () => ({
   default: class SuperStickerRenderer {}
 }));
@@ -59,6 +64,8 @@ vi.mock('@lib/solidjs/hotReloadGuardProvider', () => ({
       AppExterayondAppearanceTab: mocks.appearanceTabCtor,
       AppExterayondChatsTab: mocks.chatsTabCtor,
       AppExterayondIconPacksTab: mocks.iconPacksTabCtor,
+      AppExterayondAyuMomentsTab: mocks.ayuMomentsTabCtor,
+      AppExterayondOtherTab: mocks.otherTabCtor,
       AppQuickReactionTab: mocks.quickReactionTabCtor
     }
   }
@@ -1020,5 +1027,218 @@ describe('the Icon Packs hub tab (ICONS-01..06)', () => {
     await vi.waitFor(() => {
       expect(mocks.toast).toHaveBeenCalledWith({langPackKey: 'Exterayond.IconPacks.Deleted'});
     });
+  });
+});
+
+describe('the AyuMoments hub entry and tab (AYU Phase 1)', () => {
+  let dispose: () => void;
+  const originalManagers = rootScope.managers;
+
+  const rowByTitle = (title: string) => [...document.querySelectorAll<HTMLElement>('.row')]
+  .find((row) => row.querySelector('.row-title')?.childNodes[0]?.textContent === title);
+
+  const checkboxFor = (title: string) =>
+    rowByTitle(title)?.querySelector<HTMLInputElement>('.row-checkbox-toggle input');
+
+  beforeEach(() => {
+    mocks.toast.mockClear();
+    mocks.confirmation.mockReset();
+    mocks.pickUser.mockReset();
+    mocks.tab.slider.createTab.mockReset();
+    resetExterayondSettings();
+  });
+
+  afterEach(() => {
+    dispose?.();
+    rootScope.managers = originalManagers;
+    resetExterayondSettings();
+    document.body.replaceChildren();
+  });
+
+  it('opens AppExterayondAyuMomentsTab from the Other tab entry row', () => {
+    rootScope.managers = {appStateManager: {setByKey: vi.fn(() => Promise.resolve())}} as any;
+    dispose = mount(() => <ExterayondOther />);
+
+    const created = {open: vi.fn()};
+    mocks.tab.slider.createTab.mockReturnValueOnce(created);
+
+    const ayuRow = rowByTitle('Exterayond.Ayu');
+    expect(ayuRow).toBeTruthy();
+    ayuRow.click();
+
+    expect(mocks.tab.slider.createTab).toHaveBeenCalledWith(mocks.ayuMomentsTabCtor);
+    expect(created.open).toHaveBeenCalled();
+  });
+
+  it('renders AyuMoments sections, conditional rows, custom mark input, color reset, and DB actions', async() => {
+    const clearAyuDatabase = vi.fn(() => Promise.resolve());
+    rootScope.managers = {
+      appMessagesManager: {
+        getAyuDbStats: vi.fn(() => Promise.resolve({deletedCount: 3, editedCount: 2})),
+        clearAyuDatabase,
+        setExterayondAyuFlags: vi.fn(),
+        setExterayondGhostFlags: vi.fn()
+      }
+    } as any;
+
+    dispose = mount(() => <ExterayondAyuMoments />);
+
+    await vi.waitFor(() => {
+      expect(rowByTitle('Exterayond.Ayu.ExportDb')?.querySelector('.row-subtitle')?.textContent).toBe('Exterayond.Ayu.DbStats');
+    });
+
+    // Archive and deleted-chat-type toggles are hidden while saving toggles are off
+    expect(rowByTitle('Exterayond.Ayu.SaveInArchivedChats')).toBeUndefined();
+    expect(rowByTitle('Exterayond.Ayu.SaveDeletedInPrivateChats')).toBeUndefined();
+
+    // Turning on Save edit history reveals Save in archived chats
+    checkboxFor('Exterayond.Ayu.SaveEditsHistory').click();
+    expect(useExterayondSettings()[0].EnableSaveEditsHistory).toBe(true);
+    expect(rowByTitle('Exterayond.Ayu.SaveInArchivedChats')).toBeTruthy();
+    expect(rowByTitle('Exterayond.Ayu.SaveDeletedInPrivateChats')).toBeUndefined();
+
+    // Turning on Save deleted messages reveals chat-type & bot toggles
+    checkboxFor('Exterayond.Ayu.SaveDeletedMessages').click();
+    expect(useExterayondSettings()[0].EnableSaveDeletedMessages).toBe(true);
+    expect(rowByTitle('Exterayond.Ayu.SaveDeletedInPrivateChats')).toBeTruthy();
+    expect(rowByTitle('Exterayond.Ayu.SaveDeletedInGroups')).toBeTruthy();
+    expect(rowByTitle('Exterayond.Ayu.SaveDeletedInChannels')).toBeTruthy();
+    expect(rowByTitle('Exterayond.Ayu.SaveDeletedForBotUser')).toBeTruthy();
+    expect(rowByTitle('Exterayond.Ayu.SaveDeletedForBot')).toBeTruthy();
+
+    // Custom deleted mark input appears only when UseDeletedIcon is off
+    expect(document.getElementById('oe-ayu-custom-deleted-mark')).toBeNull();
+    checkboxFor('Exterayond.Ayu.UseDeletedIcon').click();
+    const markInput = document.getElementById('oe-ayu-custom-deleted-mark') as HTMLInputElement;
+    expect(markInput).toBeTruthy();
+    markInput.value = 'removed';
+    markInput.dispatchEvent(new Event('input', {bubbles: true}));
+    expect(useExterayondSettings()[0].CustomDeletedMark).toBe('removed');
+
+    // Color picker updates DeletedMarkColor and Reset button clears back to 0
+    const colorInput = document.querySelector<HTMLInputElement>('input.exteraless-ayu-color-input');
+    expect(colorInput).toBeTruthy();
+    colorInput.value = '#123456';
+    colorInput.dispatchEvent(new Event('input', {bubbles: true}));
+    expect(useExterayondSettings()[0].DeletedMarkColor).toBe(0x123456);
+
+    const resetColorBtn = document.querySelector<HTMLButtonElement>('.exteraless-ayu-color-controls button');
+    expect(resetColorBtn).toBeTruthy();
+    resetColorBtn.click();
+    expect(useExterayondSettings()[0].DeletedMarkColor).toBe(0);
+
+    // Clear database confirms before invoking clearAyuDatabase
+    mocks.confirmation.mockResolvedValueOnce(undefined);
+    rowByTitle('Exterayond.Ayu.ClearDb').click();
+    await vi.waitFor(() => {
+      expect(clearAyuDatabase).toHaveBeenCalledTimes(1);
+      expect(mocks.toast).toHaveBeenCalledWith({langPackKey: 'Exterayond.Ayu.DbCleared'});
+    });
+
+    // Disable all confirms before turning off Ayu toggles
+    mocks.confirmation.mockResolvedValueOnce(undefined);
+    rowByTitle('Exterayond.Ayu.DisableAll').click();
+    await vi.waitFor(() => {
+      expect(useExterayondSettings()[0].EnableSaveDeletedMessages).toBe(false);
+      expect(useExterayondSettings()[0].EnableSaveEditsHistory).toBe(false);
+      expect(mocks.toast).toHaveBeenCalledWith({langPackKey: 'Exterayond.Ayu.DisableAll.Done'});
+    });
+  });
+
+  it('renders Phase 2 privacy toggles, exception mode selectors, peer picker toggles, Clear buttons, and reply-as-quote', async() => {
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
+      callback(0);
+      return 1;
+    });
+
+    rootScope.managers = {
+      appMessagesManager: {
+        getAyuDbStats: vi.fn(() => Promise.resolve({deletedCount: 0, editedCount: 0})),
+        setExterayondAyuFlags: vi.fn(),
+        setExterayondGhostFlags: vi.fn()
+      }
+    } as any;
+
+    try {
+      dispose = mount(() => <ExterayondAyuMoments />);
+
+      // Privacy toggles
+      checkboxFor('Exterayond.Ayu.AskBeforeOpeningStory').click();
+      checkboxFor('Exterayond.Ayu.SaveLocalLastSeen').click();
+      checkboxFor('Exterayond.Ayu.SaveReadDate').click();
+      expect(useExterayondSettings()[0].AskBeforeOpeningStory).toBe(true);
+      expect(useExterayondSettings()[0].SaveLocalLastSeen).toBe(true);
+      expect(useExterayondSettings()[0].OEAyuSaveReadDate).toBe(true);
+
+      // Deleted look: ReplyToDeletedAsQuote defaults to true and toggles off
+      expect(useExterayondSettings()[0].ReplyToDeletedAsQuote).toBe(true);
+      checkboxFor('Exterayond.Ayu.ReplyToDeletedAsQuote').click();
+      expect(useExterayondSettings()[0].ReplyToDeletedAsQuote).toBe(false);
+
+      // Exception rows hidden until saving toggles are enabled
+      expect(rowByTitle('Exterayond.Ayu.DeletedExceptions')).toBeUndefined();
+      expect(rowByTitle('Exterayond.Ayu.EditedExceptions')).toBeUndefined();
+
+      // Enable both saving toggles
+      checkboxFor('Exterayond.Ayu.SaveDeletedMessages').click();
+      checkboxFor('Exterayond.Ayu.SaveEditsHistory').click();
+
+      const delExcRow = rowByTitle('Exterayond.Ayu.DeletedExceptions');
+      const editExcRow = rowByTitle('Exterayond.Ayu.EditedExceptions');
+      expect(delExcRow).toBeTruthy();
+      expect(editExcRow).toBeTruthy();
+      expect(delExcRow.querySelector('.row-subtitle')?.textContent).toBe('Exterayond.Ayu.Exceptions.Empty');
+      expect(delExcRow.querySelector('.row-title-right button')).toBeNull();
+
+      // Clicking DeletedExceptions opens PopupPickUser with peerType ['dialogs'] and toggles peerId
+      delExcRow.click();
+      expect(mocks.pickUser).toHaveBeenCalledTimes(1);
+      const delPickerOpts = mocks.pickUser.mock.calls[0][0];
+      expect(delPickerOpts.peerType).toEqual(['dialogs']);
+      expect(delPickerOpts.titleLangKey).toBe('Exterayond.Ayu.DeletedExceptions');
+
+      delPickerOpts.onSelect([{peerId: 123, key: '123'}]);
+      expect(useExterayondSettings()[0].SaveDeletedExceptions).toBe('123');
+      expect(mocks.toast).toHaveBeenLastCalledWith({langPackKey: 'Exterayond.Ayu.Exceptions.Added'});
+      expect(delExcRow.querySelector('.row-subtitle')?.textContent).toBe('Exterayond.Ayu.Exceptions.Count');
+
+      // Selecting the same peer again removes it
+      delPickerOpts.onSelect([{peerId: 123, key: '123'}]);
+      expect(useExterayondSettings()[0].SaveDeletedExceptions).toBe('');
+      expect(mocks.toast).toHaveBeenLastCalledWith({langPackKey: 'Exterayond.Ayu.Exceptions.Removed'});
+
+      // Re-add and verify Clear button clears without re-opening picker (stopPropagation)
+      delPickerOpts.onSelect([{peerId: 456, key: '456'}]);
+      const clearBtn = delExcRow.querySelector<HTMLButtonElement>('.row-title-right button');
+      expect(clearBtn).toBeTruthy();
+      clearBtn.click();
+      expect(useExterayondSettings()[0].SaveDeletedExceptions).toBe('');
+      expect(mocks.toast).toHaveBeenLastCalledWith({langPackKey: 'Exterayond.Ayu.Exceptions.Cleared'});
+      expect(mocks.pickUser).toHaveBeenCalledTimes(1);
+
+      // EditedExceptions picker also toggles SaveEditedExceptions
+      editExcRow.click();
+      expect(mocks.pickUser).toHaveBeenCalledTimes(2);
+      mocks.pickUser.mock.calls[1][0].onSelect([{peerId: -100, key: '-100'}]);
+      expect(useExterayondSettings()[0].SaveEditedExceptions).toBe('-100');
+
+      // Exception mode ExterayondSelectRow updates SaveDeletedExceptionsMode
+      const delModeRow = [...document.querySelectorAll<HTMLElement>('.exterayond-select-row')]
+      .find((row) => selectRowTitle(row) === 'Exterayond.Ayu.DeletedExceptionsMode');
+      expect(selectRowValue(delModeRow)).toBe('Exterayond.Ayu.Exceptions.Exclude');
+      delModeRow.click();
+      await Promise.resolve();
+      await Promise.resolve();
+
+      const modeOptions = [...document.querySelectorAll<HTMLElement>('.btn-menu-select.active .btn-menu-item')];
+      expect(modeOptions.map((item) => item.querySelector('.btn-menu-item-text')?.textContent)).toEqual([
+        'Exterayond.Ayu.Exceptions.Exclude',
+        'Exterayond.Ayu.Exceptions.IncludeOnly'
+      ]);
+      dispatchMenuClick(modeOptions[1]);
+      expect(useExterayondSettings()[0].SaveDeletedExceptionsMode).toBe(1);
+    } finally {
+      vi.restoreAllMocks();
+    }
   });
 });
