@@ -4266,6 +4266,39 @@ html.oe-edited-icon {
   }
 }
 
+// * AyuMoments deleted message indicator (`AYU-12`, `AYU-13`, `AYU-14`):
+// * shows either the delete icon or the custom/default text label tinted with
+// * `--oe-ayu-deleted-color`, and dims deleted bubbles when translucency is on.
+.time-deleted {
+  display: inline-flex;
+  align-items: center;
+  margin-inline-end: .25rem;
+  color: var(--oe-ayu-deleted-color, inherit);
+
+  &-icon {
+    display: none;
+    font-size: inherit;
+  }
+
+  &-label {
+    font-style: italic;
+  }
+}
+
+html.oe-ayu-deleted-icon .time-deleted {
+  &-icon {
+    display: inline;
+  }
+
+  &-label {
+    display: none;
+  }
+}
+
+html.oe-ayu-translucent-deleted .bubble:has(.time-deleted) .bubble-content-wrapper {
+  opacity: .62;
+}
+
 html.oe-hide-channel-share-button .channel-share-button {
   display: none !important;
 }

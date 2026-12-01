@@ -1426,6 +1426,22 @@ export default class ChatContextMenu {
         this.message._ === 'message' &&
         canCopyMediaToClipboard(getMediaFromMessage(this.message, true) as CopyableMedia)
     }, {
+      // * AYU-02: local edit history captured by AyuMoments for this message
+      icon: 'edit',
+      text: 'Exterayond.Ayu.EditHistory',
+      onClick: this.onEditHistoryClick,
+      verify: async() => {
+        if(!exterayondSettings.EnableSaveEditsHistory || this.message?._ !== 'message') {
+          return false;
+        }
+        try {
+          const revisions = await this.managers.appMessagesManager.getAyuEditHistory(this.messagePeerId, this.mid);
+          return revisions.length > 0;
+        } catch{
+          return false;
+        }
+      }
+    }, {
       icon: 'forward',
       text: 'Message.Context.Selection.Forward',
       onClick: this.onForwardClick,
@@ -1869,9 +1885,27 @@ export default class ChatContextMenu {
         // loader.replaceWith(i18n('PmRead'), ' ', formatFullSentTime(outboxReadDate.date, false, false));
         // loader.replaceWith(i18n('Chat.ContextMenu.Read'), ' ', formatFullSentTime(outboxReadDate.date, false, false));
         loader.replaceWith(formatFullSentTime(outboxReadDate.date, true, false));
-      }, (err) => {
+      }, async(err) => {
         if(!middleware()) {
           return;
+        }
+
+        // * AYU-10: fall back to the locally observed outbox read timestamp
+        // * when the server no longer returns one (e.g. >7 days or privacy).
+        if(exterayondSettings.OEAyuSaveReadDate) {
+          try {
+            const savedReadAt = await this.managers.appMessagesManager.getAyuReadDate(this.message.peerId, this.message.mid);
+            if(!middleware()) {
+              return;
+            }
+            if(savedReadAt) {
+              this.canViewReadTime = true;
+              loader.replaceWith(formatFullSentTime(savedReadAt, true, false));
+              return;
+            }
+          } catch{
+            // fall through to stock error branch
+          }
         }
 
         if((err as ApiError).type !== 'YOUR_PRIVACY_RESTRICTED') {
@@ -2492,6 +2526,15 @@ export default class ChatContextMenu {
       console.error('media copy failed', error);
       toastNew({langPackKey: 'MediaCopyFailed'});
     });
+  };
+
+  private onEditHistoryClick = async() => {
+    if(this.message?._ !== 'message') return;
+    const peerId = this.messagePeerId;
+    const mid = this.mid;
+    const currentMessage = this.message;
+    const {default: showExterayondEditHistoryPopup} = await import('@components/popups/exterayondEditHistory');
+    showExterayondEditHistoryPopup({peerId, mid, currentMessage});
   };
 
   private onSelectClick = () => {

@@ -5828,6 +5828,44 @@ export default class ChatInput {
     if(isEphemeralMessage(message) && message.pFlags.out) {
       return;
     }
+
+    // * AYU-11: Telegram drops replies targeting server-deleted messages;
+    // * insert the deleted message text as a blockquote in the composer instead.
+    if(
+      exterayondSettings.ReplyToDeletedAsQuote &&
+      message?._ === 'message' &&
+      (message as any).exterayondDeleted
+    ) {
+      const quoteText = (replyToQuote?.text || message.message || '').trim();
+      if(quoteText) {
+        const current = this.getValueAndEntities(this.messageInput);
+        const prefix = quoteText + '\n';
+        const existingText = current?.value || '';
+        const shiftedEntities = (current?.totalEntities ?? []).map((entity) => ({
+          ...entity,
+          offset: entity.offset + prefix.length
+        }));
+        const quoteEntity: MessageEntity.messageEntityBlockquote = {
+          _: 'messageEntityBlockquote',
+          pFlags: {},
+          offset: 0,
+          length: quoteText.length
+        };
+        this.setInputValue(
+          draftTextWithEntities({
+            _: 'draftMessage',
+            pFlags: {},
+            date: 0,
+            message: prefix + existingText,
+            entities: [quoteEntity, ...shiftedEntities]
+          }),
+          true,
+          true
+        );
+        return;
+      }
+    }
+
     this.replyIsEphemeral = isEphemeralMessage(message);
 
     this.setSavedReplyToPollOption(replyToMsgId, replyToPollOption, message);

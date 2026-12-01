@@ -76,6 +76,22 @@ const makeUpdated = () => {
   return updated;
 };
 
+const makeDeleted = () => {
+  const deleted = document.createElement('span');
+  deleted.classList.add('time-deleted', 'time-part');
+  const icon = Icon('delete', 'time-deleted-icon', 'time-icon');
+  const label = document.createElement('span');
+  label.classList.add('time-deleted-label');
+  const customMark = (exterayondSettings.CustomDeletedMark || '').trim();
+  if(customMark) {
+    label.textContent = customMark;
+  } else {
+    _i18n(label, 'Exterayond.Ayu.DeletedMarkDefault');
+  }
+  deleted.append(icon, label);
+  return deleted;
+};
+
 // * when the `message_primary_edited_date` app config flag is on, the edited badge is
 // * replaced by the actual edit time ("edited at HH:MM" / "edited on <date> at HH:MM")
 // * shown in place of the sent time — matches tdesktop's EditedPrimary behaviour.
@@ -339,6 +355,10 @@ export namespace MessageRender {
         args.unshift(editedSpan = makeUpdated());
       } else if(!editedPrimary && message.edit_date && chatType !== ChatType.Scheduled && !message.pFlags.edit_hide) {
         args.unshift(editedSpan = makeEdited());
+      }
+
+      if((message as any).exterayondDeleted) {
+        args.unshift(makeDeleted());
       }
 
       if(chatType !== ChatType.Pinned && message.pFlags.pinned) {
