@@ -1,0 +1,92 @@
+.popup {
+  --popup-max-width: 28rem;
+}
+
+.body {
+  padding: .25rem 1.25rem 1.25rem;
+}
+
+.loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem 0;
+}
+
+.spinner {
+  position: relative;
+  width: 1.75rem;
+  height: 1.75rem;
+  color: var(--primary-color);
+}
+
+.empty {
+  padding: 1.5rem 0;
+  text-align: center;
+  font-size: var(--font-size-14);
+  color: var(--secondary-text-color);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: .625rem;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: .375rem;
+  padding: .75rem .875rem;
+  border-radius: .75rem;
+  background-color: var(--background-color);
+}
+
+.currentCard {
+  border: 1px solid var(--primary-color);
+}
+
+.meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  font-size: var(--font-size-12, .75rem);
+  color: var(--secondary-text-color);
+}
+
+.metaLeft {
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+  min-width: 0;
+}
+
+.label {
+  font-weight: var(--font-weight-bold);
+  color: var(--primary-color);
+}
+
+.copyBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: .25rem;
+  padding: .125rem .375rem;
+  border-radius: .375rem;
+  font-size: var(--font-size-12, .75rem);
+  color: var(--primary-color);
+  cursor: pointer;
+  flex: 0 0 auto;
+
+  &:hover {
+    background-color: var(--light-filled-secondary-text-color);
+  }
+}
+
+.text {
+  font-size: var(--font-size-15);
+  line-height: 1.35;
+  color: var(--primary-text-color);
+  white-space: pre-wrap;
+  word-break: break-word;
+}

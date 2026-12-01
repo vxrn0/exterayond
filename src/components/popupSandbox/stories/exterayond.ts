@@ -30,6 +30,44 @@ defineStories('exterayond', [
       const {default: showExterayondCloudPopup} = await import('@components/popups/exterayondCloud');
       showExterayondCloudPopup();
     }
+  },
+  {
+    id: 'exterayondEditHistory',
+    title: 'Edit history',
+    open: async(ctx) => {
+      const {default: showExterayondEditHistoryPopup} = await import('@components/popups/exterayondEditHistory');
+      const peerId = ctx.peer('private');
+      const mid = ctx.mid('private');
+      const currentMessage = ctx.message('private');
+      const now = Math.floor(Date.now() / 1000);
+      showExterayondEditHistoryPopup({
+        peerId,
+        mid,
+        currentMessage: currentMessage?._ === 'message' ? currentMessage : undefined,
+        previewRevisions: [
+          {
+            key: 'preview:1',
+            accountId: '0',
+            peerId,
+            mid,
+            text: 'First draft of the message before editing.',
+            date: now - 3600,
+            editDate: now - 3600,
+            savedAt: (now - 3600) * 1000
+          },
+          {
+            key: 'preview:2',
+            accountId: '0',
+            peerId,
+            mid,
+            text: 'Second revision with a quick typo fix.',
+            date: now - 3600,
+            editDate: now - 1800,
+            savedAt: (now - 1800) * 1000
+          }
+        ]
+      });
+    }
   }
 ]);
 
