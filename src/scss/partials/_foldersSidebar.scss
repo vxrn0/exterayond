@@ -292,7 +292,6 @@
   --folders-sidebar-item-color: var(--secondary-text-color);
   --folders-sidebar-item-selected-color: var(--primary-color);
   --folders-sidebar-background: color-mix(in srgb, var(--primary-color) 5%, var(--surface-color));
-  border-radius: 0;
 
   &__background-gradient {
     display: none;
@@ -320,11 +319,22 @@
 
   &__folder-item--selected .folders-sidebar__folder-item-icon,
   &__folder-item--selected .folders-sidebar__folder-item-animated-icon {
-    background: color-mix(in srgb, var(--primary-color) 16%, var(--surface-color));
+    background: color-mix(in srgb, var(--primary-color) 16%, transparent);
   }
 }
 
-:root.oe-md3-navigation #folders-tabs .menu-horizontal-div-item.active {
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--primary-color) 16%, var(--surface-color));
+:root.oe-md3-navigation.oe-attached-sidebar .folders-sidebar {
+  border-radius: 0;
+}
+
+// * Style Web K's single animated tab indicator as an M3 pill instead of
+// * painting a second static background on `.active`.
+:root.oe-md3-navigation #folders-tabs {
+  .menu-horizontal-div-item {
+    border-radius: 999px;
+  }
+
+  .menu-horizontal-div-item-background {
+    background-color: color-mix(in srgb, var(--primary-color) 16%, transparent);
+  }
 }

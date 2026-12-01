@@ -1251,7 +1251,7 @@
     }
 
     .name-with-reply {
-      border-radius: $bubble-border-radius-big;
+      border-radius: var(--oe-bubble-radius, #{$bubble-border-radius-big});
       padding: .375rem .5rem;
     }
   }
@@ -3564,7 +3564,7 @@
 
       &.has-plain-media-tail {
         .attachment {
-          border-end-start-radius: $bubble-border-radius-big;
+          border-end-start-radius: var(--oe-bubble-radius, #{$bubble-border-radius-big});
         }
       }
 

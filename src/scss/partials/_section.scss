@@ -113,3 +113,13 @@
     }
   }
 }
+
+// * exteraless M3ListItems: remove the outer section card wrapper so the
+// * individual segmented row cards sit directly on the background with a real
+// * 2px gap instead of rendering as cards inside a card.
+:root.oe-md3-list-items .sidebar-left-section:has(> .sidebar-left-section-content > .row, > .sidebar-left-section-content > .range-setting-selector, > .sidebar-left-section-content > form, > .sidebar-left-section-content > .exteraless-avatar-preview, > .sidebar-left-section-content > details) {
+  background-color: transparent;
+  box-shadow: none;
+  padding: 0;
+  border-radius: 0;
+}

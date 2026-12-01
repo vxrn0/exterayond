@@ -528,27 +528,74 @@ $row-border-radius: $border-radius-medium;
   }
 }
 
-:root.oe-md3-list-items .sidebar-left-section-content {
-  .row {
-    min-height: 72px;
-    padding-block: .75rem;
-    border-radius: min(var(--oe-section-radius, 20px), 4px);
-    background-color: color-mix(in srgb, var(--primary-color) 5%, var(--surface-color));
+:root.oe-md3-list-items .sidebar-left-section-content:has(> .row, > .range-setting-selector, > form, > .exteraless-avatar-preview, > details) {
+  --oe-m3-card-bg: color-mix(in srgb, var(--primary-color) 4%, var(--surface-color));
+  --oe-m3-outer-radius: var(--oe-section-radius, #{$section-rounded-border-radius});
+  --oe-m3-inner-radius: min(var(--oe-m3-outer-radius), 4px);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 
-    &:first-child {
-      border-start-start-radius: var(--oe-section-radius, 20px);
-      border-start-end-radius: var(--oe-section-radius, 20px);
-    }
-
-    &:last-child {
-      border-end-start-radius: var(--oe-section-radius, 20px);
-      border-end-end-radius: var(--oe-section-radius, 20px);
-    }
+  > form {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
   }
 
-  .row.no-subtitle,
-  .row.row-small {
-    min-height: 56px;
+  > .row,
+  > form > .row,
+  > .range-setting-selector,
+  > .exteraless-avatar-preview,
+  > details > summary,
+  > details > .row,
+  > details > .exteraless-accent-picker {
+    border-radius: var(--oe-m3-inner-radius);
+    background-color: var(--oe-m3-card-bg);
+  }
+
+  > .row,
+  > form > .row,
+  > details > .row {
+    min-height: 68px;
+    padding-block: .625rem;
+  }
+
+  > .row.no-subtitle,
+  > .row.row-small,
+  > form > .row.no-subtitle,
+  > form > .row.row-small,
+  > details > .row.no-subtitle,
+  > details > .row.row-small {
+    min-height: 52px;
     padding-block: .5rem;
+  }
+
+  > details {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    background-color: transparent;
+    border-radius: 0;
+  }
+
+  // * Outer top corners on the first visible card in the section
+  > .row:first-child,
+  > .range-setting-selector:first-child,
+  > .exteraless-avatar-preview:first-child,
+  > form:first-child > .row:first-child,
+  > details:first-child > summary {
+    border-start-start-radius: var(--oe-m3-outer-radius);
+    border-start-end-radius: var(--oe-m3-outer-radius);
+  }
+
+  // * Outer bottom corners on the last visible card in the section
+  > .row:last-child,
+  > .range-setting-selector:last-child,
+  > .exteraless-avatar-preview:last-child,
+  > form:last-child > .row:last-child,
+  > details:last-child:not([open]) > summary,
+  > details:last-child[open] > :last-child {
+    border-end-start-radius: var(--oe-m3-outer-radius);
+    border-end-end-radius: var(--oe-m3-outer-radius);
   }
 }
