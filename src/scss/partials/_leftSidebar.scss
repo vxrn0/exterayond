@@ -1988,3 +1988,55 @@ html.oe-hide-new-chat-button #new-menu {
   }
 }
 
+.exteraless-icon-pack-create-form {
+  display: flex;
+  flex-direction: column;
+  gap: .5rem;
+  padding: .5rem 1rem .75rem;
+}
+
+.exteraless-icon-pack-create-buttons {
+  display: flex;
+  gap: .5rem;
+}
+
+.exteraless-icon-pack-search-wrap {
+  padding: .5rem 1rem;
+}
+
+.exteraless-icon-pack-search {
+  width: 100%;
+}
+
+.exteraless-icon-pack-name-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+}
+
+.exteraless-icon-pack-editor-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: .375rem;
+}
+
+.exteraless-icon-pack-preview {
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+}
+
+.exteraless-icon-pack-btn {
+  width: auto;
+  height: auto;
+  padding: .25rem .625rem;
+  font-size: .8125rem;
+  line-height: 1.2;
+
+  &.is-secondary {
+    background-color: transparent;
+    color: var(--primary-color);
+  }
+}
+
+

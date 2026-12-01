@@ -731,6 +731,10 @@ const ExterayondAppearance = () => {
           <Row.Title>{i18n('Exterayond.WallpaperPattern')}</Row.Title>
           <Row.Subtitle>{i18n('Exterayond.WallpaperPattern.Info')}</Row.Subtitle>
         </Row>
+        <Row clickable={() => tab.slider.createTab(hotReloadGuard.tabs.AppExterayondIconPacksTab).open()}>
+          <Row.Icon icon="brush" />
+          <Row.Title>{i18n('Exterayond.IconPacks')}</Row.Title>
+        </Row>
       </Section>
       <Section name="Exterayond.Appearance.Navigation">
         <Row clickable={() => tab.slider.createTab(hotReloadGuard.tabs.AppExterayondPillStackTab).open()}>

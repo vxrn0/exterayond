@@ -298,6 +298,12 @@ export const AppExterayondMainMenuTab =
     getComponentModule: () => import('../sidebarLeft/tabs/exterayondMainMenuTab')
   });
 
+export const AppExterayondIconPacksTab =
+  scaffoldSolidJSTab({
+    title: 'Exterayond.IconPacks',
+    getComponentModule: () => import('../sidebarLeft/tabs/exterayondIconPacksTab')
+  });
+
 export const AppExterayondChatsTab =
   scaffoldSolidJSTab({
     title: 'Exterayond.Chats',
