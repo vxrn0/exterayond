@@ -4598,3 +4598,30 @@ unchecked) and ported the full Icon Packs subsystem (`ICONS-01..06`):
 - **Verification:** 5 Vitest files (98 tests, including `exterayondIconPacks`,
   `exterayondTabs`, `exterayondSettings`, `settingsSearchIndex`,
   `importGraphBudget`), `tsc --noEmit`, and `oxlint` green.
+
+## 104 / AyuMoments Phase 1 (`AYU-01, 02, 04, 05, 07, 08, 12..14, 17..19, 21`, 2026-12-01)
+
+Ported the core AyuMoments subsystem:
+- **Worker-safe engine (`src/lib/exterayondAyu.ts`):** `shouldSaveDeletedMessage`
+  and `shouldSaveEditedMessage` predicates, per-account IndexedDB
+  (`exterayond_ayu_db`, stores `deleted_messages` & `edited_messages`) with
+  in-memory fallback, JSON v1 export/import with schema & record validation, and
+  account-scoped clear.
+- **Settings & worker wiring (`exterayondSettings.ts`, `appMessagesManager.ts`):**
+  12 `NaConfig` keys (`EnableSaveDeletedMessages`, `EnableSaveEditsHistory`,
+  `SaveInArchivedChats`, `SaveDeletedInPrivateChats/Groups/Channels`,
+  `SaveDeletedMessageForBotUser/ForBot`, `TranslucentDeletedMessages`,
+  `UseDeletedIcon`, `CustomDeletedMark`, `DeletedMarkColor`), `disableAllAyuFeatures()`,
+  root classes `oe-ayu-translucent-deleted` / `oe-ayu-deleted-icon` &
+  `--oe-ayu-deleted-color`, worker flag push (`setExterayondAyuFlags`),
+  `onUpdateDeleteMessages` retention (in-place `exterayondDeleted` + live
+  `message_edit`), `onUpdateEditMessage` revision snapshot, `getHistory` merge
+  for reopened chats without mutating MTProto `SlicedArray` bounds, and DB RPCs.
+- **Chat UI, popup & hub tab:** `.time-deleted` mark in `messageRender.ts` +
+  `_chatBubble.scss`, context-menu "Edit History" item in `contextMenu.ts`,
+  `showExterayondEditHistoryPopup` (+ sandbox story), and
+  `AppExterayondAyuMomentsTab` (opened from `Other`, Ghost Mode shortcut, saving
+  filters, deleted look, DB stats/export/import/clear/disable-all).
+- **Checklist:** 18 entries checked (`AYU-01..05, 07..14, 17..21`); `AYU-06, 15, 16` excluded per user (**114/296**).
+- **Phase 2 additions (`104b`):** `AYU-03` blacklist/whitelist peer exceptions (`SaveDeletedExceptionsMode`/`SaveEditedExceptionsMode` + `showPickUserPopup`), `AYU-09` local Last Seen (IDB v2 `last_seen`, `appUsersManager` + `getUserStatusString`), `AYU-10` outbox read dates (IDB v2 `read_dates`, `onUpdateReadHistory` + `contextMenu.ts` fallback), `AYU-11` deleted reply as blockquote (`ChatInput.initMessageReply`), `AYU-20` story open confirmation (`confirmOpenStory.ts`).
+- **Verification:** `tsc --noEmit` 0 errors, `oxlint` 0 warnings/errors, all Ayu/tabs/settings/search/popup/importGraphBudget tests green, `vite build` + `check-bundle-mangling` clean.

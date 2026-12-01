@@ -8,6 +8,23 @@ the source of truth for completion counts and pending feature IDs.
 
 ## Priority
 
+**Packet 104 (2026-12-01, AyuMoments complete — Phases 1 + 2: 18 entries `AYU-01..05, 07..14, 17..21`; `AYU-06, 15, 16` excluded per user).** Built the
+worker-safe AyuMoments core (`src/lib/exterayondAyu.ts`: IndexedDB v2
+`exterayond_ayu_db` with `deleted_messages`, `edited_messages`, `last_seen`,
+and `read_dates`, isolated per account with in-memory fallback, exception
+filters, JSON v1 export/import/clear), wired all 20 `NaConfig` keys + worker
+flag push in `exterayondSettings.ts`, hooked `onUpdateDeleteMessages`,
+`onUpdateEditMessage`, `onUpdateReadHistory` (outbox read date), and
+`getHistory` merge in `appMessagesManager.ts` plus `updateUserStatus` /
+`saveApiUser` Last Seen capture in `appUsersManager.ts`, added `.time-deleted`
+marks/translucency in `messageRender.ts` + `_chatBubble.scss`, Edit History &
+saved Read Date fallback in `contextMenu.ts`, local Last Seen fallback in
+`getUserStatusString.ts`, blockquote reply for deleted messages in `input.ts`,
+story open confirmation in `confirmOpenStory.ts` (`viewer.tsx`/`list.tsx`/
+`profileList.tsx`), `showExterayondEditHistoryPopup` (+ sandbox story), and
+`AppExterayondAyuMomentsTab` (with native `showPickUserPopup` exceptions
+picker). Checklist count: **114/296** (+ 8 user-directed).
+
 **Packet 103 (2026-12-01, Icon Packs `ICONS-01..06` ported; `FEED`/`STT`/`TRANS`
 closed/cut).** Marked `FEED-01..06` and `STT-01..06` excluded/deferred per user
 instruction, noted `AI-01..13` under review (target: plugin security summary),

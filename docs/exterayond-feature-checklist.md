@@ -788,67 +788,67 @@ catalog remains the source reference.
 
 ## AyuMoments: локальная история и поведение приватности
 
-- [ ] **AYU-01 — Хранение удалённых сообщений, полученных этим клиентом** (**С**).
+- [x] ~~**AYU-01 — Хранение удалённых сообщений, полученных этим клиентом** (**С**).~~ 104: `EnableSaveDeletedMessages` (default false), `onUpdateDeleteMessages` interception + IndexedDB `exterayond_ayu_db` + `getHistory` merge.
   [`saveDeletedRow`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraAyuMomentsActivity.java#L94) — Это локальная история увиденного клиентом, не восстановление отсутствующих сообщений с сервера.
 
-- [ ] **AYU-02 — История редактирований** (**С**).
+- [x] ~~**AYU-02 — История редактирований** (**С**).~~ 104: `EnableSaveEditsHistory` (default false), `onUpdateEditMessage` revision capture + context-menu Edit History popup (`showExterayondEditHistoryPopup`).
   [`saveEditsRow`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraAyuMomentsActivity.java#L95)
 
-- [ ] **AYU-03 — Исключения для хранения удалённых и для истории правок** (**П**).
+- [x] ~~**AYU-03 — Исключения для хранения удалённых и для истории правок** (**П**).~~ 104b: `SaveDeletedExceptionsMode`/`SaveDeletedExceptions` and `SaveEditedExceptionsMode`/`SaveEditedExceptions` (blacklist/whitelist + native `showPickUserPopup` picker + Clear button).
   [`deletedExceptionsModeRow`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraAyuMomentsActivity.java#L96)
 
-- [ ] **AYU-04 — Хранение сообщений из архива** (**П**).
+- [x] ~~**AYU-04 — Хранение сообщений из архива** (**П**).~~ 104: `SaveInArchivedChats` (default true), gates both deleted & edit history capture.
   [`saveInArchivedRow`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraAyuMomentsActivity.java#L98)
 
-- [ ] **AYU-05 — Хранение удалённых отдельно для личных чатов, групп и каналов** (**П**).
+- [x] ~~**AYU-05 — Хранение удалённых отдельно для личных чатов, групп и каналов** (**П**).~~ 104: `SaveDeletedInPrivateChats` / `SaveDeletedInGroups` / `SaveDeletedInChannels` (defaults true).
   [`saveDeletedPrivateRow`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraAyuMomentsActivity.java#L108)
 
-- [ ] **AYU-06 — Сохранение медиа удалённых сообщений по типам чатов** (**С**).
+- [ ] **AYU-06 — Сохранение медиа удалённых сообщений по типам чатов** (**С**). **Отложено / исключено по решению пользователя (2026-12-01)** (риск переполнения квоты IndexedDB в браузере).
   [`saveMediaPrivateChatsRow`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraAyuMomentsActivity.java#L100) — Личные чаты, публичные/приватные каналы, публичные/приватные группы.
 
-- [ ] **AYU-07 — Хранение удалённых сообщений от ботов** (**П**).
+- [x] ~~**AYU-07 — Хранение удалённых сообщений от ботов** (**П**).~~ 104: `SaveDeletedMessageForBotUser` (default false).
   [`botUserRow`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraAyuMomentsActivity.java#L106) — NaConfig.saveDeletedMessageForBotUser — все сообщения от ботов.
 
-- [ ] **AYU-08 — Хранение удалённых в чатах с ботами** (**П**).
+- [x] ~~**AYU-08 — Хранение удалённых в чатах с ботами** (**П**).~~ 104: `SaveDeletedMessageForBot` (default false).
   [`botChatRow`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraAyuMomentsActivity.java#L107) — NaConfig.saveDeletedMessageForBot — сохранение в бот-чатах; это не отправка сообщений внешнему боту.
 
-- [ ] **AYU-09 — Локальная история последней активности** (**С**).
+- [x] ~~**AYU-09 — Локальная история последней активности** (**С**).~~ 104b: `SaveLocalLastSeen` (default false), IndexedDB v2 `last_seen` store, `appUsersManager` capture/hydration, `getUserStatusString` fallback when server hides status.
   [`saveLastSeenRow`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraAyuMomentsActivity.java#L92)
 
-- [ ] **AYU-10 — Сохранение даты прочтения** (**С**).
+- [x] ~~**AYU-10 — Сохранение даты прочтения** (**С**).~~ 104b: `OEAyuSaveReadDate` (default false), IndexedDB v2 `read_dates` store, `onUpdateReadHistory` outbox capture + private-chat context-menu fallback (`getAyuReadDate`).
   [`saveReadDateRow`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraAyuMomentsActivity.java#L93) — Только доступные клиенту события; не раскрывает недоступную серверную приватную информацию.
 
-- [ ] **AYU-11 — Ответ на удалённое сообщение цитатой** (**П**).
+- [x] ~~**AYU-11 — Ответ на удалённое сообщение цитатой** (**П**).~~ 104b: `ReplyToDeletedAsQuote` (default true), `ChatInput.initMessageReply` inserts `messageEntityBlockquote` in composer for deleted messages.
   [`replyToDeletedRow`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraAyuMomentsActivity.java#L111)
 
-- [ ] **AYU-12 — Полупрозрачность удалённых сообщений** (**П**).
+- [x] ~~**AYU-12 — Полупрозрачность удалённых сообщений** (**П**).~~ 104: `TranslucentDeletedMessages` (default true) -> `:root.oe-ayu-translucent-deleted` dimming `.bubble:has(.time-deleted)`.
   [`translucentRow`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraAyuMomentsActivity.java#L112)
 
-- [ ] **AYU-13 — Иконка или собственная метка удалённого** (**П**).
+- [x] ~~**AYU-13 — Иконка или собственная метка удалённого** (**П**).~~ 104: `UseDeletedIcon` (default true) + `CustomDeletedMark` (default "") in `messageRender.ts` (`.time-deleted`).
   [`deletedIconRow`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraAyuMomentsActivity.java#L113)
 
-- [ ] **AYU-14 — Цвет метки удалённого** (**П**).
+- [x] ~~**AYU-14 — Цвет метки удалённого** (**П**).~~ 104: `DeletedMarkColor` (default 0 = theme default, 24-bit RGB -> `--oe-ayu-deleted-color`).
   [`deletedMarkColorRow`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraAyuMomentsActivity.java#L115)
 
-- [ ] **AYU-15 — Регулярные выражения для фильтрации** (**С**).
+- [ ] **AYU-15 — Регулярные выражения для фильтрации** (**С**). **Отложено / исключено по решению пользователя (2026-12-01).**
   [`regexRow`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraAyuMomentsActivity.java#L91) — Нужно отдельно прочитать правила применения, не заменять произвольным фильтром интерфейса.
 
-- [ ] **AYU-16 — Пересылка защищённого сообщения как копии** (**А**).
+- [ ] **AYU-16 — Пересылка защищённого сообщения как копии** (**А**). **Отложено / исключено по решению пользователя (2026-12-01).**
   [`forwardProtectedRow`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraAyuMomentsActivity.java#L116) — Отдельно проверить, какие данные и действия действительно доступны веб-клиенту; не обещать обход серверных ограничений.
 
-- [ ] **AYU-17 — Экспорт и импорт локальной базы Ayu** (**С**).
+- [x] ~~**AYU-17 — Экспорт и импорт локальной базы Ayu** (**С**).~~ 104: JSON v1 `exportAyuDatabase` / `importAyuDatabase` in `exterayondAyu.ts` + AyuMoments tab rows.
   [`exportDbRow`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraAyuMomentsActivity.java#L117)
 
-- [ ] **AYU-18 — Очистка локальной базы** (**П**).
+- [x] ~~**AYU-18 — Очистка локальной базы** (**П**).~~ 104: `clearAyuDatabase` with danger `confirmationPopup` in AyuMoments tab.
   [`clearDbRow`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraAyuMomentsActivity.java#L120)
 
-- [ ] **AYU-19 — Одновременное отключение функций AyuMoments** (**П**).
+- [x] ~~**AYU-19 — Одновременное отключение функций AyuMoments** (**П**).~~ 104: `disableAllAyuFeatures()` (turns off Ayu flags + Ghost Mode) behind `confirmationPopup`.
   [`disableAllRow`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraAyuMomentsActivity.java#L119)
 
-- [ ] **AYU-20 — Подтверждение открытия историй** (**П**).
+- [x] ~~**AYU-20 — Подтверждение открытия историй** (**П**).~~ 104b: `AskBeforeOpeningStory` (default false), `confirmOpenStory` (`confirmationPopup`) across `viewer.tsx`, `list.tsx`, and `profileList.tsx`.
   [`askStoryRow`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraAyuMomentsActivity.java#L82)
 
-- [ ] **AYU-21 — Вход в настройки Ghost Mode** (**С**).
+- [x] ~~**AYU-21 — Вход в настройки Ghost Mode** (**С**).~~ 104: Ghost Mode shortcut row in `exterayondAyuMomentsTab.tsx`.
   [`ghostRow`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraAyuMomentsActivity.java#L81) — Подробный состав — следующий блок.
 
 ## Ghost Mode и параметры отправки
