@@ -1,0 +1,23 @@
+// * The port of OpenExteraCloudActivity's hero: the big title and the
+// * subtitle under it, centered like the phone's TYPE_HERO row.
+
+.popup {
+  --popup-max-width: 26.25rem;
+}
+
+.hero {
+  text-align: center;
+  padding: .5rem 1.25rem .75rem;
+
+  &-title {
+    font-size: 1.25rem;
+    font-weight: var(--font-weight-bold);
+    color: var(--primary-text-color);
+  }
+
+  &-subtitle {
+    margin-top: .25rem;
+    font-size: .875rem;
+    color: var(--secondary-text-color);
+  }
+}
