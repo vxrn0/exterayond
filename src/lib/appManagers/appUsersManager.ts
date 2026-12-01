@@ -30,6 +30,13 @@ import callbackify from '@helpers/callbackify';
 import {NULL_PEER_ID, TEST_NO_STORIES} from '@appManagers/constants';
 import MTProtoMessagePort from '@lib/mainWorker/mainMessagePort';
 import pause from '@helpers/schedulers/pause';
+import {
+  getExterayondAyuFlags,
+  getLastSeenForAccount,
+  getLastSeenForUser,
+  makeLastSeenKey,
+  saveLastSeenRecord
+} from '@lib/exterayondAyu';
 
 export type User = MTUser.user;
 export type TopPeerType = 'correspondents' | 'bots_inline' | 'bots_app' | 'bots_guestchat';
@@ -63,6 +70,8 @@ export class AppUsersManager extends AppManager {
 
   private users: {[userId: UserId]: User};
   private usernames: {[username: string]: PeerId};
+  private ayuLastSeen = new Map<number, number>();
+  private ayuLastSeenHydratedAccount?: string;
   private contactsIndex: SearchIndex<UserId>;
   private contactsFillPromise: CancellablePromise<AppUsersManager['contactsList']>;
   private contactsList: Set<UserId>;
@@ -97,6 +106,7 @@ export class AppUsersManager extends AppManager {
 
         user.status = update.status;
         this.saveUserStatus(user.status);
+        this.recordAyuLastSeen(user);
 
         // user.sortStatus = this.getUserStatusForSort(user.status);
         this.rootScope.dispatchEvent('user_update', userId);
@@ -699,6 +709,7 @@ export class AppUsersManager extends AppManager {
     }
 
     this.saveUserStatus(user.status);
+    this.recordAyuLastSeen(user);
 
     if((user as User).photo?._ === 'userProfilePhotoEmpty') {
       delete (user as User).photo;
@@ -1012,10 +1023,89 @@ export class AppUsersManager extends AppManager {
       user.status._ === 'userStatusOnline' &&
       user.status.expires < timestampNow) {
       user.status = {_: 'userStatusOffline', was_online: user.status.expires};
+      this.recordAyuLastSeen(user);
       this.rootScope.dispatchEvent('user_update', user.id);
 
       this.setUserToStateIfNeeded(user);
     }
+  }
+
+  private getAyuAccountId(): string {
+    return String(this.rootScope.myId || '0');
+  }
+
+  private recordAyuLastSeen(user: MTUser.user) {
+    if(!user || user.pFlags?.bot || user.pFlags?.support || user.pFlags?.deleted) {
+      return;
+    }
+
+    const flags = getExterayondAyuFlags();
+    if(!flags.SaveLocalLastSeen) {
+      return;
+    }
+
+    const userId = user.id as number;
+    let observed: number | undefined;
+    if(user.status?._ === 'userStatusOffline' && user.status.was_online) {
+      observed = user.status.was_online;
+    } else if(user.status?._ === 'userStatusOnline') {
+      observed = tsNow(true);
+    }
+
+    if(observed) {
+      const prev = this.ayuLastSeen.get(userId);
+      if(prev === undefined || observed > prev) {
+        this.ayuLastSeen.set(userId, observed);
+        void saveLastSeenRecord({
+          key: makeLastSeenKey(this.getAyuAccountId(), userId),
+          accountId: this.getAyuAccountId(),
+          userId,
+          wasOnline: observed,
+          recordedAt: Date.now()
+        });
+      }
+    }
+
+    const known = this.ayuLastSeen.get(userId);
+    if(known) {
+      (user as any).exterayondLastSeen = known;
+    }
+  }
+
+  public async hydrateAyuLastSeen(force = false): Promise<void> {
+    const accountId = this.getAyuAccountId();
+    if(!force && this.ayuLastSeenHydratedAccount === accountId) {
+      return;
+    }
+    this.ayuLastSeenHydratedAccount = accountId;
+    const map = await getLastSeenForAccount(accountId);
+    this.ayuLastSeen = map;
+    for(const [userId, wasOnline] of map) {
+      const user = this.users?.[userId];
+      if(user) {
+        (user as any).exterayondLastSeen = wasOnline;
+        this.rootScope.dispatchEvent('user_update', user.id);
+      }
+    }
+  }
+
+  public clearAyuLastSeenCache() {
+    this.ayuLastSeen.clear();
+    this.ayuLastSeenHydratedAccount = undefined;
+    for(const key in this.users) {
+      const user = this.users[key] as any;
+      if(user?.exterayondLastSeen) {
+        delete user.exterayondLastSeen;
+      }
+    }
+  }
+
+  public getAyuLastSeen(userId: UserId): Promise<number | undefined> {
+    const cached = this.ayuLastSeen.get(userId as number);
+    if(cached !== undefined) {
+      return Promise.resolve(cached);
+    }
+    return getLastSeenForUser(this.getAyuAccountId(), userId as number);
   }
 
   public forceUserOnline(id: UserId, eventTimestamp?: number) {

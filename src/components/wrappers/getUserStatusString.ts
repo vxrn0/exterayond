@@ -37,7 +37,16 @@ export default function getUserStatusString(user: User.user): HTMLElement {
         break;
       }
 
-      switch(user.status?._) {
+      const localLastSeen = exterayondSettings.SaveLocalLastSeen ?
+        (user as User.user & {exterayondLastSeen?: number}).exterayondLastSeen :
+        undefined;
+      const effectiveStatus = (
+        localLastSeen &&
+        user.status?._ !== 'userStatusOnline' &&
+        user.status?._ !== 'userStatusOffline'
+      ) ? {_: 'userStatusOffline' as const, was_online: localLastSeen} : user.status;
+
+      switch(effectiveStatus?._) {
         case 'userStatusRecently': {
           key = 'Lately';
           break;
@@ -54,7 +63,7 @@ export default function getUserStatusString(user: User.user): HTMLElement {
         }
 
         case 'userStatusOffline': {
-          const date = user.status.was_online;
+          const date = effectiveStatus.was_online;
           const today = new Date();
           const now = today.getTime() / 1000 | 0;
 
