@@ -2,10 +2,12 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {render} from 'solid-js/web';
 import {JSX} from 'solid-js';
 import Exteraless from '@components/sidebarLeft/tabs/exterayondTab';
-import ExterayondAppearance from '@components/sidebarLeft/tabs/exterayondAppearanceTab';
+import ExterayondAppearance, {accentIntToHex} from '@components/sidebarLeft/tabs/exterayondAppearanceTab';
 import ExterayondChats from '@components/sidebarLeft/tabs/exterayondChatsTab';
 import ExterayondGeneral from '@components/sidebarLeft/tabs/exterayondGeneralTab';
 import ExterayondOther from '@components/sidebarLeft/tabs/exterayondOtherTab';
+import ExterayondSelectRow from '@components/exterayondSelectRow';
+import {CLICK_EVENT_NAME} from '@helpers/dom/clickEvent';
 import {appSettings, setAppSettingsSilent} from '@stores/appSettings';
 import {SETTINGS_INIT} from '@config/state';
 import rootScope from '@lib/rootScope';
@@ -36,6 +38,9 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@components/confirmationPopup', () => ({default: mocks.confirmation}));
 vi.mock('@components/lottieAnimation', () => ({default: (): null => null}));
 vi.mock('@components/toast', () => ({toastNew: mocks.toast}));
+vi.mock('@components/emoticonsDropdown/tabs/SuperStickerRenderer', () => ({
+  default: class SuperStickerRenderer {}
+}));
 
 vi.mock('@components/solidJsTabs/superTabProvider', () => ({
   useSuperTab: () => [mocks.tab]
@@ -53,7 +58,10 @@ vi.mock('@lib/solidjs/hotReloadGuardProvider', () => ({
 }));
 
 vi.mock('@lib/langPack', () => ({
-  i18n: (key: string) => document.createTextNode(key)
+  i18n: (key: string) => document.createTextNode(key),
+  // * the tab imports the namespace object as the default export too (the
+  // * header buttons' aria-labels read I18n.format directly)
+  default: {format: (key: string) => key, getIsRTL: () => false}
 }));
 
 vi.mock('@components/section', () => ({
@@ -65,8 +73,20 @@ vi.mock('@components/section', () => ({
 vi.mock('@components/rowTsx', () => {
   // * plain DOM: the assertions read it back, so nothing depends on the order
   // * Solid evaluates a component's children arguments in
-  const Row = (props: {children: JSX.Element, clickable?: () => void}) => (
-    <div class="row" data-clickable={'' + !!props.clickable} onClick={() => props.clickable?.()}>
+  const Row = (props: {
+    children: JSX.Element,
+    clickable?: (e: MouseEvent) => void,
+    ref?: (el: HTMLElement) => void,
+    disabled?: boolean,
+    class?: string
+  }) => (
+    <div
+      ref={(el) => props.ref?.(el)}
+      class={props.class ? `row ${props.class}` : 'row'}
+      data-clickable={'' + !!props.clickable}
+      data-disabled={props.disabled ? 'true' : undefined}
+      onClick={(e) => !props.disabled && props.clickable?.(e)}
+    >
       {props.children}
     </div>
   );
@@ -115,6 +135,20 @@ const mount = (component: () => JSX.Element) => {
   document.body.append(container);
   return render(component, container);
 };
+
+const flushAnimationFrames = async() => {
+  await new Promise((resolve) => setTimeout(resolve, 40));
+};
+
+const dispatchMenuClick = (element: HTMLElement) => {
+  element.dispatchEvent(new MouseEvent(CLICK_EVENT_NAME, {bubbles: true}));
+  if(CLICK_EVENT_NAME !== 'click') {
+    element.dispatchEvent(new MouseEvent('click', {bubbles: true}));
+  }
+};
+
+const selectRowTitle = (row: HTMLElement) => row.querySelector<HTMLElement>('.row-title')?.childNodes[0]?.textContent;
+const selectRowValue = (row: HTMLElement) => row.querySelector<HTMLElement>('.row-title-right')?.textContent;
 
 const rowByIcon = (icon: string) => {
   return [...document.querySelectorAll<HTMLElement>('.row')].find((row) =>
@@ -227,13 +261,66 @@ describe('the exteraless Appearance tab', () => {
       {name: 'Exterayond.Player.Mini.Cover', value: 0, min: 0, max: 2},
       {name: 'Exterayond.Player.Mini.Shape', value: 0, min: 0, max: 2},
       {name: 'Exterayond.Player.Mini.Progress', value: 0, min: 0, max: 3},
-      {name: 'Exterayond.TabCounter', value: 1, min: 0, max: 2},
       {name: 'Exterayond.AvatarCorners', value: OE_DEFAULTS.OEAppearanceAvatarCorners, min: 0, max: 28},
       {name: 'Exterayond.BubbleRadius', value: OE_DEFAULTS.bubbleRadius, min: 0, max: 17},
-      {name: 'Exterayond.SectionRadius', value: OE_DEFAULTS.OEAppearanceSectionRadius, min: 0, max: 28},
-      // * LOOK-15's glass outline style: GLARE / SOLID / HIDDEN (packet 096)
-      {name: 'Exterayond.GlassOutline', value: 0, min: 0, max: 2}
+      {name: 'Exterayond.SectionRadius', value: OE_DEFAULTS.OEAppearanceSectionRadius, min: 0, max: 28}
     ]);
+  });
+
+  it('renders the discrete Appearance selectors as ExterayondSelectRow controls and updates the store', async() => {
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
+      callback(0);
+      return 1;
+    });
+
+    const selectRows = [...document.querySelectorAll<HTMLElement>('.exterayond-select-row')];
+    expect(selectRows.map((row) => ({
+      title: selectRowTitle(row),
+      value: selectRowValue(row)
+    }))).toEqual([
+      {title: 'Exterayond.TabCounter', value: 'Exterayond.TabCounter.Unmuted'},
+      {title: 'Exterayond.GlassOutline', value: 'Exterayond.GlassOutline.Glare'}
+    ]);
+
+    selectRows[1].click();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    const menu = document.querySelector<HTMLElement>('.btn-menu-select');
+    expect(menu).toBeTruthy();
+    const options = [...menu.querySelectorAll<HTMLElement>('.btn-menu-item')];
+    expect(options.map((item) => item.querySelector('.btn-menu-item-text')?.textContent)).toEqual([
+      'Exterayond.GlassOutline.Glare',
+      'Exterayond.GlassOutline.Solid',
+      'Exterayond.GlassOutline.Hidden'
+    ]);
+    expect(options[0].getAttribute('aria-selected')).toBe('true');
+    expect(options[0].querySelector('.btn-menu-item-icon-right')).toBeTruthy();
+
+    dispatchMenuClick(options[1]);
+    expect(useExterayondSettings()[0].OEAppearanceGlassOutlineStyle).toBe(1);
+    expect(selectRowValue(selectRows[1])).toBe('Exterayond.GlassOutline.Solid');
+
+    setExterayondSetting('OEAppearanceGlassOutlineStyle', OE_DEFAULTS.OEAppearanceGlassOutlineStyle);
+    vi.restoreAllMocks();
+  });
+
+  it('groups MD3 dialogs outside the 7-row collapsible list and organizes Appearance sections cleanly', () => {
+    const md3Section = document.querySelector<HTMLElement>('.section[data-name="Exterayond.Md3"]');
+    const details = md3Section.querySelector<HTMLElement>('details.exterayond-md3-options');
+    const detailTitles = [...details.querySelectorAll<HTMLElement>('.row-title')].map((el) => el.textContent);
+    expect(detailTitles).toHaveLength(7);
+    expect(detailTitles).not.toContain('Exterayond.Md3.Dialogs');
+    const sectionTitles = [...md3Section.querySelectorAll<HTMLElement>(':scope > .row .row-title')].map((el) => el.textContent);
+    expect(sectionTitles).toContain('Exterayond.Md3.Dialogs');
+
+    const sectionNames = [...document.querySelectorAll<HTMLElement>('.section[data-name]')].map((el) => el.dataset.name);
+    expect(sectionNames).toEqual(expect.arrayContaining([
+      'Exterayond.Appearance.Glass',
+      'Exterayond.Appearance.Interface',
+      'Exterayond.Appearance.ThemesAndWallpaper',
+      'Exterayond.Appearance.Navigation'
+    ]));
   });
 
   it('shows the player rows their cover style makes visible', async() => {
@@ -328,6 +415,28 @@ describe('the exteraless Appearance tab', () => {
 
     setExterayondSetting('TypefaceUseDefault', OE_DEFAULTS.TypefaceUseDefault);
   });
+
+  it('keeps the Accent Color picker collapsed until clicked and toggles details from the row', () => {
+    const accentSection = document.querySelector<HTMLElement>('.section[data-name="Exterayond.AccentColor"]');
+    const details = accentSection.querySelector<HTMLDetailsElement>('details.exterayond-options-reveal');
+    const topRow = accentSection.querySelector<HTMLElement>(':scope > .row');
+
+    expect(details.open).toBe(false);
+    expect(topRow.dataset.clickable).toBe('true');
+    expect(accentSection.querySelector('.color-picker')).toBeNull();
+
+    topRow.click();
+    expect(details.open).toBe(true);
+
+    topRow.click();
+    expect(details.open).toBe(false);
+
+    // * signed negative MTProto ints mask cleanly to 24-bit RGB hex
+    expect(accentIntToHex(0x8774e1)).toBe('#8774e1');
+    expect(accentIntToHex(-7900000)).toBe('#8774a0');
+    expect(accentIntToHex(-1)).toBe('#ffffff');
+    expect(accentIntToHex(undefined)).toBe('#8774e1');
+  });
 });
 
 describe('the exteraless Chats tab', () => {
@@ -342,40 +451,49 @@ describe('the exteraless Chats tab', () => {
     document.body.replaceChildren();
   });
 
-  it('renders the wired toggles with their labels', () => {
-    const titles = [...document.querySelectorAll<HTMLElement>('.row-title')].map((el) => el.textContent);
-    expect(titles).toEqual([
+  it('renders the wired toggles and select rows across the organized Chats sections', () => {
+    const sectionNames = [...document.querySelectorAll<HTMLElement>('.section[data-name]')].map((el) => el.dataset.name);
+    expect(sectionNames).toEqual(expect.arrayContaining([
+      'Exterayond.Chats.Messages',
+      'Exterayond.Chats.Replies',
+      'Exterayond.Chats.StickersAndInput',
+      'Exterayond.Chats.Interface',
+      'Exterayond.Chats.Confirmations',
+      'Exterayond.MessageMenu'
+    ]));
+
+    const toggleTitles = [...document.querySelectorAll<HTMLElement>('.row')]
+    .filter((row) => !!row.querySelector('.row-checkbox-toggle'))
+    .map((row) => row.querySelector<HTMLElement>('.row-title')?.textContent);
+    expect(toggleTitles).toEqual([
       'Exterayond.RemoveMessageTail',
-      'Exterayond.HideCallButton',
-      'Exterayond.HideSearchButton',
       'Exterayond.UseEditedIcon',
       'Exterayond.DateOfForwardedMsg',
       'Exterayond.MessageTimeDetails',
-      'Exterayond.HideShareButton',
-      'Exterayond.HideGiftButton',
-      'Exterayond.HideSendAsPeer',
+      'Exterayond.ShowResultsBeforeVoting',
+      'Exterayond.AlwaysSendInHD',
+      'Exterayond.DontAutoPlayNextVoice',
+      'Exterayond.ReplyColors',
+      'Exterayond.ReplyEmoji',
+      'Exterayond.ReplyBackground',
       'Exterayond.DisableGreetingSticker',
       'Exterayond.DisableTrending',
       'Exterayond.HideGroupSticker',
-      'Exterayond.DeleteChatForBothSides',
-      'Exterayond.AskBeforeAVMessage',
-      'Exterayond.AskBeforeCalling',
-      'Exterayond.AskWhenRepeating',
-      'Exterayond.AskBeforeBotCommand',
-      'Exterayond.DontAutoPlayNextVoice',
+      'Exterayond.HideSendAsPeer',
+      'Exterayond.HideCallButton',
+      'Exterayond.HideSearchButton',
+      'Exterayond.HideShareButton',
+      'Exterayond.HideGiftButton',
       'Exterayond.HidePremiumSection',
       'Exterayond.HideHelpSection',
       'Exterayond.HideStories',
       'Exterayond.HideFloatingButton',
       'Exterayond.HideAllChats',
-      'Exterayond.ReplyColors',
-      'Exterayond.ReplyEmoji',
-      'Exterayond.ReplyBackground',
-      'Exterayond.ShowResultsBeforeVoting',
-      'Exterayond.AlwaysSendInHD',
-      'Exterayond.MenuAddToSaved',
-      'Exterayond.MenuCopyPhoto',
-      'Exterayond.MenuReport',
+      'Exterayond.DeleteChatForBothSides',
+      'Exterayond.AskBeforeAVMessage',
+      'Exterayond.AskBeforeCalling',
+      'Exterayond.AskWhenRepeating',
+      'Exterayond.AskBeforeBotCommand',
       'Exterayond.FixLinkPreview',
       'Exterayond.DisableLinkPreviewByDefault',
       'Exterayond.DisableGlobalSearch',
@@ -388,6 +506,9 @@ describe('the exteraless Chats tab', () => {
       'Reactions',
       'CopyLink',
       'AddToFavorites',
+      'Exterayond.MenuAddToSaved',
+      'Exterayond.MenuCopyPhoto',
+      'Exterayond.MenuReport',
       'KeyboardShortcuts.Action.Bold',
       'KeyboardShortcuts.Action.Italic',
       'KeyboardShortcuts.Action.Underline',
@@ -398,7 +519,6 @@ describe('the exteraless Chats tab', () => {
       'AddDate',
       'Exterayond.MediaViewerMenu.Forward',
       'Exterayond.ActionBarButtons.Forward',
-      'Exterayond.DoubleTapReaction',
       'Exterayond.ShowSmallGIF',
       'Exterayond.PauseVideo',
       'Exterayond.PauseVoice',
@@ -407,21 +527,80 @@ describe('the exteraless Chats tab', () => {
       'Exterayond.HideReactions.Groups',
       'Exterayond.HideReactions.Private'
     ]);
+
+    const messageMenuTitles = [...document.querySelectorAll<HTMLElement>('.section[data-name="Exterayond.MessageMenu"] .row-title')]
+    .map((el) => el.textContent);
+    expect(messageMenuTitles).toEqual([
+      'Exterayond.MenuRepeat',
+      'Reactions',
+      'CopyLink',
+      'AddToFavorites',
+      'Exterayond.MenuAddToSaved',
+      'Exterayond.MenuCopyPhoto',
+      'Exterayond.MenuReport'
+    ]);
+
+    const selectTitles = [...document.querySelectorAll<HTMLElement>('.exterayond-select-row')]
+    .map((row) => selectRowTitle(row));
+    expect(selectTitles).toEqual([
+      'Exterayond.BottomButton',
+      'Exterayond.OpenLinkPolicy',
+      'Exterayond.HashtagSearch.Chats',
+      'Exterayond.HashtagSearch.Channels',
+      'Exterayond.DoubleTapIncoming',
+      'Exterayond.DoubleTapOutgoing',
+      'Exterayond.StickerShape',
+      'Exterayond.StickerTime'
+    ]);
+
+    const sliders = [...document.querySelectorAll<HTMLElement>('.range-setting-selector')]
+    .map((el) => el.dataset.name);
+    expect(sliders).toEqual(['Exterayond.StickerSize']);
   });
 
   it('flips a setting from its toggle', () => {
     expect(useExterayondSettings()[0].OEChatsHideCallButton).toBe(OE_DEFAULTS.OEChatsHideCallButton);
 
-    const checkboxes = [...document.querySelectorAll<HTMLElement>('.row-checkbox-toggle input')] as HTMLInputElement[];
-    checkboxes[1].click();
+    const row = [...document.querySelectorAll<HTMLElement>('.row')]
+    .find((el) => el.querySelector<HTMLElement>('.row-title')?.textContent === 'Exterayond.HideCallButton');
+    row.querySelector<HTMLInputElement>('.row-checkbox-toggle input').click();
     expect(useExterayondSettings()[0].OEChatsHideCallButton).toBe(!OE_DEFAULTS.OEChatsHideCallButton);
 
     setExterayondSetting('OEChatsHideCallButton', OE_DEFAULTS.OEChatsHideCallButton);
   });
 
+  it('updates a Chats select setting through ExterayondSelectRow', async() => {
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
+      callback(0);
+      return 1;
+    });
+
+    const bottomButtonRow = [...document.querySelectorAll<HTMLElement>('.exterayond-select-row')]
+    .find((row) => selectRowTitle(row) === 'Exterayond.BottomButton');
+    expect(selectRowValue(bottomButtonRow)).toBe('Exterayond.BottomButton.Mute');
+
+    bottomButtonRow.click();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    const options = [...document.querySelectorAll<HTMLElement>('.btn-menu-select .btn-menu-item')];
+    expect(options.map((item) => item.querySelector('.btn-menu-item-text')?.textContent)).toEqual([
+      'Exterayond.BottomButton.Hide',
+      'Exterayond.BottomButton.Mute',
+      'Exterayond.BottomButton.Discuss'
+    ]);
+    expect(options[1].querySelector('.btn-menu-item-icon-right')).toBeTruthy();
+    dispatchMenuClick(options[2]);
+    expect(useExterayondSettings()[0].OEChatsBottomButton).toBe(2);
+    expect(selectRowValue(bottomButtonRow)).toBe('Exterayond.BottomButton.Discuss');
+
+    setExterayondSetting('OEChatsBottomButton', OE_DEFAULTS.OEChatsBottomButton);
+    vi.restoreAllMocks();
+  });
+
   it('shows the double-tap reaction row only while an action sends one, and opens the quick reaction tab (CHAT-11)', () => {
     const reactionRow = () => [...document.querySelectorAll<HTMLElement>('.row')]
-      .find((row) => row.querySelector<HTMLElement>('.row-title')?.textContent === 'Exterayond.DoubleTapReaction');
+      .find((row) => row.querySelector<HTMLElement>('.row-title')?.childNodes[0]?.textContent === 'Exterayond.DoubleTapReaction');
 
     // * the defaults (send reactions both sides) show the row, Android's
     // * doubleTapReactionRow condition
@@ -499,7 +678,7 @@ describe('the exterayond reset action', () => {
   });
 });
 
-describe('the Translation section of the General tab (packet 085, TRANS-05)', () => {
+describe('the Translation and General select rows (packet 085, TRANS-05)', () => {
   let dispose: () => void;
 
   beforeEach(() => {
@@ -507,31 +686,138 @@ describe('the Translation section of the General tab (packet 085, TRANS-05)', ()
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     dispose();
     resetExterayondSettings();
     document.body.replaceChildren();
   });
 
-  it('renders the translator mode selector with Android\'s bounds and stock value', () => {
-    const section = document.querySelector<HTMLElement>('.section[data-name="Exterayond.Translate"]');
-    expect(section).toBeTruthy();
-    const selector = section.querySelector<HTMLElement>('.range-setting-selector');
-    expect(selector.dataset.name).toBe('Exterayond.Translate.Mode');
-    expect(selector.dataset.min).toBe('0');
-    expect(selector.dataset.max).toBe('2');
-    // * the stock default is off — the popup's copy stays byte-for-byte stock
-    expect(selector.dataset.value).toBe('0');
+  it('renders IdDcType and translator mode as ExterayondSelectRow controls with stock defaults', () => {
+    const selectRows = [...document.querySelectorAll<HTMLElement>('.exterayond-select-row')];
+    expect(selectRows.map((row) => ({
+      title: selectRowTitle(row),
+      value: selectRowValue(row)
+    }))).toEqual([
+      {title: 'Exterayond.IdDcType', value: 'Exterayond.IdDcType.TelegramApi'},
+      // * the stock default is off — the popup's copy stays byte-for-byte stock
+      {title: 'Exterayond.Translate.Mode', value: 'Exterayond.Translate.Mode.Off'}
+    ]);
   });
 
-  it('writes the mode through the store', () => {
-    const selector = document.querySelector<HTMLElement>('.section[data-name="Exterayond.Translate"] .range-setting-selector');
-    // * leave the stock 0 first: the stub only offers the zero click, and a
-    // * zero->zero write would pass with a broken onChange
-    setExterayondSetting('translatorMode', 2);
-    selector.querySelector<HTMLButtonElement>('.slider-zero').click();
+  it('writes the mode through the store when an option is selected', async() => {
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
+      callback(0);
+      return 1;
+    });
+
+    const selectRow = document.querySelector<HTMLElement>('.section[data-name="Exterayond.Translate"] .exterayond-select-row');
+    selectRow.click();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    const options = [...document.querySelectorAll<HTMLElement>('.btn-menu-select.active .btn-menu-item')];
+    expect(options.map((item) => item.querySelector('.btn-menu-item-text')?.textContent)).toEqual([
+      'Exterayond.Translate.Mode.Off',
+      'Exterayond.Translate.Mode.Manual',
+      'Exterayond.Translate.Mode.All'
+    ]);
+    expect(options[0].querySelector('.btn-menu-item-icon-right')).toBeTruthy();
+    dispatchMenuClick(options[2]);
 
     const [settings] = useExterayondSettings();
-    expect(settings.translatorMode).toBe(0);
+    expect(settings.translatorMode).toBe(2);
+    expect(selectRowValue(selectRow)).toBe('Exterayond.Translate.Mode.All');
+  });
+
+  it('writes IdDcType through the store when an option is selected', async() => {
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
+      callback(0);
+      return 1;
+    });
+
+    const idDcRow = document.querySelector<HTMLElement>('.section[data-name="Exterayond.General"] .exterayond-select-row');
+    idDcRow.click();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    const idDcOptions = [...document.querySelectorAll<HTMLElement>('.btn-menu-select.active .btn-menu-item')];
+    expect(idDcOptions.map((item) => item.querySelector('.btn-menu-item-text')?.textContent)).toEqual([
+      'Exterayond.IdDcType.Hidden',
+      'Exterayond.IdDcType.TelegramApi',
+      'Exterayond.IdDcType.BotApi'
+    ]);
+    expect(idDcOptions[1].querySelector('.btn-menu-item-icon-right')).toBeTruthy();
+    dispatchMenuClick(idDcOptions[2]);
+
+    const [settings] = useExterayondSettings();
+    expect(settings.IdDcType).toBe(2);
+    expect(selectRowValue(idDcRow)).toBe('Exterayond.IdDcType.BotApi');
+  });
+});
+
+describe('ExterayondSelectRow fallback and disabled behavior', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    document.body.replaceChildren();
+  });
+
+  it('falls back to the first option for out-of-range values and keeps value when clicking active option', async() => {
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
+      callback(0);
+      return 1;
+    });
+
+    const onChange = vi.fn();
+    const dispose = mount(() => (
+      <ExterayondSelectRow
+        title={'Exterayond.IdDcType' as any}
+        subtitle={'Exterayond.Translate.Mode.Info' as any}
+        value={99}
+        options={[
+          {value: 0, label: 'Exterayond.IdDcType.Hidden' as any},
+          {value: 1, label: 'Exterayond.IdDcType.TelegramApi' as any}
+        ]}
+        onChange={onChange}
+      />
+    ));
+
+    const row = document.querySelector<HTMLElement>('.exterayond-select-row');
+    expect(selectRowValue(row)).toBe('Exterayond.IdDcType.Hidden');
+    expect(row.querySelector('.row-subtitle')?.textContent).toBe('Exterayond.Translate.Mode.Info');
+
+    row.click();
+    await Promise.resolve();
+    await Promise.resolve();
+    const options = [...document.querySelectorAll<HTMLElement>('.btn-menu-select .btn-menu-item')];
+    dispatchMenuClick(options[0]);
+    expect(onChange).not.toHaveBeenCalled();
+
+    dispose();
+  });
+
+  it('does not open the menu when disabled', async() => {
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
+      callback(0);
+      return 1;
+    });
+
+    const dispose = mount(() => (
+      <ExterayondSelectRow
+        title={'Exterayond.IdDcType' as any}
+        value={0}
+        options={[{value: 0, label: 'Exterayond.IdDcType.Hidden' as any}]}
+        onChange={() => {}}
+        disabled
+      />
+    ));
+
+    const row = document.querySelector<HTMLElement>('.exterayond-select-row');
+    row.click();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(document.querySelector('.btn-menu-select')).toBeNull();
+
+    dispose();
   });
 });
 
