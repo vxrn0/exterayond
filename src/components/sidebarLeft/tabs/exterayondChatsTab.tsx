@@ -2,6 +2,7 @@ import Row from '@components/rowTsx';
 import Section from '@components/section';
 import RangeSettingSelector from '@components/rangeSettingSelector';
 import CheckboxFieldTsx from '@components/checkboxFieldTsx';
+import ExterayondSelectRow from '@components/exterayondSelectRow';
 import LottieAnimation from '@components/lottieAnimation';
 import {hotReloadGuard} from '@lib/solidjs/hotReloadGuardProvider';
 import {useSuperTab} from '@components/solidJsTabs/superTabProvider';
@@ -25,39 +26,26 @@ import type {ExterayondSettingsKey} from '@stores/exterayondSettings';
  * ported Android `ChatsConfig` setting with its behavior wired into Web K.
  * Labels and ranges follow strings_oe_chats.xml / `OpenExteraChatsActivity`.
  */
-const TOGGLES: Array<[key: ExterayondSettingsKey, langKey: LangPackKey, infoKey?: LangPackKey]> = [
-  ['OEChatsRemoveMessageTail', 'Exterayond.RemoveMessageTail'],
-  ['OEChatsHideCallButton', 'Exterayond.HideCallButton'],
-  ['OEChatsHideChannelSearchButton', 'Exterayond.HideSearchButton'],
-  ['UseEditedIcon', 'Exterayond.UseEditedIcon'],
-  ['DateOfForwardedMsg', 'Exterayond.DateOfForwardedMsg', 'Exterayond.DateOfForwardedMsg.Info'],
-  ['ShowTimeHint', 'Exterayond.MessageTimeDetails', 'Exterayond.MessageTimeDetails.Info'],
-  ['HideShareButtonInChannel', 'Exterayond.HideShareButton'],
-  ['HideGiftButtonInChannel', 'Exterayond.HideGiftButton'],
-  ['hideSendAsChannel', 'Exterayond.HideSendAsPeer', 'Exterayond.HideSendAsPeer.Info'],
-  ['DontSendGreetingSticker', 'Exterayond.DisableGreetingSticker', 'Exterayond.DisableGreetingSticker.Info'],
-  ['DisableTrending', 'Exterayond.DisableTrending', 'Exterayond.DisableTrending.Info'],
-  ['hideGroupSticker', 'Exterayond.HideGroupSticker', 'Exterayond.HideGroupSticker.Info'],
-  ['DeleteChatForBothSides', 'Exterayond.DeleteChatForBothSides', 'Exterayond.DeleteChatForBothSides.Info'],
-  ['ConfirmAVMessage', 'Exterayond.AskBeforeAVMessage', 'Exterayond.AskBeforeAVMessage.Info'],
-  ['AskBeforeCalling', 'Exterayond.AskBeforeCalling'],
-  ['repeatConfirm', 'Exterayond.AskWhenRepeating'],
-  ['DisableClickCommandToSend', 'Exterayond.AskBeforeBotCommand'],
-  ['DontAutoPlayNextVoice', 'Exterayond.DontAutoPlayNextVoice'],
-  ['HidePremiumSection', 'Exterayond.HidePremiumSection'],
-  ['HideHelpSection', 'Exterayond.HideHelpSection'],
-  ['HideStoriesFromHeader', 'Exterayond.HideStories', 'Exterayond.HideStories.Info'],
-  ['DisableDialogsFloatingButton', 'Exterayond.HideFloatingButton'],
-  ['HideAllTab', 'Exterayond.HideAllChats'],
-  ['OEChatsReplyColors', 'Exterayond.ReplyColors'],
-  ['OEChatsReplyEmoji', 'Exterayond.ReplyEmoji'],
-  ['OEChatsReplyBackground', 'Exterayond.ReplyBackground'],
-  ['OEChatsShowResultsBeforeVoting', 'Exterayond.ShowResultsBeforeVoting', 'Exterayond.ShowResultsBeforeVoting.Info'],
-  ['OEChatsAlwaysSendInHD', 'Exterayond.AlwaysSendInHD'],
-  ['showAddToSavedMessages', 'Exterayond.MenuAddToSaved'],
-  ['CopyPhoto', 'Exterayond.MenuCopyPhoto'],
-  ['showReport', 'Exterayond.MenuReport']
-];
+const ToggleRow = (props: {
+  settingKey: ExterayondSettingsKey;
+  title: LangPackKey;
+  subtitle?: LangPackKey;
+}) => {
+  const [exterayondSettings, setExterayondSetting] = useExterayondSettings();
+  return (
+    <Row>
+      <Row.CheckboxFieldToggle>
+        <CheckboxFieldTsx
+          toggle
+          checked={exterayondSettings[props.settingKey] as boolean}
+          onChange={(value) => setExterayondSetting(props.settingKey, value)}
+        />
+      </Row.CheckboxFieldToggle>
+      <Row.Title>{i18n(props.title)}</Row.Title>
+      {props.subtitle && <Row.Subtitle>{i18n(props.subtitle)}</Row.Subtitle>}
+    </Row>
+  );
+};
 
 const STRIP_TRACKING_TOGGLES: Array<[key: ExterayondSettingsKey, langKey: LangPackKey]> = [
   ['OEChatsStripTrackingOnOpen', 'Exterayond.StripTrackingOnOpen'],
@@ -80,41 +68,29 @@ const ExterayondChats = () => {
   const [exterayondSettings, setExterayondSetting] = useExterayondSettings();
   const [tab] = useSuperTab();
 
-  const stickerShapeLabel = (value: number) => {
-    if(value === 0) {
-      return i18n('Exterayond.StickerShape.Default');
-    } else if(value === 1) {
-      return i18n('Exterayond.StickerShape.Rounded');
-    }
-
-    return i18n('Exterayond.StickerShape.AsMessage');
-  };
-
-  // * CHAT-10 — the selector steps a filtered option list (Android's
+  // * CHAT-10 — the selector offers the filtered option list (Android's
   // * showDoubleTapOptions minus the values the web cannot back), while the
   // * store keeps the Android enum verbatim. An imported value outside the
   // * list displays as Disable until the selector moves it.
-  const doubleTapIndex = (action: number, list: readonly number[]) => Math.max(0, list.indexOf(action));
-
   const doubleTapSection = (
     <Section name="Exterayond.DoubleTap" caption="Exterayond.DoubleTap.Info">
-      <RangeSettingSelector
-        textLeft={i18n('Exterayond.DoubleTapIncoming')}
-        textRight={(index) => i18n(doubleTapActionLangKey(DOUBLE_TAP_INCOMING_OPTIONS[index] ?? DOUBLE_TAP_ACTIONS.NONE))}
-        value={doubleTapIndex(exterayondSettings.DoubleTapAction, DOUBLE_TAP_INCOMING_OPTIONS)}
-        minValue={0}
-        maxValue={DOUBLE_TAP_INCOMING_OPTIONS.length - 1}
-        step={1}
-        onChange={(index) => setExterayondSetting('DoubleTapAction', DOUBLE_TAP_INCOMING_OPTIONS[index] ?? DOUBLE_TAP_ACTIONS.NONE)}
+      <ExterayondSelectRow
+        title="Exterayond.DoubleTapIncoming"
+        value={exterayondSettings.DoubleTapAction}
+        options={DOUBLE_TAP_INCOMING_OPTIONS.map((value) => ({
+          value,
+          label: doubleTapActionLangKey(value)
+        }))}
+        onChange={(value) => setExterayondSetting('DoubleTapAction', value)}
       />
-      <RangeSettingSelector
-        textLeft={i18n('Exterayond.DoubleTapOutgoing')}
-        textRight={(index) => i18n(doubleTapActionLangKey(DOUBLE_TAP_OUTGOING_OPTIONS[index] ?? DOUBLE_TAP_ACTIONS.NONE))}
-        value={doubleTapIndex(exterayondSettings.DoubleTapActionOut, DOUBLE_TAP_OUTGOING_OPTIONS)}
-        minValue={0}
-        maxValue={DOUBLE_TAP_OUTGOING_OPTIONS.length - 1}
-        step={1}
-        onChange={(index) => setExterayondSetting('DoubleTapActionOut', DOUBLE_TAP_OUTGOING_OPTIONS[index] ?? DOUBLE_TAP_ACTIONS.NONE)}
+      <ExterayondSelectRow
+        title="Exterayond.DoubleTapOutgoing"
+        value={exterayondSettings.DoubleTapActionOut}
+        options={DOUBLE_TAP_OUTGOING_OPTIONS.map((value) => ({
+          value,
+          label: doubleTapActionLangKey(value)
+        }))}
+        onChange={(value) => setExterayondSetting('DoubleTapActionOut', value)}
       />
       {/* CHAT-11 — the reaction row exists only while an action sends one
           (OpenExteraChatsActivity's doubleTapReactionRow condition); it opens
@@ -131,29 +107,53 @@ const ExterayondChats = () => {
 
   return (
     <>
-      <Section name="Exterayond.Chats">
-        {TOGGLES.map(([key, langKey, infoKey]) => (
-          <Row>
-            <Row.CheckboxFieldToggle>
-              <CheckboxFieldTsx
-                toggle
-                checked={exterayondSettings[key] as boolean}
-                onChange={(value) => setExterayondSetting(key, value)}
-              />
-            </Row.CheckboxFieldToggle>
-            <Row.Title>{i18n(langKey)}</Row.Title>
-            {infoKey && <Row.Subtitle>{i18n(infoKey)}</Row.Subtitle>}
-          </Row>
-        ))}
+      <Section name="Exterayond.Chats.Messages">
+        <ToggleRow settingKey="OEChatsRemoveMessageTail" title="Exterayond.RemoveMessageTail" />
+        <ToggleRow settingKey="UseEditedIcon" title="Exterayond.UseEditedIcon" />
+        <ToggleRow settingKey="DateOfForwardedMsg" title="Exterayond.DateOfForwardedMsg" subtitle="Exterayond.DateOfForwardedMsg.Info" />
+        <ToggleRow settingKey="ShowTimeHint" title="Exterayond.MessageTimeDetails" subtitle="Exterayond.MessageTimeDetails.Info" />
+        <ToggleRow settingKey="OEChatsShowResultsBeforeVoting" title="Exterayond.ShowResultsBeforeVoting" subtitle="Exterayond.ShowResultsBeforeVoting.Info" />
+        <ToggleRow settingKey="OEChatsAlwaysSendInHD" title="Exterayond.AlwaysSendInHD" />
+        <ToggleRow settingKey="DontAutoPlayNextVoice" title="Exterayond.DontAutoPlayNextVoice" />
+      </Section>
+      <Section name="Exterayond.Chats.Replies">
+        <ToggleRow settingKey="OEChatsReplyColors" title="Exterayond.ReplyColors" />
+        <ToggleRow settingKey="OEChatsReplyEmoji" title="Exterayond.ReplyEmoji" />
+        <ToggleRow settingKey="OEChatsReplyBackground" title="Exterayond.ReplyBackground" />
+      </Section>
+      <Section name="Exterayond.Chats.StickersAndInput">
+        <ToggleRow settingKey="DontSendGreetingSticker" title="Exterayond.DisableGreetingSticker" subtitle="Exterayond.DisableGreetingSticker.Info" />
+        <ToggleRow settingKey="DisableTrending" title="Exterayond.DisableTrending" subtitle="Exterayond.DisableTrending.Info" />
+        <ToggleRow settingKey="hideGroupSticker" title="Exterayond.HideGroupSticker" subtitle="Exterayond.HideGroupSticker.Info" />
+        <ToggleRow settingKey="hideSendAsChannel" title="Exterayond.HideSendAsPeer" subtitle="Exterayond.HideSendAsPeer.Info" />
+      </Section>
+      <Section name="Exterayond.Chats.Interface">
+        <ToggleRow settingKey="OEChatsHideCallButton" title="Exterayond.HideCallButton" />
+        <ToggleRow settingKey="OEChatsHideChannelSearchButton" title="Exterayond.HideSearchButton" />
+        <ToggleRow settingKey="HideShareButtonInChannel" title="Exterayond.HideShareButton" />
+        <ToggleRow settingKey="HideGiftButtonInChannel" title="Exterayond.HideGiftButton" />
+        <ToggleRow settingKey="HidePremiumSection" title="Exterayond.HidePremiumSection" />
+        <ToggleRow settingKey="HideHelpSection" title="Exterayond.HideHelpSection" />
+        <ToggleRow settingKey="HideStoriesFromHeader" title="Exterayond.HideStories" subtitle="Exterayond.HideStories.Info" />
+        <ToggleRow settingKey="DisableDialogsFloatingButton" title="Exterayond.HideFloatingButton" />
+        <ToggleRow settingKey="HideAllTab" title="Exterayond.HideAllChats" />
+      </Section>
+      <Section name="Exterayond.Chats.Confirmations">
+        <ToggleRow settingKey="DeleteChatForBothSides" title="Exterayond.DeleteChatForBothSides" subtitle="Exterayond.DeleteChatForBothSides.Info" />
+        <ToggleRow settingKey="ConfirmAVMessage" title="Exterayond.AskBeforeAVMessage" subtitle="Exterayond.AskBeforeAVMessage.Info" />
+        <ToggleRow settingKey="AskBeforeCalling" title="Exterayond.AskBeforeCalling" />
+        <ToggleRow settingKey="repeatConfirm" title="Exterayond.AskWhenRepeating" />
+        <ToggleRow settingKey="DisableClickCommandToSend" title="Exterayond.AskBeforeBotCommand" />
       </Section>
       <Section name="Exterayond.BottomButton">
-        <RangeSettingSelector
-          textLeft={i18n('Exterayond.BottomButton')}
-          textRight={(value) => value === 0 ? i18n('Exterayond.BottomButton.Hide') : value === 1 ? i18n('Exterayond.BottomButton.Mute') : i18n('Exterayond.BottomButton.Discuss')}
-          step={1}
+        <ExterayondSelectRow
+          title="Exterayond.BottomButton"
           value={exterayondSettings.OEChatsBottomButton}
-          minValue={0}
-          maxValue={2}
+          options={[
+            {value: 0, label: 'Exterayond.BottomButton.Hide'},
+            {value: 1, label: 'Exterayond.BottomButton.Mute'},
+            {value: 2, label: 'Exterayond.BottomButton.Discuss'}
+          ]}
           onChange={(value) => setExterayondSetting('OEChatsBottomButton', value)}
         />
       </Section>
@@ -180,13 +180,14 @@ const ExterayondChats = () => {
           <Row.Title>{i18n('Exterayond.DisableLinkPreviewByDefault')}</Row.Title>
           <Row.Subtitle>{i18n('Exterayond.DisableLinkPreviewByDefault.Info')}</Row.Subtitle>
         </Row>
-        <RangeSettingSelector
-          textLeft={i18n('Exterayond.OpenLinkPolicy')}
-          textRight={(value) => i18n(value === 0 ? 'Exterayond.OpenLinkPolicy.Hidden' : value === 1 ? 'Exterayond.OpenLinkPolicy.All' : 'Exterayond.OpenLinkPolicy.Never')}
+        <ExterayondSelectRow
+          title="Exterayond.OpenLinkPolicy"
           value={getOpenLinkConfirmation()}
-          minValue={0}
-          maxValue={2}
-          step={1}
+          options={[
+            {value: 0, label: 'Exterayond.OpenLinkPolicy.Hidden'},
+            {value: 1, label: 'Exterayond.OpenLinkPolicy.All'},
+            {value: 2, label: 'Exterayond.OpenLinkPolicy.Never'}
+          ]}
           onChange={setOpenLinkConfirmation}
         />
       </Section>
@@ -203,22 +204,24 @@ const ExterayondChats = () => {
         </Row>
       </Section>
       <Section name="Exterayond.HashtagSearch" caption="Exterayond.HashtagSearch.Info">
-        <RangeSettingSelector
-          textLeft={i18n('Exterayond.HashtagSearch.Chats')}
-          textRight={(value) => i18n(value === 0 ? 'Search.Types.ThisChat' : value === 1 ? 'Search.Types.MyMessages' : 'Search.Types.PublicPosts')}
+        <ExterayondSelectRow
+          title="Exterayond.HashtagSearch.Chats"
           value={exterayondSettings.SearchHashtagDefaultPageChat}
-          minValue={0}
-          maxValue={2}
-          step={1}
+          options={[
+            {value: 0, label: 'Search.Types.ThisChat'},
+            {value: 1, label: 'Search.Types.MyMessages'},
+            {value: 2, label: 'Search.Types.PublicPosts'}
+          ]}
           onChange={(value) => setExterayondSetting('SearchHashtagDefaultPageChat', value)}
         />
-        <RangeSettingSelector
-          textLeft={i18n('Exterayond.HashtagSearch.Channels')}
-          textRight={(value) => i18n(value === 0 ? 'Search.Types.ThisChat' : value === 1 ? 'Search.Types.MyMessages' : 'Search.Types.PublicPosts')}
+        <ExterayondSelectRow
+          title="Exterayond.HashtagSearch.Channels"
           value={exterayondSettings.SearchHashtagDefaultPageChannel}
-          minValue={0}
-          maxValue={2}
-          step={1}
+          options={[
+            {value: 0, label: 'Search.Types.ThisChat'},
+            {value: 1, label: 'Search.Types.MyMessages'},
+            {value: 2, label: 'Search.Types.PublicPosts'}
+          ]}
           onChange={(value) => setExterayondSetting('SearchHashtagDefaultPageChannel', value)}
         />
       </Section>
@@ -275,8 +278,8 @@ const ExterayondChats = () => {
       </Section>
       {/* MENU-05 — the message menu composition (Android's messageMenu group):
           the toggles with a real web handler behind them, in Android's row
-          order (Repeat < Reactions < CopyLink < AddToFavorites); the stock
-          titles are the Android row titles verbatim */}
+          order (Repeat < Reactions < CopyLink < AddToFavorites) plus the
+          message-menu visibility toggles */}
       <Section name="Exterayond.MessageMenu">
         <Row>
           <Row.CheckboxFieldToggle>
@@ -321,6 +324,9 @@ const ExterayondChats = () => {
           <Row.Title>{i18n('AddToFavorites')}</Row.Title>
           <Row.Subtitle>{i18n('Exterayond.MenuAddToFavorites.Info')}</Row.Subtitle>
         </Row>
+        <ToggleRow settingKey="showAddToSavedMessages" title="Exterayond.MenuAddToSaved" />
+        <ToggleRow settingKey="CopyPhoto" title="Exterayond.MenuCopyPhoto" />
+        <ToggleRow settingKey="showReport" title="Exterayond.MenuReport" />
       </Section>
       {/* MENU-06 — the text-style composition (Android's textStyleRow and
           TextStyleDialog): the formatting buttons the web tooltip carries and
@@ -456,24 +462,26 @@ const ExterayondChats = () => {
         </div>
       </Section>
       <Section name="Exterayond.StickerShape">
-        <RangeSettingSelector
-          textLeft={i18n('Exterayond.StickerShape')}
-          textRight={stickerShapeLabel}
-          step={1}
+        <ExterayondSelectRow
+          title="Exterayond.StickerShape"
           value={exterayondSettings.OEChatsStickerShape}
-          minValue={0}
-          maxValue={2}
+          options={[
+            {value: 0, label: 'Exterayond.StickerShape.Default'},
+            {value: 1, label: 'Exterayond.StickerShape.Rounded'},
+            {value: 2, label: 'Exterayond.StickerShape.AsMessage'}
+          ]}
           onChange={(value) => setExterayondSetting('OEChatsStickerShape', value)}
         />
       </Section>
       <Section name="Exterayond.StickerTime">
-        <RangeSettingSelector
-          textLeft={i18n('Exterayond.StickerTime')}
-          textRight={(value) => i18n(value === 0 ? 'Exterayond.StickerTime.Default' : value === 1 ? 'Exterayond.StickerTime.Side' : 'Exterayond.StickerTime.Hidden')}
+        <ExterayondSelectRow
+          title="Exterayond.StickerTime"
           value={getStickerTimeMode()}
-          minValue={0}
-          maxValue={2}
-          step={1}
+          options={[
+            {value: 0, label: 'Exterayond.StickerTime.Default'},
+            {value: 1, label: 'Exterayond.StickerTime.Side'},
+            {value: 2, label: 'Exterayond.StickerTime.Hidden'}
+          ]}
           onChange={setStickerTimeMode}
         />
       </Section>

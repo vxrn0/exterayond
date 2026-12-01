@@ -1,7 +1,7 @@
 import Row from '@components/rowTsx';
 import Section from '@components/section';
 import CheckboxFieldTsx from '@components/checkboxFieldTsx';
-import RangeSettingSelector from '@components/rangeSettingSelector';
+import ExterayondSelectRow from '@components/exterayondSelectRow';
 import {i18n} from '@lib/langPack';
 import {useExterayondSettings} from '@stores/exterayondSettings';
 import {isArchiveHidden, setArchiveHidden} from '@stores/exterayondPreferences';
@@ -17,13 +17,14 @@ const General = () => {
   return (
     <>
       <Section name="Exterayond.General">
-      <RangeSettingSelector
-        textLeft={i18n('Exterayond.IdDcType')}
-        textRight={(value) => i18n(value === 0 ? 'Exterayond.IdDcType.Hidden' : value === 1 ? 'Exterayond.IdDcType.TelegramApi' : 'Exterayond.IdDcType.BotApi')}
+      <ExterayondSelectRow
+        title="Exterayond.IdDcType"
         value={exterayondSettings.IdDcType}
-        minValue={0}
-        maxValue={2}
-        step={1}
+        options={[
+          {value: 0, label: 'Exterayond.IdDcType.Hidden'},
+          {value: 1, label: 'Exterayond.IdDcType.TelegramApi'},
+          {value: 2, label: 'Exterayond.IdDcType.BotApi'}
+        ]}
         onChange={(value) => setExterayondSetting('IdDcType', value)}
       />
       <Row>
@@ -121,13 +122,14 @@ const General = () => {
       * ConfigCellSelectBox renders untitled, the web selector needs a label
       * (the documented adaptation) */}
     <Section name="Exterayond.Translate" caption="Exterayond.Translate.Mode.Info">
-      <RangeSettingSelector
-        textLeft={i18n('Exterayond.Translate.Mode')}
-        textRight={(value) => i18n(value === 0 ? 'Exterayond.Translate.Mode.Off' : value === 1 ? 'Exterayond.Translate.Mode.Manual' : 'Exterayond.Translate.Mode.All')}
+      <ExterayondSelectRow
+        title="Exterayond.Translate.Mode"
         value={exterayondSettings.translatorMode}
-        minValue={0}
-        maxValue={2}
-        step={1}
+        options={[
+          {value: 0, label: 'Exterayond.Translate.Mode.Off'},
+          {value: 1, label: 'Exterayond.Translate.Mode.Manual'},
+          {value: 2, label: 'Exterayond.Translate.Mode.All'}
+        ]}
         onChange={(value) => setExterayondSetting('translatorMode', value)}
       />
     </Section>
