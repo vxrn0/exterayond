@@ -8,6 +8,22 @@ the source of truth for completion counts and pending feature IDs.
 
 ## Priority
 
+**Packet 103 (2026-12-01, Icon Packs `ICONS-01..06` ported; `FEED`/`STT`/`TRANS`
+closed/cut).** Marked `FEED-01..06` and `STT-01..06` excluded/deferred per user
+instruction, noted `AI-01..13` under review (target: plugin security summary),
+and removed `TRANS` (`exterayondTranslate.ts`, `translatorMode`, General tab
+section, popup hook). Implemented the full Icon Packs subsystem (`ICONS-01..06`):
+Android keys `OEIconPacksEnabled` / `OEIconPacksActive` / `OEIconPacksEditing`
+in `exterayondSettings.ts` (`:root.oe-icon-packs-enabled`), `data-oe-icon` hook
+on `Icon` / `IconTsx`, `.icons` ZIP codec (`fflate`) + IndexedDB storage +
+zip-slip/size/MIME/SVG sanitization + 75 verified Android drawable → Web K icon
+aliases + live priority-ordered `<style id="oe-icon-packs-style">` engine in
+`src/lib/exterayondIconPacks.ts`, and `AppExterayondIconPacksTab` in
+Appearance (install `.icons`, create custom pack, active priority order,
+toggle, export `.icons`, delete with `confirmationPopup`, and integrated
+searchable Icon Pack Editor with side-by-side stock glyph & custom preview).
+Checklist count: **96/296** (+ 8 user-directed; +6 `ICONS`, −1 cut `TRANS-05`).
+
 **Packet 102 (2026-12-01, Beta 3 audit & polish — Stages A, B, C).** Audited
 the settings stack and MD3 chrome ahead of Beta 3 (explicitly excluding MD3
 player work for now):

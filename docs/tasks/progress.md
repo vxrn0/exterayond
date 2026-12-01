@@ -4565,3 +4565,36 @@ Verification: targeted Vitest suites green (including `importGraphBudget`,
 `md3Loading`, `exterayondTabs`, `exteraBackup`, `settingsSearchIndex`),
 `tsc --noEmit` 0 errors, `oxlint` 0 warnings/errors, `scss-types`, `vite build`
 (13.68s), and `check-bundle-mangling` (679 chunks) clean.
+
+## 103 / Icon Packs subsystem (`ICONS-01..06`) + `FEED-01..06` deferred (2026-12-01)
+
+Per user direction: marked `FEED-01..06` deferred in the checklist (kept
+unchecked) and ported the full Icon Packs subsystem (`ICONS-01..06`):
+- **Store & hooks:** `OEIconPacksEnabled`, `OEIconPacksActive`,
+  `OEIconPacksEditing` in `exterayondSettings.ts` (`:root.oe-icon-packs-enabled`),
+  `data-oe-icon` on `Icon` (`src/components/icon.ts`) and `IconTsx`
+  (`src/components/iconTsx.tsx`). `OEIconPacksNotificationIcon` and
+  `OEIconPacksSystemShape` remain class 3.
+- **Engine (`src/lib/exterayondIconPacks.ts`):** `.icons` ZIP import/export via
+  `fflate` (`metadata.json` schema v1), zip-slip/path/packId/size/entry/MIME
+  guards + SVG sanitization, IndexedDB storage (`exterayond_icon_packs`) with
+  in-memory fallback, 75 verified Android drawable → Web K icon aliases
+  (`ANDROID_TO_WEB_ICON_MAP`), priority resolution (index 0 wins) into
+  `<style id="oe-icon-packs-style">` with generation guard against async races
+  and `:not([data-oe-icon-stock])` so editor previews keep stock glyphs visible,
+  HMR self-accepting boot import in `src/index.ts`.
+- **UI (`exterayondIconPacksTab.tsx`):** registered `AppExterayondIconPacksTab`
+  from Appearance → Icon Packs; master toggle, `.icons` install, custom pack
+  create/export, Active Packs priority move up/down, per-pack enable/delete
+  (`confirmationPopup`), and searchable Icon Pack Editor (paged 80/page over
+  `Icons`, side-by-side stock glyph + custom thumbnail, Replace & Reset clearing
+  both direct and mapped Android alias keys). Settings search regenerated.
+- **Scope cleanup:** marked `STT-01..06` closed (desktop users have Wispr Flow/
+  Handy), marked `AI-01..13` under review (scoped toward plugin security
+  summaries), and removed `TRANS` (`exterayondTranslate.ts`, `translatorMode`,
+  General tab Translate section, translate popup hook, and `Exterayond.Translate*`
+  strings).
+- **Checklist:** `ICONS-01..06` checked, `TRANS-05` unchecked (**96/296**).
+- **Verification:** 5 Vitest files (98 tests, including `exterayondIconPacks`,
+  `exterayondTabs`, `exterayondSettings`, `settingsSearchIndex`,
+  `importGraphBudget`), `tsc --noEmit`, and `oxlint` green.

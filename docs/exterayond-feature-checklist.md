@@ -571,22 +571,22 @@ catalog remains the source reference.
 
 ## Па́ки иконок интерфейса и эмодзи
 
-- [ ] **ICONS-01 — Система паков иконок внутри клиента** (**С**).
-  [`IconPacksConfig.enabled`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/icons/IconPacksActivity.java#L177) — Это замена иконок интерфейса, не системная иконка Android-приложения.
+- [x] ~~**ICONS-01 — Система паков иконок внутри клиента** (**С**).~~ 103: `OEIconPacksEnabled` / `OEIconPacksActive` / `OEIconPacksEditing` (`IconPacksConfig.kt`), live CSS override engine (`src/lib/exterayondIconPacks.ts`) over `data-oe-icon` on `Icon` / `IconTsx`, IndexedDB persistence with in-memory fallback, off = stock byte-for-byte; `OEIconPacksNotificationIcon` and `OEIconPacksSystemShape` stay class 3 (Android OS launcher/notification-bar bound).
+  [`IconPacksConfig.enabled`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/icons/IconPacksActivity.java#L177)
 
-- [ ] **ICONS-02 — Установка паков иконок** (**П**).
-  [`install`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/icons/IconPacksActivity.java#L56) — Веб-форматы и сопоставление Android resource-id с веб-иконками нужно определить отдельно.
+- [x] ~~**ICONS-02 — Установка паков иконок** (**П**).~~ 103: `.icons` ZIP archive import (`parseIconPackArchive` via `fflate`), `metadata.json` schema v1, zip-slip/size/entry/MIME/SVG sanitization guards, 75 Android drawable → Web K icon aliases (`ANDROID_TO_WEB_ICON_MAP`) plus direct Web K icon keys.
+  [`install`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/icons/IconPacksActivity.java#L56)
 
-- [ ] **ICONS-03 — Создание собственного пака иконок** (**П**).
-  [`create`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/icons/IconPacksActivity.java#L57) — Не считать готовой совместимость архивов до проверки формата.
+- [x] ~~**ICONS-03 — Создание собственного пака иконок** (**П**).~~ 103: custom pack creation (`createCustomIconPack`, sanitized unique `packId`, name/author/version) and `.icons` ZIP export (`exportIconPackArchive`).
+  [`create`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/icons/IconPacksActivity.java#L57)
 
-- [ ] **ICONS-04 — Замена отдельных иконок пользовательскими изображениями** (**П**).
+- [x] ~~**ICONS-04 — Замена отдельных иконок пользовательскими изображениями** (**П**).~~ 103: integrated searchable Icon Pack Editor view (`exterayondIconPacksTab.tsx`, paged 80/page over all Web K `Icons`, stock glyph + custom thumbnail preview, Replace/Reset via `setPackIcon`/`removePackIcon`, live CSS refresh).
   [`IconPacksEditorActivity`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/icons/IconPacksActivity.java#L329)
 
-- [ ] **ICONS-05 — Приоритеты и перестановка паков** (**П**).
+- [x] ~~**ICONS-05 — Приоритеты и перестановка паков** (**П**).~~ 103: `OEIconPacksActive` ordered comma-separated list (index 0 wins on conflict), `moveActiveIconPack` with Move Up / Move Down controls disabled at boundaries.
   [`move`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/icons/IconPacksActivity.java#L235)
 
-- [ ] **ICONS-06 — Удаление и включение паков** (**П**).
+- [x] ~~**ICONS-06 — Удаление и включение паков** (**П**).~~ 103: per-pack toggle (`toggleIconPackActive`, prepends at index 0 like Android) and delete with `confirmationPopup` (`deleteIconPack` removes storage + forgets active/editing IDs).
   [`deletePack`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/icons/IconPacksActivity.java#L397)
 
 ## Шрифты и наборы эмодзи
@@ -643,6 +643,8 @@ catalog remains the source reference.
 
 ## Перевод сообщений, чатов и статей
 
+> **Вырезано / исключено по решению пользователя (2026-12-01):** собственная подсистема перевода удалена из скоупа (включая ранее добавленный `translatorMode` / `TRANS-05`); используется стоковый перевод Web K.
+
 - [ ] **TRANS-01 — Показ кнопки перевода** (**П**).
   [`showTranslateRow`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/tw/nekomimi/nekogram/settings/NekoTranslatorSettingsActivity.java#L118)
 
@@ -655,7 +657,7 @@ catalog remains the source reference.
 - [ ] **TRANS-04 — Выбор сервиса перевода** (**А**).
   [`translationProviderRow`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/tw/nekomimi/nekogram/settings/NekoTranslatorSettingsActivity.java#L125) — Возможность прямых запросов из браузера и CORS проверяется по каждому провайдеру.
 
-- [x] ~~**TRANS-05 — Режим переводчика** (**П**).~~ **085: фундамент перенесён.** Ключ `translatorMode` (Android-имя, int 0..2, дефолт 0 — «With original text: Off / Manual Only / On»), решения — точные порты `MessageHelper.shouldKeepOriginalForManualTranslation` / `shouldKeepOriginalForDisplay` / `buildTranslatedDisplayText` и разделителя `MessageTrans.kt` в чистом `src/lib/exterayondTranslate.ts`; `EtgBackup` ключей переводчика не экспортирует (проверено) — без алиаса. Первый подключённый потребитель — попап перевода (аналог листа, GEN-01): его копирование — единственный веб-съём результата ручного перевода, при режимах 1/2 уносит `оригинал + разделитель + перевод` (тот же текст, что Android показывает в alert-е `startTrans` и рендерит в сообщение инлайн); off = побайтово штатное копирование перевода. Строка в хабе — General → секция «Translate» (путь Android: General → translatorRow), селектор 0..2; подпись строки описывает веб-поведение (заголовок селектора — задокументированная адаптация: Android рендерит select без названия). Длинный хвост подсистемы (инлайн-рендер перевода в сообщение, авто-перевод, кэш по сообщениям, провайдеры — TRANS-02/03/04/06/07/13/14) ждёт веб-примитива рендера перевода в баббле и не подделывается.
+- [ ] **TRANS-05 — Режим переводчика** (**П**). **Вырезано по решению пользователя (2026-12-01).** *(Ранее было:* **085: фундамент перенесён.** Ключ `translatorMode` (Android-имя, int 0..2, дефолт 0 — «With original text: Off / Manual Only / On»), решения — точные порты `MessageHelper.shouldKeepOriginalForManualTranslation` / `shouldKeepOriginalForDisplay` / `buildTranslatedDisplayText` и разделителя `MessageTrans.kt` в чистом `src/lib/exterayondTranslate.ts`; `EtgBackup` ключей переводчика не экспортирует (проверено) — без алиаса. Первый подключённый потребитель — попап перевода (аналог листа, GEN-01): его копирование — единственный веб-съём результата ручного перевода, при режимах 1/2 уносит `оригинал + разделитель + перевод` (тот же текст, что Android показывает в alert-е `startTrans` и рендерит в сообщение инлайн); off = побайтово штатное копирование перевода. Строка в хабе — General → секция «Translate» (путь Android: General → translatorRow), селектор 0..2; подпись строки описывает веб-поведение (заголовок селектора — задокументированная адаптация: Android рендерит select без названия). Длинный хвост подсистемы (инлайн-рендер перевода в сообщение, авто-перевод, кэш по сообщениям, провайдеры — TRANS-02/03/04/06/07/13/14) ждёт веб-примитива рендера перевода в баббле и не подделывается.
   [`translatorModeRow`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/tw/nekomimi/nekogram/settings/NekoTranslatorSettingsActivity.java#L126)
 
 - [ ] **TRANS-06 — Язык перевода по умолчанию** (**П**).
@@ -699,6 +701,8 @@ catalog remains the source reference.
 
 ## Собственный AI-ассистент
 
+> **Требует разбора (решение пользователя, 2026-12-01):** полная подсистема не переносится автоматически; основной целевой кейс — суммаризация безопасности плагинов (обсудить и сузить скоуп отдельно).
+
 - [ ] **AI-01 — AI-чат/ассистент внутри клиента** (**С**).
   [`OEAiTitle`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/ai/ui/AiSettingsActivity.java#L101)
 
@@ -740,6 +744,8 @@ catalog remains the source reference.
 
 ## Распознавание речи
 
+> **Закрыто / исключено по решению пользователя (2026-12-01):** на ПК для диктовки уже есть системные инструменты (Wispr Flow, Handy и аналоги), встроенный STT не нужен.
+
 - [ ] **STT-01 — Выбор провайдера транскрибации** (**С**).
   [`transcribeProviderRow`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraChatsActivity.java#L354)
 
@@ -760,22 +766,24 @@ catalog remains the source reference.
 
 ## Общая лента каналов
 
-- [ ] **FEED-01 — Объединённая лента постов каналов** (**С**).
+> **Отложено / закрыто по решению пользователя (2026-12-01):** подсистема общей ленты каналов (`FEED-01..06`) исключена из текущего скоупа (не переносится до отдельного запроса).
+
+- [ ] **FEED-01 — Объединённая лента постов каналов** (**С**). **Отложено по решению пользователя (2026-12-01).**
   [`FeedConfig`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/feed/FeedConfig.java#L19) — UI/загрузка также в FeedActivity, FeedController, FeedTimelineLoader и FeedChatIntegration.
 
-- [ ] **FEED-02 — Включать или не включать архивные каналы** (**П**).
+- [ ] **FEED-02 — Включать или не включать архивные каналы** (**П**). **Отложено по решению пользователя (2026-12-01).**
   [`includeArchived`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/feed/FeedConfig.java#L22)
 
-- [ ] **FEED-03 — Показанные и исключённые каналы** (**П**).
+- [ ] **FEED-03 — Показанные и исключённые каналы** (**П**). **Отложено по решению пользователя (2026-12-01).**
   [`excludedChannels`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/feed/FeedConfig.java#L23)
 
-- [ ] **FEED-04 — Автоматическое добавление новых подписок** (**П**).
+- [ ] **FEED-04 — Автоматическое добавление новых подписок** (**П**). **Отложено по решению пользователя (2026-12-01).**
   [`addNewChannels`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/feed/FeedConfig.java#L24)
 
-- [ ] **FEED-05 — Отдельная конфигурация ленты на каждый аккаунт** (**П**).
+- [ ] **FEED-05 — Отдельная конфигурация ленты на каждый аккаунт** (**П**). **Отложено по решению пользователя (2026-12-01).**
   [`PREFERENCES_PREFIX`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/feed/FeedConfig.java#L21)
 
-- [ ] **FEED-06 — Отметить всю ленту прочитанной** (**П**).
+- [ ] **FEED-06 — Отметить всю ленту прочитанной** (**П**). **Отложено по решению пользователя (2026-12-01).**
   [`markAllRead`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/feed/ui/FeedActivity.java#L380) — Меняет прочитанность и в исходных каналах; это реальное действие, не только локальный вид списка.
 
 ## AyuMoments: локальная история и поведение приватности
