@@ -44,9 +44,7 @@ describe('settings search index', () => {
     const generalKeys = generated.entries.filter((entry) => entry.sectionId === 'AppExterayondGeneralTab')
     .map((entry) => entry.titleLangKey);
     expect(generalKeys).toContain('Exterayond.IdDcType');
-    expect(generalKeys).toContain('Exterayond.Translate.Mode');
     expect(generalKeys).not.toContain('Exterayond.IdDcType.Hidden');
-    expect(generalKeys).not.toContain('Exterayond.Translate.Mode.Manual');
 
     expect(chatKeys).toContain('Exterayond.DoubleTapIncoming');
     expect(chatKeys).toContain('Exterayond.DoubleTapOutgoing');

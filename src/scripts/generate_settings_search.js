@@ -50,7 +50,7 @@ const DENY_PROPS = new Set([
   'inputLabel', 'buttonText', 'placeholderText', 'errorText', 'confirmText', 'descriptionText',
   'textRight'
 ]);
-const DENY_KEY_SHAPE = /(Info\d*$|Caption|Desc$|Description|Help$|Notice|Hint$|Subtitle$|Warning|AreYouSure|Alert|Empty$|Loading|Error\.|Confirm|Cleared$|Copied|NotCustomized$|Move(Up|Down)$|Plugins\.Delete$|AccentColor\.Reset$|Divider\.Remove$)/;
+const DENY_KEY_SHAPE = /(Info\d*$|Caption|Desc$|Description|Help$|Notice|Hint$|Subtitle$|Warning|AreYouSure|Alert|Empty$|Loading|Error\.|Confirm|Cleared$|Copied|NotCustomized$|Move(Up|Down)$|Plugins\.Delete$|AccentColor\.Reset$|Divider\.Remove$|IconPacks\.(Edit|Export|Delete|Back|Replace|Reset|ShowMore|CreateSubmit|Cancel|NoMatches)$)/;
 // Too generic to ever be a useful hit on its own.
 const STOP_KEYS = new Set([
   'On', 'Off', 'Delete', 'Clear', 'Save', 'Done', 'Cancel', 'OK', 'Ok', 'Edit', 'Add', 'Close',
