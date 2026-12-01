@@ -54,7 +54,10 @@ vi.mock('@components/checkboxFieldTsx', () => ({
   default: (props: any) => {
     const button = document.createElement('button');
     button.className = 'checkbox-field';
-    button.addEventListener('click', () => props.onChange(!props.checked));
+    button.disabled = !!props.disabled;
+    button.addEventListener('click', () => {
+      if(!button.disabled) props.onChange(!props.checked);
+    });
     return button;
   }
 }));
@@ -171,5 +174,28 @@ describe('the Main Menu editor screen', () => {
       'Settings',
       'Exterayond.MainMenu.AddDivider'
     ]);
+  });
+
+  it('disables the Settings toggle and boundary move buttons', () => {
+    const mount = renderTab();
+    const rows = visibleRows(mount);
+    // * 5 items + 1 AddDivider row
+    const itemRows = rows.slice(0, 5);
+
+    // * Settings is last in stock order and cannot be hidden
+    const settingsRow = itemRows[4];
+    expect(settingsRow.querySelector('.row-title-text')?.textContent).toBe('Settings');
+    expect(settingsRow.querySelector<HTMLButtonElement>('.checkbox-field')!.disabled).toBe(true);
+    expect(itemRows[0].querySelector<HTMLButtonElement>('.checkbox-field')!.disabled).toBe(false);
+
+    // * First item has Move Up disabled, Move Down enabled
+    const firstMoveButtons = itemRows[0].querySelectorAll<HTMLButtonElement>('.exteraless-menu-move-button');
+    expect(firstMoveButtons[0].disabled).toBe(true);
+    expect(firstMoveButtons[1].disabled).toBe(false);
+
+    // * Last visible entry has Move Down disabled, Move Up enabled
+    const lastMoveButtons = itemRows[4].querySelectorAll<HTMLButtonElement>('.exteraless-menu-move-button');
+    expect(lastMoveButtons[0].disabled).toBe(false);
+    expect(lastMoveButtons[1].disabled).toBe(true);
   });
 });

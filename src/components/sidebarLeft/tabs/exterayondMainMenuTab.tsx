@@ -29,11 +29,16 @@ const MENU_ITEM_NAME_KEYS: {[id: number]: LangPackKey} = {
   [MAIN_MENU_ITEMS.SETTINGS]: 'Settings'
 };
 
-const MoveButtons = (props: {onMove: (direction: 'up' | 'down') => void}) => (
+const MoveButtons = (props: {
+  onMove: (direction: 'up' | 'down') => void,
+  disableUp?: boolean,
+  disableDown?: boolean
+}) => (
   <span class="exteraless-menu-move-buttons">
     <button
       class="exteraless-menu-move-button"
       aria-label={i18n('Exterayond.MainMenu.MoveUp').textContent}
+      disabled={props.disableUp}
       onClick={(e) => {
         e.stopPropagation();
         props.onMove('up');
@@ -44,6 +49,7 @@ const MoveButtons = (props: {onMove: (direction: 'up' | 'down') => void}) => (
     <button
       class="exteraless-menu-move-button"
       aria-label={i18n('Exterayond.MainMenu.MoveDown').textContent}
+      disabled={props.disableDown}
       onClick={(e) => {
         e.stopPropagation();
         props.onMove('down');
@@ -78,12 +84,14 @@ const VisibleItemsSection = () => {
     <Section name="Exterayond.MainMenu.Visible">
       <For each={entries()}>{(entry, index) => {
         const move = (direction: 'up' | 'down') => moveMenuEntry(index(), direction);
+        const disableUp = () => index() === 0;
+        const disableDown = () => index() === entries().length - 1;
         if(entry.id === MAIN_MENU_ITEMS.DIVIDER) {
           const ordinal = entry.dividerOrdinal;
           return (
             // * Android's editor: clicking a divider row removes it
             <Row clickable={() => removeMenuDivider(ordinal)}>
-              <Row.Title titleRight={<MoveButtons onMove={move} />}>
+              <Row.Title titleRight={<MoveButtons onMove={move} disableUp={disableUp()} disableDown={disableDown()} />}>
                 {i18n('Exterayond.MainMenu.Divider')}
               </Row.Title>
               <Row.Subtitle>{i18n('Exterayond.MainMenu.Divider.Remove')}</Row.Subtitle>
@@ -97,10 +105,11 @@ const VisibleItemsSection = () => {
               <CheckboxFieldTsx
                 toggle
                 checked={true}
+                disabled={entry.id === MAIN_MENU_ITEMS.SETTINGS}
                 onChange={() => setMenuItemVisible(entry.id, false)}
               />
             </Row.CheckboxFieldToggle>
-            <Row.Title titleRight={<MoveButtons onMove={move} />}>
+            <Row.Title titleRight={<MoveButtons onMove={move} disableUp={disableUp()} disableDown={disableDown()} />}>
               {i18n(MENU_ITEM_NAME_KEYS[entry.id])}
             </Row.Title>
           </Row>

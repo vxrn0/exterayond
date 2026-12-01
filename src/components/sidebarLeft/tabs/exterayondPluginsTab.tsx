@@ -6,7 +6,10 @@ import CheckboxFieldTsx from '@components/checkboxFieldTsx';
 import {I18n, i18n, LangPackKey} from '@lib/langPack';
 import findUpClassName from '@helpers/dom/findUpClassName';
 import {ROW_CHECKBOX_FIELD_TOGGLE_CLASS} from '@components/rowFieldClasses';
+import confirmationPopup from '@components/confirmationPopup';
 import {toastNew} from '@components/toast';
+import rootScope from '@lib/rootScope';
+import noop from '@helpers/noop';
 import {
   ENGINE_JS,
   ENGINE_PYTHON,
@@ -131,8 +134,12 @@ const PluginSettingsModels = (props: {record: PluginRecord}) => {
 
 const SETTINGS_MODEL_TYPES = new Set(['switch', 'selector', 'slider', 'input', 'text', 'edit_text', 'header', 'divider']);
 
-const PluginRow = (props: {record: PluginRecord, onChanged: () => void}) => {
-  const [expanded, setExpanded] = createSignal(false);
+const PluginRow = (props: {
+  record: PluginRecord,
+  expanded: boolean,
+  onToggleExpand: (expanded?: boolean) => void,
+  onChanged: () => void
+}) => {
   const record = () => props.record;
   const effective = () => getEffectivePermissions(record().id);
 
@@ -140,7 +147,8 @@ const PluginRow = (props: {record: PluginRecord, onChanged: () => void}) => {
     const next = (trustLevel.getLevel(record().id) + 1) % 3;
     trustLevel.setLevel(record().id, next);
     reloadPlugin(record());
-    setExpanded(true);
+    props.onToggleExpand(true);
+    props.onChanged();
   };
 
   return (
@@ -149,7 +157,7 @@ const PluginRow = (props: {record: PluginRecord, onChanged: () => void}) => {
         // * the toggle sits inside the clickable row: its click must not also
         // * expand the details
         if(findUpClassName(e.target as HTMLElement, ROW_CHECKBOX_FIELD_TOGGLE_CLASS)) return;
-        setExpanded(!expanded());
+        props.onToggleExpand();
       }}>
         <Row.CheckboxFieldToggle>
           <CheckboxFieldTsx
@@ -172,7 +180,7 @@ const PluginRow = (props: {record: PluginRecord, onChanged: () => void}) => {
             effective().map(describePermission).join(', ')
         }</Row.Subtitle>
       </Row>
-      <Show when={expanded()}>
+      <Show when={props.expanded}>
         <Section>
           <Row clickable={cycleTrust}>
             <Row.Icon icon="lock" />
@@ -182,13 +190,19 @@ const PluginRow = (props: {record: PluginRecord, onChanged: () => void}) => {
             <Row.Subtitle>{i18n('Exterayond.Plugins.TrustLevel.Info')}</Row.Subtitle>
           </Row>
           <Row clickable={() => {
-            if(window.confirm(I18n.format('Exterayond.Plugins.Delete', true))) {
+            confirmationPopup({
+              managers: rootScope.managers,
+              titleLangKey: 'Exterayond.Plugins.Delete',
+              descriptionLangKey: 'Exterayond.Plugins.Delete.Confirm',
+              descriptionLangArgs: [record().name],
+              button: {langKey: 'Delete', isDanger: true}
+            }).then(() => {
               pluginsRuntime.unload(record().id);
               pluginsManager.uninstall(record().id);
               toastNew({langPackKey: 'Exterayond.Plugins.Deleted'});
-              setExpanded(false);
+              props.onToggleExpand(false);
               props.onChanged();
-            }
+            }).catch(noop);
           }}>
             <Row.Icon icon="delete" />
             <Row.Title class="danger">{i18n('Exterayond.Plugins.Delete')}</Row.Title>
@@ -204,9 +218,15 @@ const ExterayondPlugins = () => {
   // * the manager's reads are plain localStorage — the version signal makes
   // * the tab's list (and its enable states) re-read after every mutation
   const [recordsVersion, bumpRecordsVersion] = createSignal(0);
+  const [safeMode, setSafeMode] = createSignal(pluginsManager.isSafeMode());
+  const [expandedIds, setExpandedIds] = createSignal<Record<string, boolean>>({});
   const records = () => {
     recordsVersion();
     return pluginsManager.getRecords();
+  };
+
+  const setExpanded = (id: string, next?: boolean) => {
+    setExpandedIds((prev) => ({...prev, [id]: next ?? !prev[id]}));
   };
 
   const install = () => {
@@ -251,7 +271,14 @@ const ExterayondPlugins = () => {
         </Section>
       }>
         <Section name="Exterayond.Plugins">
-          {records().map((record) => <PluginRow record={record} onChanged={bumpRecordsVersion} />)}
+          {records().map((record) => (
+            <PluginRow
+              record={record}
+              expanded={!!expandedIds()[record.id]}
+              onToggleExpand={(next) => setExpanded(record.id, next)}
+              onChanged={bumpRecordsVersion}
+            />
+          ))}
         </Section>
       </Show>
       <Section name="Exterayond.Plugins.SafeMode">
@@ -259,17 +286,16 @@ const ExterayondPlugins = () => {
           <Row.CheckboxFieldToggle>
             <CheckboxFieldTsx
               toggle
-              checked={pluginsManager.isSafeMode()}
+              checked={safeMode()}
               onChange={(value) => {
                 pluginsManager.setSafeMode(value);
+                setSafeMode(value);
                 // * safe mode is a runtime state, not just a flag: on stops
-                // * every loaded plugin, off reloads them (the runtime's
-                // * documented safe-mode recovery — until now it existed
-                // * only on the next page load)
+                // * every loaded plugin, off reloads only enabled JS plugins
                 for(const record of pluginsManager.getRecords()) {
                   if(record.engine !== ENGINE_JS) continue;
                   if(value) pluginsRuntime.unload(record.id);
-                  else pluginsRuntime.load(record.id);
+                  else if(pluginsManager.isEnabled(record.id)) pluginsRuntime.load(record.id);
                 }
               }}
             />
