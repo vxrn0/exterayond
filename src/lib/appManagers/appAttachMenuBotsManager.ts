@@ -317,13 +317,18 @@ export default class AppAttachMenuBotsManager extends AppManager {
     });
   }
 
-  public invokeWebViewCustomMethod(botId: BotId, customMethod: string, params: string) {
+  /**
+   * `params` is the `dataJSON.data` payload: a string travels as-is (the
+   * caller built the JSON, e.g. the extera cloud storage's `{key, value}`),
+   * an object is stringified here.
+   */
+  public invokeWebViewCustomMethod(botId: BotId, customMethod: string, params: string | object) {
     return this.apiManager.invokeApi('bots.invokeWebViewCustomMethod', {
       bot: this.appUsersManager.getUserInput(botId),
       custom_method: customMethod,
       params: {
         _: 'dataJSON',
-        data: JSON.stringify(params)
+        data: typeof params === 'string' ? params : JSON.stringify(params)
       }
     });
   }

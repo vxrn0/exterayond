@@ -163,6 +163,12 @@ export type BroadcastEvents = {
   /** exteraless Preferences changed (`@stores/exterayondSettings`); imperative count owners re-read the store */
   'exterayond_settings_updated': {key: string, value: boolean | number | string},
   /**
+   * Any exterayond setting actually moved (`@stores/exterayondSettings`):
+   * unlike the per-key live event above this fires for every key, and its
+   * one consumer is the extera cloud's auto-sync debounce.
+   */
+  'exterayond_settings_changed': {key: string, value: boolean | number | string},
+  /**
    * The Ghost Mode state moved (`@stores/exterayondSettings`, GHOST-11): a
    * flag, a lock or the indicator toggle changed (or the preferences were
    * reset — `key: 'reset'`). The topbar's ghost indicator re-reads the

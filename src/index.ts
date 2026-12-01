@@ -30,6 +30,9 @@ void import('@stores/exterayondSettings');
 // * the theme palette rides the same boot contract and owns its own theme
 // * wiring (the store must not import it — see exterayondThemePalette.ts)
 void import('@stores/exterayondThemePalette');
+// * the extera cloud's auto-sync listens for every settings change; it must
+// * stay out of the worker graph (atob), so it boots as its own tab-side module
+void import('@lib/exteraCloud');
 import '@lib/debug/mountLogExport'; // main-thread-only: wires window.downloadLogs / collectLogs
 import '@lib/debug/memoryReport'; // main-thread-only: wires window.memoryReport
 import '@lib/debug/memoryWatch'; // main-thread-only: wires window.memoryWatch (crash-proof memory series)
