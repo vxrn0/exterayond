@@ -116,23 +116,6 @@ const General = () => {
         <Row.Subtitle>{i18n('Exterayond.AddCommaAfterMention.Info')}</Row.Subtitle>
       </Row>
     </Section>
-    {/* * TRANS-05 (Android's path: General → translatorRow →
-      * NekoTranslatorSettingsActivity, the "Translate" header group): the
-      * translator mode. The selector row is titled on the web — Android's
-      * ConfigCellSelectBox renders untitled, the web selector needs a label
-      * (the documented adaptation) */}
-    <Section name="Exterayond.Translate" caption="Exterayond.Translate.Mode.Info">
-      <ExterayondSelectRow
-        title="Exterayond.Translate.Mode"
-        value={exterayondSettings.translatorMode}
-        options={[
-          {value: 0, label: 'Exterayond.Translate.Mode.Off'},
-          {value: 1, label: 'Exterayond.Translate.Mode.Manual'},
-          {value: 2, label: 'Exterayond.Translate.Mode.All'}
-        ]}
-        onChange={(value) => setExterayondSetting('translatorMode', value)}
-      />
-    </Section>
     </>
   );
 };
