@@ -188,7 +188,27 @@ describe('exterayond settings store', () => {
       showGhostModeStatus: false,
       OEIconPacksEnabled: false,
       OEIconPacksActive: '',
-      OEIconPacksEditing: ''
+      OEIconPacksEditing: '',
+      EnableSaveDeletedMessages: false,
+      EnableSaveEditsHistory: false,
+      SaveDeletedExceptionsMode: 0,
+      SaveDeletedExceptions: '',
+      SaveEditedExceptionsMode: 0,
+      SaveEditedExceptions: '',
+      SaveInArchivedChats: true,
+      SaveDeletedInPrivateChats: true,
+      SaveDeletedInGroups: true,
+      SaveDeletedInChannels: true,
+      SaveDeletedMessageForBotUser: false,
+      SaveDeletedMessageForBot: false,
+      SaveLocalLastSeen: false,
+      OEAyuSaveReadDate: false,
+      ReplyToDeletedAsQuote: true,
+      AskBeforeOpeningStory: false,
+      TranslucentDeletedMessages: true,
+      UseDeletedIcon: true,
+      CustomDeletedMark: '',
+      DeletedMarkColor: 0
     });
     expect(OE_AVATAR_CORNERS_MAX).toBe(28);
     expect(OE_SECTION_RADIUS_STOCK).toBe(20);
@@ -1214,5 +1234,70 @@ describe('exteraless settings application (jsdom)', () => {
     resetExterayondSettings();
     await flush();
     expect(root.classList.contains('oe-hide-channel-gift-button')).toBe(false);
+  });
+
+  test('AyuMoments DeletedMarkColor clamps to 0..0xffffff, updates CSS var/root classes, and pushes worker flags', async() => {
+    const setExterayondAyuFlags = vi.fn();
+    const {clampExterayondSetting, exterayondSettings, setExterayondSetting, resetExterayondSettings} = await loadStore();
+    const rootScope = (await import('@lib/rootScope')).default;
+    const originalManagers = rootScope.managers;
+    rootScope.managers = {
+      appMessagesManager: {
+        setSortByUnread: vi.fn(),
+        setExterayondGhostFlags: vi.fn(),
+        setExterayondAyuFlags
+      }
+    } as any;
+
+    try {
+      const root = document.documentElement;
+
+      expect(clampExterayondSetting('DeletedMarkColor', -5)).toBe(0);
+      expect(clampExterayondSetting('DeletedMarkColor', 0x1ffffff)).toBe(0xffffff);
+      expect(clampExterayondSetting('DeletedMarkColor', 0x336699)).toBe(0x336699);
+      expect(clampExterayondSetting('SaveDeletedExceptionsMode', -1)).toBe(0);
+      expect(clampExterayondSetting('SaveDeletedExceptionsMode', 5)).toBe(1);
+      expect(clampExterayondSetting('SaveEditedExceptionsMode', -1)).toBe(0);
+      expect(clampExterayondSetting('SaveEditedExceptionsMode', 3)).toBe(1);
+
+      await flush();
+      expect(root.classList.contains('oe-ayu-translucent-deleted')).toBe(true);
+      expect(root.classList.contains('oe-ayu-deleted-icon')).toBe(true);
+      expect(root.style.getPropertyValue('--oe-ayu-deleted-color')).toBe('');
+
+      setExterayondSetting('DeletedMarkColor', 0xff3366);
+      setExterayondSetting('TranslucentDeletedMessages', false);
+      setExterayondSetting('UseDeletedIcon', false);
+      await flush();
+
+      expect(exterayondSettings.DeletedMarkColor).toBe(0xff3366);
+      expect(root.style.getPropertyValue('--oe-ayu-deleted-color')).toBe('#ff3366');
+      expect(root.classList.contains('oe-ayu-translucent-deleted')).toBe(false);
+      expect(root.classList.contains('oe-ayu-deleted-icon')).toBe(false);
+
+      setExterayondSetting('EnableSaveDeletedMessages', true);
+      setExterayondSetting('SaveDeletedExceptionsMode', 1);
+      setExterayondSetting('SaveDeletedExceptions', '10,-200');
+      setExterayondSetting('SaveLocalLastSeen', true);
+      setExterayondSetting('OEAyuSaveReadDate', true);
+      expect(setExterayondAyuFlags).toHaveBeenLastCalledWith(expect.objectContaining({
+        EnableSaveDeletedMessages: true,
+        EnableSaveEditsHistory: false,
+        SaveDeletedExceptionsMode: 1,
+        SaveDeletedExceptions: '10,-200',
+        SaveEditedExceptionsMode: 0,
+        SaveEditedExceptions: '',
+        SaveLocalLastSeen: true,
+        OEAyuSaveReadDate: true
+      }));
+
+      resetExterayondSettings();
+      await flush();
+      expect(root.style.getPropertyValue('--oe-ayu-deleted-color')).toBe('');
+      expect(root.classList.contains('oe-ayu-translucent-deleted')).toBe(true);
+      expect(root.classList.contains('oe-ayu-deleted-icon')).toBe(true);
+    } finally {
+      rootScope.managers = originalManagers;
+    }
   });
 });

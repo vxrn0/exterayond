@@ -5,6 +5,7 @@ import {makeMediaSize, MediaSize} from '@helpers/mediaSize';
 import rootScope from '@lib/rootScope';
 import {applyGhostMode, isGhostModeActive} from '@lib/exterayondGhost';
 import type {ExterayondGhostFlags} from '@lib/exterayondGhost';
+import type {ExterayondAyuFlags} from '@lib/exterayondAyu';
 import type {LangPackKey} from '@lib/langPack';
 import type {ChatFull, ChatTheme, UserFull, WallPaper} from '@layer';
 
@@ -503,7 +504,33 @@ export const OE_DEFAULTS = {
    */
   OEIconPacksEnabled: false,
   OEIconPacksActive: '',
-  OEIconPacksEditing: ''
+  OEIconPacksEditing: '',
+  /**
+   * Android `NaConfig` AyuMoments Phase 1 (`AYU-01..02, 04..05, 07..08, 12..14, 19`):
+   * local deleted-message retention, edit history, chat-type/bot filters, and
+   * deleted bubble mark appearance. Off by default (`EnableSaveDeletedMessages`
+   * and `EnableSaveEditsHistory` both false = zero overhead, stock Web K).
+   */
+  EnableSaveDeletedMessages: false,
+  EnableSaveEditsHistory: false,
+  SaveDeletedExceptionsMode: 0,
+  SaveDeletedExceptions: '',
+  SaveEditedExceptionsMode: 0,
+  SaveEditedExceptions: '',
+  SaveInArchivedChats: true,
+  SaveDeletedInPrivateChats: true,
+  SaveDeletedInGroups: true,
+  SaveDeletedInChannels: true,
+  SaveDeletedMessageForBotUser: false,
+  SaveDeletedMessageForBot: false,
+  SaveLocalLastSeen: false,
+  OEAyuSaveReadDate: false,
+  ReplyToDeletedAsQuote: true,
+  AskBeforeOpeningStory: false,
+  TranslucentDeletedMessages: true,
+  UseDeletedIcon: true,
+  CustomDeletedMark: '',
+  DeletedMarkColor: 0
 } as const;
 
 export type ExterayondSettingsKey = keyof typeof OE_DEFAULTS;
@@ -546,7 +573,12 @@ const NUMERIC_RANGES: {[K in NumericKey]: readonly [min: number, max: number]} =
   /** The pill ids are 1..15 (`PillType`); -1 is Android's "none" sentinel. */
   OEPillLastActiveId: [-1, 15],
   /** Android `SharedConfig.bubbleRadius` (EtgBackup mainconfig KIND_INT 0..17). */
-  bubbleRadius: [0, 17]
+  bubbleRadius: [0, 17],
+  /** Android `NaConfig.deletedMarkColor` (0 = theme default, otherwise 24-bit RGB). */
+  DeletedMarkColor: [0, 0xffffff],
+  /** Android `NaConfig.saveDeletedExceptionsMode` / `saveEditedExceptionsMode` (0 = exclude, 1 = include only). */
+  SaveDeletedExceptionsMode: [0, 1],
+  SaveEditedExceptionsMode: [0, 1]
 };
 
 /** A value of the wrong type or out of range falls back like an untrusted import. */
@@ -710,10 +742,51 @@ const pushGhostFlags = () => {
   }
 };
 
+const AYU_WORKER_KEYS = [
+  'EnableSaveDeletedMessages',
+  'EnableSaveEditsHistory',
+  'SaveDeletedExceptionsMode',
+  'SaveDeletedExceptions',
+  'SaveEditedExceptionsMode',
+  'SaveEditedExceptions',
+  'SaveInArchivedChats',
+  'SaveDeletedInPrivateChats',
+  'SaveDeletedInGroups',
+  'SaveDeletedInChannels',
+  'SaveDeletedMessageForBotUser',
+  'SaveDeletedMessageForBot',
+  'SaveLocalLastSeen',
+  'OEAyuSaveReadDate'
+] as const satisfies readonly (keyof ExterayondAyuFlags)[];
+
+const pushAyuFlags = () => {
+  try {
+    void rootScope.managers?.appMessagesManager.setExterayondAyuFlags({
+      EnableSaveDeletedMessages: exterayondSettings.EnableSaveDeletedMessages as boolean,
+      EnableSaveEditsHistory: exterayondSettings.EnableSaveEditsHistory as boolean,
+      SaveDeletedExceptionsMode: exterayondSettings.SaveDeletedExceptionsMode as number,
+      SaveDeletedExceptions: exterayondSettings.SaveDeletedExceptions as string,
+      SaveEditedExceptionsMode: exterayondSettings.SaveEditedExceptionsMode as number,
+      SaveEditedExceptions: exterayondSettings.SaveEditedExceptions as string,
+      SaveInArchivedChats: exterayondSettings.SaveInArchivedChats as boolean,
+      SaveDeletedInPrivateChats: exterayondSettings.SaveDeletedInPrivateChats as boolean,
+      SaveDeletedInGroups: exterayondSettings.SaveDeletedInGroups as boolean,
+      SaveDeletedInChannels: exterayondSettings.SaveDeletedInChannels as boolean,
+      SaveDeletedMessageForBotUser: exterayondSettings.SaveDeletedMessageForBotUser as boolean,
+      SaveDeletedMessageForBot: exterayondSettings.SaveDeletedMessageForBot as boolean,
+      SaveLocalLastSeen: exterayondSettings.SaveLocalLastSeen as boolean,
+      OEAyuSaveReadDate: exterayondSettings.OEAyuSaveReadDate as boolean
+    });
+  } catch(e) {
+    // * no managers yet (tests, early import): the next auth event pushes it
+  }
+};
+
 /** Everything the worker-side consumers need from this store, pushed on auth. */
 const pushWorkerState = () => {
   pushSortByUnread();
   pushGhostFlags();
+  pushAyuFlags();
 };
 
 const [exterayondSettings, setExterayondSettings] = createStore<ExterayondSettings>({
@@ -860,6 +933,23 @@ const setExterayondSetting = <K extends ExterayondSettingsKey>(key: K, value: Ex
   if((GHOST_INDICATOR_KEYS as readonly ExterayondSettingsKey[]).includes(key) && previous !== clamped) {
     rootScope.dispatchEventSingle('exterayond_ghost_mode_changed', {key, value: clamped});
   }
+  if((AYU_WORKER_KEYS as readonly ExterayondSettingsKey[]).includes(key) && previous !== clamped) {
+    pushAyuFlags();
+  }
+};
+
+/** Disables all AyuMoments features + Ghost Mode in one shot (`AYU-19`, Android `disableAllRow`). */
+export const disableAllAyuFeatures = () => {
+  setExterayondSetting('EnableSaveDeletedMessages', false);
+  setExterayondSetting('EnableSaveEditsHistory', false);
+  setExterayondSetting('SaveDeletedMessageForBotUser', false);
+  setExterayondSetting('SaveDeletedMessageForBot', false);
+  setExterayondSetting('SaveLocalLastSeen', false);
+  setExterayondSetting('OEAyuSaveReadDate', false);
+  setExterayondSetting('AskBeforeOpeningStory', false);
+  setExterayondSetting('TranslucentDeletedMessages', false);
+  setExterayondSetting('UseDeletedIcon', false);
+  setExterayondGhostMode(false);
 };
 
 /** Reset this client's OE preferences; Telegram settings and account data have other records. */
@@ -890,6 +980,13 @@ const resetExterayondSettings = () => {
   for(const key of GHOST_WORKER_KEYS) {
     if(previous[key] !== OE_DEFAULTS[key]) {
       pushGhostFlags();
+      break;
+    }
+  }
+
+  for(const key of AYU_WORKER_KEYS) {
+    if(previous[key] !== OE_DEFAULTS[key]) {
+      pushAyuFlags();
       break;
     }
   }
@@ -1447,6 +1544,13 @@ if(typeof document !== 'undefined') {
 
       style.setProperty('--oe-sticker-radius', stickerShapeToCss(exterayondSettings.OEChatsStickerShape));
       classList.toggle('oe-icon-packs-enabled', exterayondSettings.OEIconPacksEnabled);
+      classList.toggle('oe-ayu-translucent-deleted', exterayondSettings.TranslucentDeletedMessages);
+      classList.toggle('oe-ayu-deleted-icon', exterayondSettings.UseDeletedIcon);
+      if(exterayondSettings.DeletedMarkColor) {
+        style.setProperty('--oe-ayu-deleted-color', '#' + ((exterayondSettings.DeletedMarkColor >>> 0) & 0xffffff).toString(16).padStart(6, '0'));
+      } else {
+        style.removeProperty('--oe-ayu-deleted-color');
+      }
     });
 
     return dispose;
