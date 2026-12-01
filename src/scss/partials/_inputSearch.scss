@@ -212,24 +212,23 @@
   }
 }
 
-// * exteraless MD3 dialogs (packet 065, the ninth MD3 part): the search
-// * field takes the M3 search-bar surface — a tonal container tinted from
-// * the accent (the M3 theme's surfaceContainerHigh role) with no outline.
-// * The stock shape is already the M3 full (pill) shape. Color only,
-// * direction-neutral; the focused state keeps its own styles.
+// * exteraless MD3 dialogs: canonical M3 filled SearchBar pill. Stays filled
+// * on focus (does not snap to a transparent outlined box) and steps up one
+// * tonal level inside dialog cards so it never dissolves into the dialog.
 :root.oe-md3-dialogs .input-search {
-  --input-search-background-color: color-mix(in srgb, var(--primary-color) 8%, var(--surface-color));
+  --input-search-background-color: color-mix(in srgb, var(--primary-color) 5%, var(--surface-color));
   --input-search-border-color: transparent;
 }
 
-// * a field inside a dialog card takes a surface of its own: the card above
-// * takes the same tonal container, and stock tells the field from the card
-// * only by its border — which the tonal pill drops — so the same mix would
-// * dissolve the field into the card. The pinned reference gives the dialog
-// * search field its own, lighter surface (`dialogSearchBackground` n1_900
-// * against `dialogBackground` n2_800_80 in monet_dark_gram.attheme): the
-// * tonal ladder's next step, scoped to dialogs so the sidebar and settings
-// * fields keep the packet's declared role.
+:root.oe-md3-dialogs .input-search-input.with-focus-effect:focus {
+  background-color: color-mix(in srgb, var(--primary-color) 8%, var(--surface-color));
+  border-color: color-mix(in srgb, var(--primary-color) 40%, transparent);
+}
+
 :root.oe-md3-dialogs .popup-container .input-search {
-  --input-search-background-color: color-mix(in srgb, var(--primary-color) 12%, var(--surface-color));
+  --input-search-background-color: color-mix(in srgb, var(--primary-color) 9%, var(--surface-color));
+}
+
+:root.oe-md3-dialogs .popup-container .input-search-input.with-focus-effect:focus {
+  background-color: color-mix(in srgb, var(--primary-color) 12%, var(--surface-color));
 }

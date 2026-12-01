@@ -1434,23 +1434,23 @@ $btn-menu-z-index: 4;
   font-weight: 600;
 }
 
-// * exteraless MD3 dialogs (packet 065, the ninth MD3 part): the menu cards
-// * take the M3 menu surface — an opaque container tinted from the accent
-// * (the M3 theme's surfaceContainer role) instead of the frosted glass. The
-// * backdrop-filter override rides the shared --menu-backdrop-filter
-// * variable, so the menu, its items wrapper and the reactions container all
-// * follow. Color only, direction-neutral.
-// *
-// * The reactions container is declared directly, not left to inheritance:
-// * `oe-no-glass-menus` writes --menu-background-color on that element itself
-// * (`:root.oe-no-glass-menus .btn-menu-reactions-container`), and a
-// * declaration on the element always beats an inherited value — sheet order
-// * only settles same-element rules. Declaring here too (equal specificity,
-// * later in the sheet) is what makes the documented dual-toggle resolution
-// * real: with both toggles on, the tonal mix wins the container's background
-// * as well.
+// * exteraless MD3 dialogs: M3 menu shape (12px) and medium label weight.
+// * Opaque M3 tonal menu surface applies to non-context dropdown menus and to
+// * context/reactions menus only when frosted glass menus are off
+// * (`oe-no-glass-menus`), so GlassMessageMenu + GlassOutlineStyle are never
+// * silently clobbered.
 :root.oe-md3-dialogs .btn-menu,
-:root.oe-md3-dialogs .btn-menu-reactions-container {
-  --menu-background-color: color-mix(in srgb, var(--primary-color) 8%, var(--surface-color));
+:root.oe-md3-dialogs .btn-menu-items {
+  border-radius: 12px;
+}
+
+:root.oe-md3-dialogs .btn-menu-item {
+  font-weight: 500;
+}
+
+:root.oe-md3-dialogs .btn-menu:not(.contextmenu),
+:root.oe-md3-dialogs.oe-no-glass-menus .btn-menu.contextmenu,
+:root.oe-md3-dialogs.oe-no-glass-menus .btn-menu-reactions-container {
+  --menu-background-color: color-mix(in srgb, var(--primary-color) 6%, var(--surface-color));
   --menu-backdrop-filter: none;
 }
