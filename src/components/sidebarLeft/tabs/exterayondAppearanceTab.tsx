@@ -3,6 +3,7 @@ import Row from '@components/rowTsx';
 import Section from '@components/section';
 import RangeSettingSelector from '@components/rangeSettingSelector';
 import CheckboxFieldTsx from '@components/checkboxFieldTsx';
+import ExterayondSelectRow from '@components/exterayondSelectRow';
 import type {ColorPickerColor} from '@components/colorPicker';
 import {i18n} from '@lib/langPack';
 import rootScope from '@lib/rootScope';
@@ -80,34 +81,64 @@ const buildCustomAccentPreset = (accentColor: number): AccentPreset => {
   return preset;
 };
 
-const AccentColorSection = () => {
+export const accentIntToHex = (accent: number | undefined): string =>
+  accent !== undefined ? '#' + ((accent >>> 0) & 0xffffff).toString(16).padStart(6, '0') : '#8774e1';
+
+type PendingAccentApi = {
+  commit: () => void,
+  getPendingHex: () => string | undefined
+};
+
+const AccentColorSection = (props: {registerPendingAccent?: (api: PendingAccentApi) => void}) => {
   // * the picker loads when the reveal first opens: the color picker drags
   // * the custom-emoji renderer's module graph with it, which a settings tab
   // * has no reason to carry up front
+  let detailsEl: HTMLDetailsElement | undefined;
   let containerEl: HTMLDivElement | undefined;
   let autoResizeDisposer: (() => void) | undefined;
   let picker: import('@components/colorPicker').default | undefined;
+  let loadingPicker = false;
   let commitTimer: ReturnType<typeof setTimeout>;
   let previewed = false;
 
   // * the applied accent, for the row's swatch; follows every theme change
   const [appliedHex, setAppliedHex] = createSignal(currentAccentHex());
-  subscribeOn(rootScope)('theme_changed', () => setAppliedHex(currentAccentHex()));
 
   function currentAccentHex() {
     const settings = themeController.getThemeSettings(themeController.getTheme());
-    const accent = settings?.accent_color;
-    return accent !== undefined ? '#' + accent.toString(16).padStart(6, '0') : '#8774e1';
+    return accentIntToHex(settings?.accent_color);
   }
+
+  const syncPickerSilently = (hex: string) => {
+    if(!picker) {
+      return;
+    }
+
+    const prevOnChange = picker.onChange;
+    picker.onChange = undefined;
+    try {
+      picker.setColor(hex);
+    } finally {
+      picker.onChange = prevOnChange;
+    }
+  };
+
+  subscribeOn(rootScope)('theme_changed', () => {
+    const hex = currentAccentHex();
+    setAppliedHex(hex);
+    if(!previewed) {
+      syncPickerSilently(hex);
+    }
+  });
 
   const preview = (hex: string) => {
     previewed = true;
+    setAppliedHex(hex);
     themeController.applyTheme(themeController.buildAccentPresetTheme(buildCustomAccentPreset(parseInt(hex.slice(1), 16))));
     // * the preview's applyTheme writes the whole surface family inline and
     // * dispatches nothing — the palette would sit out the drag until the
-    // * commit's theme_changed; re-apply it on top so the chrome stays
-    // * palette-dark while the accent previews through the untinted surfaces
-    applyCurrentPalette();
+    // * commit's theme_changed; re-apply it on top with the dragged hex
+    applyCurrentPalette(hex);
   };
 
   const commit = () => {
@@ -120,6 +151,11 @@ const AccentColorSection = () => {
     void themeController.applyAccentPreset(buildCustomAccentPreset(parseInt(picker.getCurrentColor().hex.slice(1), 16)));
   };
 
+  props.registerPendingAccent?.({
+    commit,
+    getPendingHex: () => (previewed && picker ? picker.getCurrentColor().hex : undefined)
+  });
+
   const scheduleCommit = () => {
     clearTimeout(commitTimer);
     commitTimer = setTimeout(commit, ACCENT_COMMIT_DELAY);
@@ -131,20 +167,35 @@ const AccentColorSection = () => {
   };
 
   const loadPicker = async() => {
-    if(picker || !containerEl) {
+    if(picker || loadingPicker || !containerEl || !detailsEl?.open) {
       return;
     }
 
-    const ColorPicker = (await import('@components/colorPicker')).default;
-    if(!containerEl) {
-      return;
-    }
+    loadingPicker = true;
+    try {
+      const ColorPicker = (await import('@components/colorPicker')).default;
+      if(picker || !containerEl) {
+        return;
+      }
 
-    picker = new ColorPicker();
-    containerEl.append(picker.container);
-    autoResizeDisposer = picker.attachAutoResize();
-    picker.setColor(currentAccentHex());
-    picker.onChange = onColorChange;
+      picker = new ColorPicker();
+      containerEl.append(picker.container);
+      autoResizeDisposer = picker.attachAutoResize();
+      picker.onChange = onColorChange;
+      syncPickerSilently(currentAccentHex());
+    } finally {
+      loadingPicker = false;
+    }
+  };
+
+  const onDetailsOpened = () => {
+    if(picker) {
+      if(!previewed) {
+        syncPickerSilently(currentAccentHex());
+      }
+    } else {
+      void loadPicker();
+    }
   };
 
   onCleanup(() => {
@@ -156,32 +207,41 @@ const AccentColorSection = () => {
 
   return (
     <Section name="Exterayond.AccentColor" caption="Exterayond.AccentColor.Info">
-      <Row>
+      <Row clickable={() => {
+        if(!detailsEl) return;
+        detailsEl.open = !detailsEl.open;
+        if(detailsEl.open) {
+          onDetailsOpened();
+        }
+      }}>
         <Row.Title>{i18n('Exterayond.AccentColor')}</Row.Title>
         <span class="exteraless-accent-swatch" style={{'background-color': appliedHex()}} />
       </Row>
       <details
         class="exterayond-options-reveal"
-        ref={(el) => el.addEventListener('toggle', () => {
-          if((el as HTMLDetailsElement).open) {
-            void loadPicker();
-          }
-        })}
+        ref={(el) => {
+          detailsEl = el;
+          el.addEventListener('toggle', () => {
+            if(el.open) {
+              onDetailsOpened();
+            }
+          });
+        }}
       >
         <summary>{i18n('Exterayond.AccentColor.Customize')}</summary>
         <div
           class="exteraless-accent-picker"
           ref={(el) => {
             containerEl = el;
-            if(el.isConnected) {
-              void loadPicker();
-            }
           }}
         />
-        <Row clickable={() => {
+        <Row clickable={async() => {
           previewed = false;
           clearTimeout(commitTimer);
-          void themeController.resetActiveTheme();
+          await themeController.resetActiveTheme();
+          const hex = currentAccentHex();
+          setAppliedHex(hex);
+          syncPickerSilently(hex);
         }}>
           <Row.Title>{i18n('Exterayond.AccentColor.Reset')}</Row.Title>
         </Row>
@@ -193,6 +253,7 @@ const AccentColorSection = () => {
 const ExterayondAppearance = () => {
   const [exterayondSettings, setExterayondSetting] = useExterayondSettings();
   const [tab] = useSuperTab();
+  let pendingAccentApi: PendingAccentApi | undefined;
 
   const md3Styles = [
     ['OEAppearanceNewLoadingStyle', 'Exterayond.Md3.ProgressIndicators'],
@@ -231,13 +292,20 @@ const ExterayondAppearance = () => {
             <CheckboxFieldTsx
               toggle
               checked={exterayondSettings.OEAppearanceThemePalette}
-              onChange={(value) => setExterayondSetting('OEAppearanceThemePalette', value)}
+              onChange={(value) => {
+                const pendingHex = pendingAccentApi?.getPendingHex();
+                setExterayondSetting('OEAppearanceThemePalette', value);
+                if(pendingHex) {
+                  applyCurrentPalette(pendingHex);
+                  pendingAccentApi?.commit();
+                }
+              }}
             />
           </Row.CheckboxFieldToggle>
           <Row.Title>{i18n('Exterayond.ThemePalette')}</Row.Title>
         </Row>
       </Section>
-      <AccentColorSection />
+      <AccentColorSection registerPendingAccent={(api) => { pendingAccentApi = api; }} />
       <Section name="Exterayond.Md3" caption="Exterayond.Md3.Info">
         <Row>
           <Row.CheckboxFieldToggle>
@@ -271,19 +339,19 @@ const ExterayondAppearance = () => {
               <Row.Title>{i18n(label)}</Row.Title>
             </Row>
           ))}
-          {/* * the ninth MD3 part (packet 065) stays an independent row: the
-            * master's x/7 count and its group are the Android parts' */}
-          <Row>
-            <Row.CheckboxFieldToggle>
-              <CheckboxFieldTsx
-                toggle
-                checked={exterayondSettings.OEAppearanceMd3Dialogs}
-                onChange={(value) => setExterayondSetting('OEAppearanceMd3Dialogs', value)}
-              />
-            </Row.CheckboxFieldToggle>
-            <Row.Title>{i18n('Exterayond.Md3.Dialogs')}</Row.Title>
-          </Row>
         </details>
+        {/* * the ninth MD3 part (packet 065) stays an independent row below the
+          * collapsible 7-item list counted by x/7 */}
+        <Row>
+          <Row.CheckboxFieldToggle>
+            <CheckboxFieldTsx
+              toggle
+              checked={exterayondSettings.OEAppearanceMd3Dialogs}
+              onChange={(value) => setExterayondSetting('OEAppearanceMd3Dialogs', value)}
+            />
+          </Row.CheckboxFieldToggle>
+          <Row.Title>{i18n('Exterayond.Md3.Dialogs')}</Row.Title>
+        </Row>
       </Section>
       <Section name="Exterayond.Player.Cover" caption="Exterayond.Player.StyleInfo">
         <RangeSettingSelector
@@ -478,13 +546,14 @@ const ExterayondAppearance = () => {
         </Row>
       </Section>
       <Section name="Exterayond.TabCounter" caption="Exterayond.TabCounter.Info">
-        <RangeSettingSelector
-          textLeft={i18n('Exterayond.TabCounter')}
-          textRight={(value) => i18n(value === 0 ? 'Exterayond.TabCounter.All' : value === 1 ? 'Exterayond.TabCounter.Unmuted' : 'Exterayond.TabCounter.Off')}
-          step={1}
+        <ExterayondSelectRow
+          title="Exterayond.TabCounter"
           value={exterayondSettings.IgnoreUnreadCount}
-          minValue={0}
-          maxValue={2}
+          options={[
+            {value: 0, label: 'Exterayond.TabCounter.All'},
+            {value: 1, label: 'Exterayond.TabCounter.Unmuted'},
+            {value: 2, label: 'Exterayond.TabCounter.Off'}
+          ]}
           onChange={(value) => setExterayondSetting('IgnoreUnreadCount', value)}
         />
       </Section>
@@ -546,16 +615,19 @@ const ExterayondAppearance = () => {
           maxValue={OE_AVATAR_CORNERS_MAX}
           onChange={(value) => setExterayondSetting('OEAppearanceSectionRadius', value)}
         />
-        <Row>
+        <Row disabled={exterayondSettings.OEAppearanceM3ListItems}>
           <Row.CheckboxFieldToggle>
             <CheckboxFieldTsx
               toggle
-              checked={exterayondSettings.OEAppearanceSeparateHeaders}
+              disabled={exterayondSettings.OEAppearanceM3ListItems}
+              checked={exterayondSettings.OEAppearanceSeparateHeaders || exterayondSettings.OEAppearanceM3ListItems}
               onChange={(value) => setExterayondSetting('OEAppearanceSeparateHeaders', value)}
             />
           </Row.CheckboxFieldToggle>
           <Row.Title>{i18n('Exterayond.SeparateHeaders')}</Row.Title>
         </Row>
+      </Section>
+      <Section name="Exterayond.Appearance.Glass">
         <Row>
           <Row.CheckboxFieldToggle>
             <CheckboxFieldTsx
@@ -569,17 +641,18 @@ const ExterayondAppearance = () => {
         {/* * LOOK-15 (Android's GlassOutlineStyle over the blur3 glass): the
           * outline style of the frosted surfaces. GLARE is the stock rendering
           * and needs no class; SOLID / HIDDEN restyle the shadow+outline. */}
-        <RangeSettingSelector
-          textLeft={i18n('Exterayond.GlassOutline')}
-          textRight={(value) => i18n(value === 0 ? 'Exterayond.GlassOutline.Glare' : value === 1 ? 'Exterayond.GlassOutline.Solid' : 'Exterayond.GlassOutline.Hidden')}
+        <ExterayondSelectRow
+          title="Exterayond.GlassOutline"
           value={exterayondSettings.OEAppearanceGlassOutlineStyle}
-          minValue={0}
-          maxValue={2}
-          step={1}
+          options={[
+            {value: 0, label: 'Exterayond.GlassOutline.Glare'},
+            {value: 1, label: 'Exterayond.GlassOutline.Solid'},
+            {value: 2, label: 'Exterayond.GlassOutline.Hidden'}
+          ]}
           onChange={(value) => setExterayondSetting('OEAppearanceGlassOutlineStyle', value)}
         />
       </Section>
-      <Section>
+      <Section name="Exterayond.Appearance.Interface">
         <Row>
           <Row.CheckboxFieldToggle>
             <CheckboxFieldTsx
@@ -634,6 +707,8 @@ const ExterayondAppearance = () => {
           <Row.Title>{i18n('Exterayond.HideActionBarStatus')}</Row.Title>
           <Row.Subtitle>{i18n('Exterayond.HideActionBarStatus.Info')}</Row.Subtitle>
         </Row>
+      </Section>
+      <Section name="Exterayond.Appearance.ThemesAndWallpaper">
         <Row>
           <Row.CheckboxFieldToggle>
             <CheckboxFieldTsx
@@ -656,6 +731,8 @@ const ExterayondAppearance = () => {
           <Row.Title>{i18n('Exterayond.WallpaperPattern')}</Row.Title>
           <Row.Subtitle>{i18n('Exterayond.WallpaperPattern.Info')}</Row.Subtitle>
         </Row>
+      </Section>
+      <Section name="Exterayond.Appearance.Navigation">
         <Row clickable={() => tab.slider.createTab(hotReloadGuard.tabs.AppExterayondPillStackTab).open()}>
           <Row.Icon icon="data_filled" />
           <Row.Title>{i18n('Exterayond.PillStack')}</Row.Title>

@@ -190,18 +190,18 @@ export const resolvePaletteTintSource = (
   accentIsExplicitPick = false
 ): string | undefined => {
   if(wallPaper?._ === 'wallPaperNoFile' && typeof wallPaper.settings?.background_color === 'number') {
-    return '#' + wallPaper.settings.background_color.toString(16).padStart(6, '0');
+    return '#' + ((wallPaper.settings.background_color >>> 0) & 0xffffff).toString(16).padStart(6, '0');
   }
 
   if(accentColor !== undefined && accentIsExplicitPick) {
-    return '#' + accentColor.toString(16).padStart(6, '0');
+    return '#' + ((accentColor >>> 0) & 0xffffff).toString(16).padStart(6, '0');
   }
 
   if(wallpaperDerivedHex) {
     return wallpaperDerivedHex;
   }
 
-  return accentColor !== undefined ? '#' + accentColor.toString(16).padStart(6, '0') : undefined;
+  return accentColor !== undefined ? '#' + ((accentColor >>> 0) & 0xffffff).toString(16).padStart(6, '0') : undefined;
 };
 
 /**
@@ -233,19 +233,20 @@ export const paletteTintSource = (): string | undefined => {
 
 const isDarkTheme = () => document.documentElement.classList.contains('night');
 
-export const applyCurrentPalette = () => {
+export const applyCurrentPalette = (overrideTintHex?: string) => {
+  const tintHex = typeof overrideTintHex === 'string' ? overrideTintHex : paletteTintSource();
+  const enabled = exterayondSettings.OEAppearanceThemePalette as boolean;
+  const dark = isDarkTheme();
   applyThemePalette(
-    exterayondSettings.OEAppearanceThemePalette,
-    isDarkTheme(),
-    paletteTintSource()
+    enabled,
+    dark,
+    tintHex
   );
   // * subtrees that opt into `.night` (popups over the media viewer,
   // * stories, calls) resolve from the controller's mirror rule, which the
   // * inline writes above don't reach — the palette surfaces ride the rule
   // * while the override is dark and on
-  const enabled = exterayondSettings.OEAppearanceThemePalette as boolean;
-  const dark = isDarkTheme();
-  const values = resolveThemePaletteSurfaces(enabled, dark, paletteTintSource());
+  const values = resolveThemePaletteSurfaces(enabled, dark, tintHex);
   if(values) {
     const overrides: {[key: string]: {value: string, rgb: string}} = {};
     for(const key of THEME_PALETTE_SURFACE_KEYS) {
@@ -267,8 +268,8 @@ if(typeof document !== 'undefined') {
   // * application is silent (no event), and `user_auth` fires once the
   // * session restores. The store announces the toggle itself on its live
   // * channel (`OEAppearanceThemePalette` is a live key, reset included).
-  hotListen(import.meta.hot, rootScope, 'theme_changed', applyCurrentPalette);
-  hotListen(import.meta.hot, rootScope, 'user_auth', applyCurrentPalette);
+  hotListen(import.meta.hot, rootScope, 'theme_changed', () => applyCurrentPalette());
+  hotListen(import.meta.hot, rootScope, 'user_auth', () => applyCurrentPalette());
   // * G-4: the renderer's dominant-color announcement — an image wallpaper's
   // * sample applies at the derived level (behind the explicit picks), a
   // * pattern/color render clears it; the re-apply makes a wallpaper change

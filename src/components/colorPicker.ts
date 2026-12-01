@@ -208,6 +208,7 @@ export default class ColorPicker {
   public attachAutoResize() {
     return observeResize(this.container, (entry) => {
       const width = entry.contentRect.width;
+      if(width <= 0) return;
       this.adjustSize({pickerBoxWidth: width, pickerBoxHeight: width / pickerBoxRatio, sliderWidth: width});
     });
   }
@@ -261,14 +262,12 @@ export default class ColorPicker {
       }
     }
 
-    // Set box
-    this.boxRect = this.elements.box.getBoundingClientRect();
-
-    const boxX = this.boxRect.width / 100 * color.s;
-    const percentY = 100 - (color.l / (100 - color.s / 2)) * 100;
-    const boxY = this.boxRect.height / 100 * percentY;
-
-    this.saturationHandler(this.boxRect.left + boxX, this.boxRect.top + boxY, false);
+    // Set box directly in percentages so hidden/0x0 mounts never produce NaN%
+    const posX = clamp(color.s, 0, 100);
+    const denom = 100 - color.s / 2;
+    const posY = denom > 0 ? clamp(100 - (color.l / denom) * 100, 0, 100) : 100;
+    this.elements.boxDragger.setAttributeNS(null, 'x', posX + '%');
+    this.elements.boxDragger.setAttributeNS(null, 'y', posY + '%');
 
     // Set hue
     this.setHuePercents(color.h / 360, false);
@@ -318,6 +317,7 @@ export default class ColorPicker {
   }
 
   private hueHandler(pageX: number, update = true) {
+    if(!this.hueRect?.width) return;
     const eventX = clamp(pageX - this.hueRect.left, 0, this.hueRect.width);
 
     const percents = eventX / this.hueRect.width;
@@ -341,8 +341,9 @@ export default class ColorPicker {
   }
 
   private saturationHandler(pageX: number, pageY: number, update = true) {
-    const maxX = this.boxRect.width;
-    const maxY = this.boxRect.height;
+    const maxX = this.boxRect?.width;
+    const maxY = this.boxRect?.height;
+    if(!maxX || !maxY) return;
 
     const eventX = clamp(pageX - this.boxRect.left, 0, maxX);
     const eventY = clamp(pageY - this.boxRect.top, 0, maxY);
