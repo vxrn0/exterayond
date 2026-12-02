@@ -157,6 +157,14 @@ const useFoldersStore = createRoot(() => {
     const length = items.length;
     setFolderItems(visibleFolderItems(items));
 
+    if(!length && isAllTabHidden()) {
+      const managers = bindManagersToSession(rootScope.managers);
+      void managers.filtersStorage.getDialogFilters().then((filters) => {
+        hydrateFilters(filters).then(() => onClick()?.(0, false));
+      });
+      return;
+    }
+
     const selectedId = untrack(selectedFolderId);
     if(length >= selectedId || selectedId === filterId) {
       setSelectedFolderId(0);
@@ -246,7 +254,7 @@ const useFoldersStore = createRoot(() => {
         setFolderItems(filtered);
         const selected = untrack(selectedFolderId);
         if(!filtered.some((item) => item.id === selected)) {
-          onClick()?.(0);
+          onClick()?.(0, false);
         }
 
         return;

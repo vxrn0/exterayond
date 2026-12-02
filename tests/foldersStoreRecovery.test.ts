@@ -180,7 +180,7 @@ describe('folders store recovery', () => {
     store.setSelectedFolderId(0);
     setExterayondSetting('HideAllTab', true);
     await vi.waitFor(() => expect(store.folderItems.map(({id}) => id)).toEqual([2, 3]));
-    expect(selectFolder).toHaveBeenCalledWith(0);
+    expect(selectFolder).toHaveBeenCalledWith(0, false);
 
     // * unhiding rebuilds the list from the filters, All included, in order
     selectFolder.mockClear();
@@ -203,5 +203,28 @@ describe('folders store recovery', () => {
 
     setExterayondSetting('HideAllTab', true);
     await vi.waitFor(() => expect(store.folderItems.map(({id}) => id)).toEqual([0]));
+  });
+
+  it('HideAllTab restores All Chats if the last real folder is deleted', async() => {
+    const allChats = makeDialogFilter(0, 0);
+    const onlyFolder = makeDialogFilter(2, 2);
+    mocks.filters.set(allChats.id, allChats);
+    mocks.filters.set(onlyFolder.id, onlyFolder);
+
+    const useFolders = (await import('@stores/folders')).default;
+    const {setExterayondSetting} = (await import('@stores/exterayondSettings'));
+    const store = useFolders();
+    const selectFolder = vi.fn();
+    store.setOnClick(() => selectFolder);
+
+    await store.hydrateFilters([allChats, onlyFolder]);
+    setExterayondSetting('HideAllTab', true);
+    await vi.waitFor(() => expect(store.folderItems.map(({id}) => id)).toEqual([2]));
+
+    mocks.filters.delete(onlyFolder.id);
+    selectFolder.mockClear();
+    await mocks.emit('filter_delete', onlyFolder);
+    await vi.waitFor(() => expect(store.folderItems.map(({id}) => id)).toEqual([0]));
+    expect(selectFolder).toHaveBeenCalledWith(0, false);
   });
 });

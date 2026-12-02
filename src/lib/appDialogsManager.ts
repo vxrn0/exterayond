@@ -529,7 +529,7 @@ export class AppDialogsManager {
     this.setFilterId(FOLDER_ID_ALL);
     this.addAllChatsFilter();
 
-    const {setSelectedFolderId, onClick, setOnClick, folderItems} = useFolders();
+    const {setSelectedFolderId, onClick, setOnClick, folderItems, selectedFolderIndex} = useFolders();
     const selectFolderByIndex = async(index: number) => {
       const id = folderItems[index]?.filter.id ?? FOLDER_ID_ALL;
       const wasFilterId = this.filterId;
@@ -591,6 +591,24 @@ export class AppDialogsManager {
     });
 
     setOnClick(() => selectTab);
+
+    createRoot(() => {
+      createEffect(() => {
+        // * Track folder list order/length so `this.folders.container` stays in
+        // * 1:1 index lockstep with `this.folders.menu` (including HideAllTab).
+        const ids = folderItems.map((item) => item.id);
+        this.syncFolderContainers(ids);
+
+        const activeIndex = untrack(selectedFolderIndex);
+        if(activeIndex >= 0) {
+          const activeTab = this.folders.menu.children[activeIndex] as HTMLElement | undefined;
+          if(activeTab && !activeTab.classList.contains('active')) {
+            this.folders.menu.querySelector('.active')?.classList.remove('active');
+            activeTab.classList.add('active');
+          }
+        }
+      });
+    });
 
     createFolderContextMenu({
       appSidebarLeft,
@@ -1023,6 +1041,8 @@ export class AppDialogsManager {
 
         positionElementByIndex(renderedFilter.container, this.folders.container, filter.localId);
       });
+
+      this.syncFolderContainers(useFolders().folderItems.map((item) => item.id));
     });
   }
 
@@ -1300,6 +1320,31 @@ export class AppDialogsManager {
     });
   }
 
+  private syncFolderContainers(visibleIds: readonly number[]) {
+    if(!visibleIds.length) {
+      return;
+    }
+
+    const container = this.folders.container;
+    const visibleSet = new Set(visibleIds);
+
+    for(const id in this.filtersRendered) {
+      if(!visibleSet.has(+id)) {
+        const rendered = this.filtersRendered[id];
+        if(rendered.container.parentElement === container) {
+          rendered.container.remove();
+        }
+      }
+    }
+
+    visibleIds.forEach((id, index) => {
+      const rendered = this.filtersRendered[id];
+      if(rendered) {
+        positionElementByIndex(rendered.container, container, index);
+      }
+    });
+  }
+
   private addFilter(filter: Pick<MyDialogFilter, 'title' | 'id' | 'localId'>) {
     const {id} = filter;
     if(id === FOLDER_ID_ARCHIVE) {
@@ -1309,6 +1354,7 @@ export class AppDialogsManager {
     const renderedFilter = this.filtersRendered[id];
     if(renderedFilter) {
       positionElementByIndex(renderedFilter.container, this.folders.container, filter.localId);
+      this.syncFolderContainers(useFolders().folderItems.map((item) => item.id));
       return;
     }
 
@@ -1340,6 +1386,7 @@ export class AppDialogsManager {
       scrollable
     };
 
+    this.syncFolderContainers(useFolders().folderItems.map((item) => item.id));
     this.onFiltersLengthChange();
   }
 
