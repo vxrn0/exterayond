@@ -9,6 +9,7 @@
     "start-in-docker": "vite --host",
     "serve": "pnpm run build && node scripts/server.js --dist",
     "build": "pnpm test --run && pnpm run typecheck && pnpm run generate-changelog && vite build && pnpm run check-bundle",
+    "build:pages": "node ./src/scripts/generate_changelog.js && vite build && node scripts/check-bundle-mangling.mjs dist && node scripts/assemble-pages.mjs",
     "check-bundle": "node scripts/check-bundle-mangling.mjs dist",
     "test": "vitest",
     "test:startup": "node scripts/check-bundle-startup.mjs",
