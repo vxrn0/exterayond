@@ -1,4 +1,4 @@
-import {describe, expect, it, vi, afterEach} from 'vitest';
+import {describe, expect, it, vi, beforeEach, afterEach} from 'vitest';
 import App from '@config/app';
 import I18n from '@lib/langPack';
 import {checkForUpdates, compareVersions} from '@lib/exterayondUpdates';
@@ -13,7 +13,14 @@ const stubFetch = (handler: (url: string) => any) => {
   vi.stubGlobal('fetch', vi.fn((url: string) => Promise.resolve(handler(url))));
 };
 
+const ORIG_VERSION_FULL = App.versionFull;
+
+beforeEach(() => {
+  App.versionFull = '2.2 (680)';
+});
+
 afterEach(() => {
+  App.versionFull = ORIG_VERSION_FULL;
   vi.unstubAllGlobals();
   I18n.setLangCodeNormalized(undefined);
   vi.restoreAllMocks();
@@ -90,6 +97,8 @@ describe('checkForUpdates (the UpdaterSheet port)', () => {
     expect(compareVersions('2.2 (679)', '2.2 (680)')).toBeLessThan(0);
     expect(compareVersions('2.3 (1)', '2.2 (999)')).toBeGreaterThan(0);
     expect(compareVersions('2.1 (999)', '2.2 (1)')).toBeLessThan(0);
+    expect(compareVersions('2.3 (681)', undefined)).toBeGreaterThan(0);
+    expect(compareVersions(undefined, undefined)).toBe(0);
 
     const origVersion = App.versionFull;
     App.versionFull = '2.2 (680)';

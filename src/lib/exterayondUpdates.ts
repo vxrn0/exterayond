@@ -29,7 +29,8 @@ const fetchText = (url: string): Promise<string | undefined> => {
   .catch((): string | undefined => undefined);
 };
 
-const parseVersion = (version: string): {parts: number[], build: number} | null => {
+const parseVersion = (version: string | undefined): {parts: number[], build: number} | null => {
+  if(!version) return null;
   const match = version.trim().match(/^(\d+(?:\.\d+)*)(?:\s*\((\d+)\))?$/);
   if(!match) return null;
   return {
@@ -42,11 +43,11 @@ const parseVersion = (version: string): {parts: number[], build: number} | null 
  * Compares two version strings like `"2.2 (681)"` against `"2.2 (680)"`.
  * Returns `> 0` when `remote` is strictly newer, `0` when equal, `< 0` when older.
  */
-export const compareVersions = (remote: string, current: string): number => {
+export const compareVersions = (remote: string | undefined, current: string | undefined): number => {
   const a = parseVersion(remote);
   const b = parseVersion(current);
   if(!a || !b) {
-    return remote.trim() === current.trim() ? 0 : 1;
+    return (remote ?? '').trim() === (current ?? '').trim() ? 0 : 1;
   }
 
   const len = Math.max(a.parts.length, b.parts.length);
@@ -61,7 +62,8 @@ export const compareVersions = (remote: string, current: string): number => {
 };
 
 export const checkForUpdates = async(): Promise<UpdatesCheck> => {
-  const check: UpdatesCheck = {state: 'checking', currentVersion: App.versionFull};
+  const currentVersion = App.versionFull || '';
+  const check: UpdatesCheck = {state: 'checking', currentVersion};
 
   const newVersion = await fetchText('version');
   if(!newVersion) {
@@ -69,7 +71,7 @@ export const checkForUpdates = async(): Promise<UpdatesCheck> => {
     return check;
   }
 
-  if(compareVersions(newVersion, App.versionFull) <= 0) {
+  if(compareVersions(newVersion, currentVersion) <= 0) {
     check.state = 'latest';
     return check;
   }
