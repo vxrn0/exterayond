@@ -78,7 +78,12 @@ export default class RangeSelector {
     this.setMinMax(this.min, this.max);
     seek.value = '' + value;
 
-    this.setProgress(value);
+    if(value) {
+      this.setProgress(value);
+    } else {
+      const percents = this.max > this.min ? clamp((+seek.value - this.min) / (this.max - this.min), 0, 1) : 0;
+      this.container.style.setProperty('--oe-slider-progress', (percents * 100) + '%');
+    }
 
     const stepStr = '' + this.step;
     const index = stepStr.indexOf('.');
