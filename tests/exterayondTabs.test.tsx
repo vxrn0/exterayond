@@ -262,19 +262,10 @@ describe('the exteraless Appearance tab', () => {
     }));
 
     expect(sliders).toEqual([
-      // * the theme palette (V-4) is a plain toggle since acceptance round 1
-      // * (F-2), not a slider; the player-style rows of Android's
-      // * PlayerStyleEditor open the slider list
-      {name: 'Exterayond.Player.Cover.Style', value: 0, min: 0, max: 3},
+      // * discrete/boolean player choices use ExterayondSelectRow dropdowns;
+      // * only continuous numeric values remain as sliders
       {name: 'Exterayond.Player.Cover.Size', value: 100, min: 60, max: 100},
       {name: 'Exterayond.Player.Cover.Radius', value: 28, min: 0, max: 48},
-      {name: 'Exterayond.Player.TitleAlign', value: 0, min: 0, max: 1},
-      {name: 'Exterayond.Player.TitleSize', value: 1, min: 0, max: 2},
-      {name: 'Exterayond.Player.TitlePosition', value: 0, min: 0, max: 1},
-      {name: 'Exterayond.Player.ControlsSize', value: 1, min: 0, max: 2},
-      {name: 'Exterayond.Player.Mini.Cover', value: 0, min: 0, max: 2},
-      {name: 'Exterayond.Player.Mini.Shape', value: 0, min: 0, max: 2},
-      {name: 'Exterayond.Player.Mini.Progress', value: 0, min: 0, max: 3},
       {name: 'Exterayond.AvatarCorners', value: OE_DEFAULTS.OEAppearanceAvatarCorners, min: 0, max: 28},
       {name: 'Exterayond.BubbleRadius', value: OE_DEFAULTS.bubbleRadius, min: 0, max: 17},
       {name: 'Exterayond.SectionRadius', value: OE_DEFAULTS.OEAppearanceSectionRadius, min: 0, max: 28}
@@ -292,11 +283,20 @@ describe('the exteraless Appearance tab', () => {
       title: selectRowTitle(row),
       value: selectRowValue(row)
     }))).toEqual([
+      {title: 'Exterayond.Player.Cover.Style', value: 'Exterayond.Player.Cover.Card'},
+      {title: 'Exterayond.Player.TitleAlign', value: 'Exterayond.Player.Align.Start'},
+      {title: 'Exterayond.Player.TitleSize', value: 'Exterayond.Player.Size.Medium'},
+      {title: 'Exterayond.Player.TitlePosition', value: 'Exterayond.Player.Title.Below'},
+      {title: 'Exterayond.Player.ControlsSize', value: 'Exterayond.Player.Controls.Normal'},
+      {title: 'Exterayond.Player.Mini.Cover', value: 'Exterayond.Player.Mini.Cover.Rounded'},
+      {title: 'Exterayond.Player.Mini.Shape', value: 'Exterayond.Player.Mini.Shape.Rounded'},
+      {title: 'Exterayond.Player.Mini.Progress', value: 'Exterayond.Player.Mini.Progress.Ring'},
       {title: 'Exterayond.TabCounter', value: 'Exterayond.TabCounter.Unmuted'},
       {title: 'Exterayond.GlassOutline', value: 'Exterayond.GlassOutline.Glare'}
     ]);
 
-    selectRows[1].click();
+    const glassOutlineRow = selectRows.find((row) => selectRowTitle(row) === 'Exterayond.GlassOutline')!;
+    glassOutlineRow.click();
     await Promise.resolve();
     await Promise.resolve();
 
@@ -313,7 +313,7 @@ describe('the exteraless Appearance tab', () => {
 
     dispatchMenuClick(options[1]);
     expect(useExterayondSettings()[0].OEAppearanceGlassOutlineStyle).toBe(1);
-    expect(selectRowValue(selectRows[1])).toBe('Exterayond.GlassOutline.Solid');
+    expect(selectRowValue(glassOutlineRow)).toBe('Exterayond.GlassOutline.Solid');
 
     setExterayondSetting('OEAppearanceGlassOutlineStyle', OE_DEFAULTS.OEAppearanceGlassOutlineStyle);
     vi.restoreAllMocks();

@@ -354,13 +354,15 @@ const ExterayondAppearance = () => {
         </Row>
       </Section>
       <Section name="Exterayond.Player.Cover" caption="Exterayond.Player.StyleInfo">
-        <RangeSettingSelector
-          textLeft={i18n('Exterayond.Player.Cover.Style')}
-          textRight={(value) => i18n(value === 0 ? 'Exterayond.Player.Cover.Card' : value === 1 ? 'Exterayond.Player.Cover.Wide' : value === 2 ? 'Exterayond.Player.Cover.Full' : 'Exterayond.Player.Cover.Disc')}
-          step={1}
+        <ExterayondSelectRow
+          title="Exterayond.Player.Cover.Style"
           value={exterayondSettings.OEPlayerCoverStyle}
-          minValue={0}
-          maxValue={3}
+          options={[
+            {value: 0, label: 'Exterayond.Player.Cover.Card'},
+            {value: 1, label: 'Exterayond.Player.Cover.Wide'},
+            {value: 2, label: 'Exterayond.Player.Cover.Full'},
+            {value: 3, label: 'Exterayond.Player.Cover.Disc'}
+          ]}
           onChange={(value) => setExterayondSetting('OEPlayerCoverStyle', value)}
         />
         {framedCover() && (
@@ -411,33 +413,34 @@ const ExterayondAppearance = () => {
         )}
       </Section>
       <Section name="Exterayond.Player.Title">
-        <RangeSettingSelector
-          textLeft={i18n('Exterayond.Player.TitleAlign')}
-          textRight={(value) => i18n(value === 0 ? 'Exterayond.Player.Align.Start' : 'Exterayond.Player.Align.Center')}
-          step={1}
+        <ExterayondSelectRow
+          title="Exterayond.Player.TitleAlign"
           value={exterayondSettings.OEPlayerTitleAlign}
-          minValue={0}
-          maxValue={1}
+          options={[
+            {value: 0, label: 'Exterayond.Player.Align.Start'},
+            {value: 1, label: 'Exterayond.Player.Align.Center'}
+          ]}
           onChange={(value) => setExterayondSetting('OEPlayerTitleAlign', value)}
         />
-        <RangeSettingSelector
-          textLeft={i18n('Exterayond.Player.TitleSize')}
-          textRight={(value) => i18n(value === 0 ? 'Exterayond.Player.Size.Small' : value === 1 ? 'Exterayond.Player.Size.Medium' : 'Exterayond.Player.Size.Large')}
-          step={1}
+        <ExterayondSelectRow
+          title="Exterayond.Player.TitleSize"
           value={exterayondSettings.OEPlayerTitleSize}
-          minValue={0}
-          maxValue={2}
+          options={[
+            {value: 0, label: 'Exterayond.Player.Size.Small'},
+            {value: 1, label: 'Exterayond.Player.Size.Medium'},
+            {value: 2, label: 'Exterayond.Player.Size.Large'}
+          ]}
           onChange={(value) => setExterayondSetting('OEPlayerTitleSize', value)}
         />
         {framedCover() && (
-          <RangeSettingSelector
-            textLeft={i18n('Exterayond.Player.TitlePosition')}
-            textRight={(value) => i18n(value === 0 ? 'Exterayond.Player.Title.Below' : 'Exterayond.Player.Title.Above')}
-            step={1}
-            value={exterayondSettings.OEPlayerTitleAbove ? 1 : 0}
-            minValue={0}
-            maxValue={1}
-            onChange={(value) => setExterayondSetting('OEPlayerTitleAbove', value === 1)}
+          <ExterayondSelectRow
+            title="Exterayond.Player.TitlePosition"
+            value={exterayondSettings.OEPlayerTitleAbove}
+            options={[
+              {value: false, label: 'Exterayond.Player.Title.Below'},
+              {value: true, label: 'Exterayond.Player.Title.Above'}
+            ]}
+            onChange={(value) => setExterayondSetting('OEPlayerTitleAbove', value)}
           />
         )}
         <Row>
@@ -472,13 +475,14 @@ const ExterayondAppearance = () => {
           </Row.CheckboxFieldToggle>
           <Row.Title>{i18n('Exterayond.Player.ShowWave')}</Row.Title>
         </Row>
-        <RangeSettingSelector
-          textLeft={i18n('Exterayond.Player.ControlsSize')}
-          textRight={(value) => i18n(value === 0 ? 'Exterayond.Player.Controls.Compact' : value === 1 ? 'Exterayond.Player.Controls.Normal' : 'Exterayond.Player.Controls.Large')}
-          step={1}
+        <ExterayondSelectRow
+          title="Exterayond.Player.ControlsSize"
           value={exterayondSettings.OEPlayerControlsSize}
-          minValue={0}
-          maxValue={2}
+          options={[
+            {value: 0, label: 'Exterayond.Player.Controls.Compact'},
+            {value: 1, label: 'Exterayond.Player.Controls.Normal'},
+            {value: 2, label: 'Exterayond.Player.Controls.Large'}
+          ]}
           onChange={(value) => setExterayondSetting('OEPlayerControlsSize', value)}
         />
       </Section>
@@ -487,31 +491,35 @@ const ExterayondAppearance = () => {
         * cover/shape repaints ride the `oe-md3-mini-player` root class, so
         * with the MD3 mini player off they change nothing */}
       <Section name="Exterayond.Player.Mini" caption="Exterayond.Player.Mini.Info">
-        <RangeSettingSelector
-          textLeft={i18n('Exterayond.Player.Mini.Cover')}
-          textRight={(value) => i18n(value === 0 ? 'Exterayond.Player.Mini.Cover.Rounded' : value === 1 ? 'Exterayond.Player.Mini.Cover.Round' : 'Exterayond.Player.Mini.Cover.Hidden')}
-          step={1}
+        <ExterayondSelectRow
+          title="Exterayond.Player.Mini.Cover"
           value={exterayondSettings.OEPlayerMiniCover}
-          minValue={0}
-          maxValue={2}
+          options={[
+            {value: 0, label: 'Exterayond.Player.Mini.Cover.Rounded'},
+            {value: 1, label: 'Exterayond.Player.Mini.Cover.Round'},
+            {value: 2, label: 'Exterayond.Player.Mini.Cover.Hidden'}
+          ]}
           onChange={(value) => setExterayondSetting('OEPlayerMiniCover', value)}
         />
-        <RangeSettingSelector
-          textLeft={i18n('Exterayond.Player.Mini.Shape')}
-          textRight={(value) => i18n(value === 0 ? 'Exterayond.Player.Mini.Shape.Rounded' : value === 1 ? 'Exterayond.Player.Mini.Shape.Pill' : 'Exterayond.Player.Mini.Shape.Square')}
-          step={1}
+        <ExterayondSelectRow
+          title="Exterayond.Player.Mini.Shape"
           value={exterayondSettings.OEPlayerMiniShape}
-          minValue={0}
-          maxValue={2}
+          options={[
+            {value: 0, label: 'Exterayond.Player.Mini.Shape.Rounded'},
+            {value: 1, label: 'Exterayond.Player.Mini.Shape.Pill'},
+            {value: 2, label: 'Exterayond.Player.Mini.Shape.Square'}
+          ]}
           onChange={(value) => setExterayondSetting('OEPlayerMiniShape', value)}
         />
-        <RangeSettingSelector
-          textLeft={i18n('Exterayond.Player.Mini.Progress')}
-          textRight={(value) => i18n(value === 0 ? 'Exterayond.Player.Mini.Progress.Ring' : value === 1 ? 'Exterayond.Player.Mini.Progress.Line' : value === 2 ? 'Exterayond.Player.Mini.Progress.None' : 'Exterayond.Player.Mini.Progress.Border')}
-          step={1}
+        <ExterayondSelectRow
+          title="Exterayond.Player.Mini.Progress"
           value={exterayondSettings.OEPlayerMiniProgress}
-          minValue={0}
-          maxValue={3}
+          options={[
+            {value: 0, label: 'Exterayond.Player.Mini.Progress.Ring'},
+            {value: 1, label: 'Exterayond.Player.Mini.Progress.Line'},
+            {value: 2, label: 'Exterayond.Player.Mini.Progress.None'},
+            {value: 3, label: 'Exterayond.Player.Mini.Progress.Border'}
+          ]}
           onChange={(value) => setExterayondSetting('OEPlayerMiniProgress', value)}
         />
         <Row>

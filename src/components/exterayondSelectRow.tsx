@@ -4,12 +4,12 @@ import {createButtonMenuSelect} from '@components/buttonMenuSelect';
 import {IconTsx} from '@components/iconTsx';
 import {i18n, LangPackKey} from '@lib/langPack';
 
-export type ExterayondSelectOption<T extends number | string> = {
+export type ExterayondSelectOption<T extends number | string | boolean> = {
   value: T;
   label: LangPackKey;
 };
 
-export type ExterayondSelectRowProps<T extends number | string> = {
+export type ExterayondSelectRowProps<T extends number | string | boolean> = {
   title: LangPackKey;
   subtitle?: LangPackKey;
   value: T;
@@ -23,7 +23,7 @@ export type ExterayondSelectRowProps<T extends number | string> = {
  * of the row title and opens a floating `ButtonMenuSelect` menu anchored to
  * the row on click.
  */
-export function ExterayondSelectRow<T extends number | string>(props: ExterayondSelectRowProps<T>) {
+export function ExterayondSelectRow<T extends number | string | boolean>(props: ExterayondSelectRowProps<T>) {
   let rowEl: HTMLElement | undefined;
   const [menuOpen, setMenuOpen] = createSignal(false);
 
