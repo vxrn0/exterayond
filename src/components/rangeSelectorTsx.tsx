@@ -1,4 +1,4 @@
-import {createSignal, onMount, onCleanup, createEffect, JSX} from 'solid-js';
+import {createSignal, onMount, onCleanup, createEffect, JSX, untrack} from 'solid-js';
 import attachGrabListeners, {GrabEvent} from '@helpers/dom/attachGrabListeners';
 import keepLeftToRight from '@helpers/dom/keepLeftToRight';
 import onRangeInlineArrowKey from '@helpers/dom/onRangeInlineArrowKey';
@@ -49,9 +49,11 @@ export default function RangeSelector(props: RangeSelectorProps) {
   const index = stepStr.indexOf('.');
   const decimals = index === -1 ? 0 : stepStr.length - index - 1;
 
-  const setFilled = (val: number) => {
-    let percents = (val - min) / (max - min);
+  const setFilledPercent = (percents: number) => {
     percents = clamp(percents, 0, 1);
+
+    // * expose percentage for background-agnostic M3 Expressive slider gaps
+    containerRef.style.setProperty('--oe-slider-progress', (percents * 100) + '%');
 
     // using scaleX and width even with vertical because it will be rotated
     if(useTransform) {
@@ -63,6 +65,11 @@ export default function RangeSelector(props: RangeSelectorProps) {
     }
   };
 
+  const setFilled = (val: number) => {
+    const percents = max > min ? (val - min) / (max - min) : 0;
+    setFilledPercent(percents);
+  };
+
   const setProgress = (val: number) => {
     seekRef.value = '' + val;
     setFilled(+seekRef.value); // clamp
@@ -70,6 +77,9 @@ export default function RangeSelector(props: RangeSelectorProps) {
   };
 
   const onInput = () => {
+    // * Pointer drags are driven by attachGrabListeners; ignore native range
+    // * input events while dragging so the two math paths never fight.
+    if(mousedown()) return;
     const val = +seekRef.value;
     setFilled(val);
     setValue(val);
@@ -94,6 +104,7 @@ export default function RangeSelector(props: RangeSelectorProps) {
   const onMouseUp = (event: GrabEvent) => {
     setMousedown(false);
     containerRef.classList.remove('is-focused');
+    setFilled(value());
     props.onMouseUp?.(event);
   };
 
@@ -119,27 +130,30 @@ export default function RangeSelector(props: RangeSelectorProps) {
       offsetAxisValue_ = rectMax - offsetAxisValue_;
     }
 
-    let val = min + (offsetAxisValue_ / rectMax * (max - min));
-
-    if((val - min) < ((max - min) / 2)) {
-      val -= step / 10;
-    }
+    const percents = rectMax > 0 ? clamp(offsetAxisValue_ / rectMax, 0, 1) : 0;
+    const rawVal = min + percents * (max - min);
+    let val = step > 0 ? min + Math.round((rawVal - min) / step) * step : rawVal;
 
     val = +val.toFixed(decimals);
     val = clamp(val, min, max);
     if(snapValue) val = snapValue(val);
 
-    setProgress(val);
-    props.onScrub?.(val);
+    // * Keep the visual track & thumb tracking the pointer continuously during
+    // * drag instead of jumping in coarse step increments; snap on release.
+    setFilledPercent(percents);
+
+    if(val !== value()) {
+      seekRef.value = '' + val;
+      setValue(val);
+      props.onScrub?.(val);
+    }
 
     return val;
   };
 
   onMount(() => {
-    // Set initial value
-    if(props.value) {
-      setProgress(props.value);
-    }
+    // Set initial value (including 0, so --oe-slider-progress is always initialized)
+    setProgress(props.value ?? min);
 
     removeListeners = attachGrabListeners(containerRef, onMouseDown, onMouseMove, onMouseUp);
   });
@@ -148,10 +162,11 @@ export default function RangeSelector(props: RangeSelectorProps) {
     removeListeners?.();
   });
 
-  // Update value when props change
+  // Update value when props change (don't snap visual track back mid-drag)
   createEffect(() => {
-    if(props.value !== undefined) {
-      setProgress(props.value);
+    const next = props.value;
+    if(next !== undefined && !untrack(mousedown)) {
+      setProgress(next);
     }
   });
 

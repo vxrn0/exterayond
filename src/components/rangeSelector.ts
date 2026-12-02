@@ -138,6 +138,9 @@ export default class RangeSelector {
   }
 
   public onInput = () => {
+    // * Pointer drags are driven by attachGrabListeners; ignore native range
+    // * input events while dragging so the two math paths never fight.
+    if(this.mousedown) return;
     const value = +this.seek.value;
     this.setFilled(value);
     this.events?.onScrub && this.events.onScrub(value);
