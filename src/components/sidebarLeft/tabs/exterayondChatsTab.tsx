@@ -326,6 +326,7 @@ const ExterayondChats = () => {
         </Row>
         <ToggleRow settingKey="showAddToSavedMessages" title="Exterayond.MenuAddToSaved" />
         <ToggleRow settingKey="CopyPhoto" title="Exterayond.MenuCopyPhoto" />
+        <ToggleRow settingKey="showViewHistory" title="Exterayond.MenuHistory" />
         <ToggleRow settingKey="showReport" title="Exterayond.MenuReport" />
       </Section>
       {/* MENU-06 — the text-style composition (Android's textStyleRow and

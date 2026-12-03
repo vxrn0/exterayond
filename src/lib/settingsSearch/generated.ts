@@ -333,6 +333,7 @@ const generated: GeneratedSettingsSearchData = {
     {id: 'AppExterayondChatsTab:Exterayond.MediaViewerMenu.Forward', sectionId: 'AppExterayondChatsTab', kind: 'toggle', titleLangKey: 'Exterayond.MediaViewerMenu.Forward'},
     {id: 'AppExterayondChatsTab:Exterayond.MenuAddToSaved', sectionId: 'AppExterayondChatsTab', kind: 'toggle', titleLangKey: 'Exterayond.MenuAddToSaved'},
     {id: 'AppExterayondChatsTab:Exterayond.MenuCopyPhoto', sectionId: 'AppExterayondChatsTab', kind: 'toggle', titleLangKey: 'Exterayond.MenuCopyPhoto'},
+    {id: 'AppExterayondChatsTab:Exterayond.MenuHistory', sectionId: 'AppExterayondChatsTab', kind: 'toggle', titleLangKey: 'Exterayond.MenuHistory'},
     {id: 'AppExterayondChatsTab:Exterayond.MenuRepeat', sectionId: 'AppExterayondChatsTab', kind: 'toggle', titleLangKey: 'Exterayond.MenuRepeat'},
     {id: 'AppExterayondChatsTab:Exterayond.MenuReport', sectionId: 'AppExterayondChatsTab', kind: 'toggle', titleLangKey: 'Exterayond.MenuReport'},
     {id: 'AppExterayondChatsTab:Exterayond.MessageMenu', sectionId: 'AppExterayondChatsTab', kind: 'subsection', titleLangKey: 'Exterayond.MessageMenu'},
