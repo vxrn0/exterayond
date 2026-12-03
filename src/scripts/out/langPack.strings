@@ -5551,9 +5551,12 @@
 "Exterayond.MenuAddToSaved.Info" = "Show “Add to Saved Messages” in the message menu — a direct forward to your own chat.";
 "Exterayond.MenuCopyPhoto" = "Copy Photo";
 "Exterayond.MenuCopyPhoto.Info" = "Show “Copy” in the message menu for photos and clipboard-copyable media.";
+"Exterayond.MenuHistory" = "Message History";
+"Exterayond.MenuHistory.Info" = "Show “History” in the message menu in groups to search messages from that sender.";
+"Exterayond.MenuViewHistory" = "History";
 "Exterayond.MenuReport" = "Report for incoming messages";
 "Exterayond.MenuReport.Info" = "Show the per-message “Report” item outside channels too, like Android’s toggle.";
-"Exterayond.MenuToggle.SearchKeywords" = "message menu, save, copy photo, report, items";
+"Exterayond.MenuToggle.SearchKeywords" = "message menu, save, copy photo, history, report, items";
 "Exterayond.ChatMenu" = "Chat menu";
 "Exterayond.ChatMenu.Info" = "The chat header menu’s items. Android gates 13; the web menu carries the two below.";
 "Exterayond.ChatMenu.SearchKeywords" = "chat menu, header menu, boost, linked chat, discussion, items";
