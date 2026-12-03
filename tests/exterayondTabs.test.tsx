@@ -532,6 +532,7 @@ describe('the exteraless Chats tab', () => {
       'AddToFavorites',
       'Exterayond.MenuAddToSaved',
       'Exterayond.MenuCopyPhoto',
+      'Exterayond.MenuHistory',
       'Exterayond.MenuReport',
       'KeyboardShortcuts.Action.Bold',
       'KeyboardShortcuts.Action.Italic',
@@ -561,6 +562,7 @@ describe('the exteraless Chats tab', () => {
       'AddToFavorites',
       'Exterayond.MenuAddToSaved',
       'Exterayond.MenuCopyPhoto',
+      'Exterayond.MenuHistory',
       'Exterayond.MenuReport'
     ]);
 

@@ -951,6 +951,32 @@ describe('the per-message Report contexts (W-3, ChatActivity:50200)', () => {
   });
 });
 
+describe('the per-message History contexts (W-5, ChatActivity:50237, 50722)', () => {
+  test('verifyViewHistoryContext requires showViewHistory, non-broadcast default group mode, non-starter message, and a real sender', async() => {
+    const {verifyViewHistoryContext} = await loadStore();
+    const base = {
+      showViewHistory: true,
+      isAnyGroup: true,
+      isMonoforum: false,
+      isDefaultChatMode: true,
+      isThreadStarter: false,
+      hasFromPeer: true,
+      isOutgoing: false,
+      isEphemeral: false
+    };
+
+    expect(verifyViewHistoryContext(base)).toBe(true);
+    expect(verifyViewHistoryContext({...base, showViewHistory: false})).toBe(false);
+    expect(verifyViewHistoryContext({...base, isAnyGroup: false})).toBe(false);
+    expect(verifyViewHistoryContext({...base, isMonoforum: true})).toBe(false);
+    expect(verifyViewHistoryContext({...base, isDefaultChatMode: false})).toBe(false);
+    expect(verifyViewHistoryContext({...base, isThreadStarter: true})).toBe(false);
+    expect(verifyViewHistoryContext({...base, hasFromPeer: false})).toBe(false);
+    expect(verifyViewHistoryContext({...base, isOutgoing: true})).toBe(false);
+    expect(verifyViewHistoryContext({...base, isEphemeral: true})).toBe(false);
+  });
+});
+
 describe('the MENU-05 channel CopyLink row context (ChatActivity:50320)', () => {
   test('the toggle off keeps the row for the message kinds whose only share path it is', async() => {
     const {verifyCopyLinkContext} = await loadStore();

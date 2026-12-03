@@ -37,21 +37,21 @@ afterEach(() => {
 const FLUSH = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe('exteraless .extera backup (EtgBackup contract)', () => {
-  it('the message-menu toggles round-trip under their Android aliases (packet 055; the no-op keys joined in 088)', () => {
-    const root = {exteraconfig: {showSaveMessageButton: true, showCopyPhotoButton: true, showReportButton: true, showDetailsButton: true}};
+  it('the message-menu toggles round-trip under their Android aliases (packet 055; showDetailsButton/showHistoryButton joined in 088)', () => {
+    const root = {exteraconfig: {showSaveMessageButton: true, showCopyPhotoButton: true, showHistoryButton: true, showReportButton: true, showDetailsButton: true}};
     const applied = applyExteraBackup(root);
-    // * the stored no-op keys (showMessageDetails/showViewHistory) are
-    // * recognized like their siblings: the store holds them, nothing reads
-    // * them yet — the imported value is a documented no-op
-    expect(applied.applied).toBe(4);
+    // * showDetailsButton stays a stored no-op; showHistoryButton now backs W-5
+    expect(applied.applied).toBe(5);
     expect(applied.unsupported).toEqual([]);
     expect(exterayondSettings.showAddToSavedMessages).toBe(true);
     expect(exterayondSettings.CopyPhoto).toBe(true);
+    expect(exterayondSettings.showViewHistory).toBe(true);
     expect(exterayondSettings.showReport).toBe(true);
     expect(exterayondSettings.showMessageDetails).toBe(true);
     const exported = JSON.parse(etgBackup.buildBackup(false, exterayondSettings));
     expect(exported.exteraconfig.showSaveMessageButton).toBe(true);
     expect(exported.exteraconfig.showCopyPhotoButton).toBe(true);
+    expect(exported.exteraconfig.showHistoryButton).toBe(true);
     expect(exported.exteraconfig.showReportButton).toBe(true);
     expect(exported.exteraconfig.showDetailsButton).toBe(true);
   });

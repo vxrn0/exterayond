@@ -69,6 +69,9 @@ vi.mock('@components/buttonMenu', () => {
       text.className = 'btn-menu-item-text';
       text.textContent = button.text ?? button.regularText ?? '';
       button.textElement = text;
+      if(button.onClick) {
+        element.addEventListener('click', (e: MouseEvent) => button.onClick(e));
+      }
       element.append(text);
       menu.append(element);
     });
@@ -391,5 +394,97 @@ describe('MENU-05 — the message context menu composition gates', () => {
     const target = makeBubble(container, makeMessage());
     const open = await openContextMenu(contextMenu, target, {doubleTap: true});
     expect(open.reactionsMenu).toBeDefined();
+  });
+});
+
+describe('W-5 — showViewHistory message context menu gate', () => {
+  const senderPeerId = (42 as UserId).toPeerId(false);
+  let container: HTMLElement;
+  let contextMenu: ChatContextMenu;
+  let chatMock: any;
+
+  beforeEach(() => {
+    rootScopeMock.myId = (999 as UserId).toPeerId(false);
+    container = document.createElement('div');
+    document.body.append(container);
+    chatMock = Object.assign(makeChat(), {
+      isAnyGroup: true,
+      isBroadcast: false,
+      initSearch: vi.fn()
+    });
+    contextMenu = new ChatContextMenu(chatMock, managersStub);
+    contextMenu.attachTo(container);
+
+    managerOverrides.appMessagesManager = {
+      getGroupsFirstMessage: (message: any) => Promise.resolve(message),
+      canForward: () => Promise.resolve(true)
+    };
+    managerOverrides.appPeersManager = {
+      isChannel: () => Promise.resolve(false),
+      isAnyChat: () => Promise.resolve(true),
+      getPeerUsername: () => Promise.resolve(undefined)
+    };
+    delete managerOverrides.acknowledged;
+    setExterayondSetting('showViewHistory', false);
+  });
+
+  afterEach(() => {
+    contextMenu.destroy();
+    container.remove();
+    setExterayondSetting('showViewHistory', false);
+  });
+
+  const makeGroupMessage = (overrides: Record<string, any> = {}) => ({
+    ...makeMessage(),
+    from_id: {_: 'peerUser', user_id: 42},
+    fromId: senderPeerId,
+    ...overrides
+  });
+
+  it('hides History at the default false and opens sender-filtered search when enabled and clicked', async() => {
+    const target = makeBubble(container, makeGroupMessage());
+    const closed = await openContextMenu(contextMenu, target);
+    expect(closed.rows).not.toContain('Exterayond.MenuViewHistory');
+
+    setExterayondSetting('showViewHistory', true);
+    const opened = await openContextMenu(contextMenu, target);
+    expect(opened.rows).toContain('Exterayond.MenuViewHistory');
+
+    const item = [...opened.element.querySelectorAll('button')].find(
+      (btn) => btn.textContent?.includes('Exterayond.MenuViewHistory')
+    );
+    expect(item).toBeDefined();
+    item!.click();
+    expect(chatMock.initSearch).toHaveBeenCalledTimes(1);
+    expect(chatMock.initSearch).toHaveBeenCalledWith({filterPeerId: senderPeerId});
+  });
+
+  it('hides History in broadcast channels, on thread-starter posts, and on actorless service messages', async() => {
+    setExterayondSetting('showViewHistory', true);
+
+    chatMock.isAnyGroup = false;
+    chatMock.isBroadcast = true;
+    const broadcastOpen = await openContextMenu(contextMenu, makeBubble(container, makeGroupMessage()));
+    expect(broadcastOpen.rows).not.toContain('Exterayond.MenuViewHistory');
+
+    chatMock.isAnyGroup = true;
+    chatMock.isBroadcast = false;
+    chatMock.type = ChatType.Discussion;
+    chatMock.threadId = 500;
+    const starterOpen = await openContextMenu(contextMenu, makeBubble(container, makeGroupMessage({mid: 500})));
+    expect(starterOpen.rows).not.toContain('Exterayond.MenuViewHistory');
+
+    const replyOpen = await openContextMenu(contextMenu, makeBubble(container, makeGroupMessage({mid: 501})));
+    expect(replyOpen.rows).toContain('Exterayond.MenuViewHistory');
+
+    const serviceNoActor = makeGroupMessage({
+      _: 'messageService',
+      mid: 502,
+      from_id: undefined,
+      fromId: chatPeerId,
+      action: {_: 'messageActionChatCreate', title: 'g', users: []}
+    });
+    const serviceOpen = await openContextMenu(contextMenu, makeBubble(container, serviceNoActor));
+    expect(serviceOpen.rows).not.toContain('Exterayond.MenuViewHistory');
   });
 });
