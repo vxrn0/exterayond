@@ -428,8 +428,9 @@ export const OE_DEFAULTS = {
    */
   showMessageDetails: false,
   /**
-   * Android NekoConfig.showViewHistory: waits on the edit-history subsystem
-   * (AYU-02) — the key round-trips, an imported true is a documented no-op.
+   * Android NekoConfig.showViewHistory (W-5, ChatActivity:48310, 50237): adds
+   * "History" to the message context menu in non-broadcast groups/discussions
+   * to open in-chat search filtered by that message's sender.
    */
   showViewHistory: false,
   /**
@@ -1181,6 +1182,45 @@ export const verifyReportContext = (
   isBot: boolean,
   showReport: boolean
 ): boolean => isChannel || (showReport && (isAnyChat || isBot));
+
+export interface ViewHistoryContextParams {
+  showViewHistory: boolean;
+  isAnyGroup: boolean;
+  isMonoforum: boolean;
+  isDefaultChatMode: boolean;
+  isThreadStarter: boolean;
+  hasFromPeer: boolean;
+  isOutgoing: boolean;
+  isEphemeral: boolean;
+}
+
+/**
+ * The per-message History button gate (W-5, Android ChatActivity:50237, 50722):
+ * Android's `allowViewHistory` requires a non-broadcast group chat (`currentChat
+ * != null && !currentChat.broadcast`) in default mode (`chatMode == 0` — here
+ * Chat or Discussion, excluding Scheduled/Pinned/Logs/Saved/Welcome) and skips
+ * the thread-starter post (`threadMessageObjects.contains(message)`). We also
+ * require a real sender (`from_id` + `fromId`) and exclude unsent outgoing or
+ * ephemeral messages so `initSearch({filterPeerId})` always has a valid peer.
+ */
+export const verifyViewHistoryContext = ({
+  showViewHistory,
+  isAnyGroup,
+  isMonoforum,
+  isDefaultChatMode,
+  isThreadStarter,
+  hasFromPeer,
+  isOutgoing,
+  isEphemeral
+}: ViewHistoryContextParams): boolean =>
+  showViewHistory &&
+  isAnyGroup &&
+  !isMonoforum &&
+  isDefaultChatMode &&
+  !isThreadStarter &&
+  hasFromPeer &&
+  !isOutgoing &&
+  !isEphemeral;
 
 export const getOpenLinkConfirmation = () => exterayondSettings.ConfirmAllLinks ? 1 : exterayondSettings.SkipOpenLinkConfirm ? 2 : 0;
 

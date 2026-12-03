@@ -47,7 +47,13 @@ import {addToProfileMusic, getSavedMusicDocument, removeFromProfileMusic} from '
 import getGroupedText from '@appManagers/utils/messages/getGroupedText';
 import confirmationPopup, {PopupConfirmationOptions} from '@components/confirmationPopup';
 import repeatMessages from '@components/chat/repeatMessages';
-import {exterayondSettings, isDoubleTapMenuEvent, verifyCopyLinkContext, verifyReportContext} from '@stores/exterayondSettings';
+import {
+  exterayondSettings,
+  isDoubleTapMenuEvent,
+  verifyCopyLinkContext,
+  verifyReportContext,
+  verifyViewHistoryContext
+} from '@stores/exterayondSettings';
 import Icon from '@components/icon';
 import cloneDOMRect from '@helpers/dom/cloneDOMRect';
 import {ChatInputReplyTo} from '@components/chat/input';
@@ -1442,6 +1448,22 @@ export default class ChatContextMenu {
         }
       }
     }, {
+      // * W-5 / Android NekoConfig.showViewHistory (ChatActivity:48310, 50237,
+      // * 50722): opens in-chat search filtered by the selected message's sender
+      icon: 'recent',
+      text: 'Exterayond.MenuViewHistory',
+      onClick: this.onViewHistoryClick,
+      verify: () => !!this.message && verifyViewHistoryContext({
+        showViewHistory: exterayondSettings.showViewHistory,
+        isAnyGroup: this.chat.isAnyGroup,
+        isMonoforum: this.chat.isMonoforum,
+        isDefaultChatMode: this.chat.type === ChatType.Chat || this.chat.type === ChatType.Discussion,
+        isThreadStarter: !!(this.chat.threadId && this.message.mid === this.chat.threadId),
+        hasFromPeer: !!this.message.from_id && !!this.message.fromId,
+        isOutgoing: !!this.message.pFlags.is_outgoing,
+        isEphemeral: isEphemeralMessage(this.message) || isAnchoredEphemeralMessage(this.message)
+      })
+    }, {
       icon: 'forward',
       text: 'Message.Context.Selection.Forward',
       onClick: this.onForwardClick,
@@ -2535,6 +2557,14 @@ export default class ChatContextMenu {
     const currentMessage = this.message;
     const {default: showExterayondEditHistoryPopup} = await import('@components/popups/exterayondEditHistory');
     showExterayondEditHistoryPopup({peerId, mid, currentMessage});
+  };
+
+  // * W-5 / Android nkbtn_view_history (ChatActivity:48310): opens in-chat
+  // * search filtered by the selected message's sender
+  private onViewHistoryClick = () => {
+    const fromPeerId = this.message?.fromId;
+    if(!this.message?.from_id || !fromPeerId) return;
+    this.chat.initSearch({filterPeerId: fromPeerId});
   };
 
   private onSelectClick = () => {

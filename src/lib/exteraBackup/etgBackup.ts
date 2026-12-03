@@ -203,9 +203,8 @@ const SUPPORTED: SupportedEntry[] = [
   {section: SECTION_EXTERA, key: 'showSaveMessageButton', kind: 'bool', storeKey: 'showAddToSavedMessages'},
   {section: SECTION_EXTERA, key: 'showCopyPhotoButton', kind: 'bool', storeKey: 'CopyPhoto'},
   {section: SECTION_EXTERA, key: 'showReportButton', kind: 'bool', storeKey: 'showReport'},
-  // * the stored no-op keys (the details popup and the edit history wait on
-  // * their web surfaces): Android exports the flags, the store holds them,
-  // * the applied value is a documented no-op — recognized, not "unsupported"
+  // * showDetailsButton remains a stored no-op until a web message-details
+  // * popup exists; showHistoryButton (W-5) drives the sender-history item
   {section: SECTION_EXTERA, key: 'showDetailsButton', kind: 'bool', storeKey: 'showMessageDetails'},
   {section: SECTION_EXTERA, key: 'showHistoryButton', kind: 'bool', storeKey: 'showViewHistory'},
   {section: SECTION_EXTERA, key: 'stickerSize', kind: 'float', min: 4, max: 20, storeKey: 'stickerSize'},
