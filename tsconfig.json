@@ -101,7 +101,7 @@
     "watchFile": "useFsEvents",
     "watchDirectory": "useFsEvents",
     "fallbackPolling": "dynamicPriority",
-    "excludeDirectories": ["**/node_modules", "dist", "public", "coverage", "tmp"]
+    "excludeDirectories": ["**/node_modules", "dist", "dist-pages", "public", "coverage", "tmp"]
   },
   "exclude": [
     "node_modules",
@@ -109,6 +109,7 @@
     "docs/upstream",
     "public",
     "dist",
+    "dist-pages",
     "coverage",
     /* Scratch + build artefacts, all gitignored — start-preview.sh --static
        builds into tmp/preview-dist. They have to stay out of the program:
