@@ -8,6 +8,17 @@ the source of truth for completion counts and pending feature IDs.
 
 ## Priority
 
+**Packet 105 (2026-12-04, `W-5` `showViewHistory` + post-104 handoff & checklist sync).**
+- **Wired `W-5` (`showViewHistory`):** verified Android `ChatActivity.java:48310, 50237, 50722` — `NekoConfig.showViewHistory` is per-message sender history search (`nkbtn_view_history`, NOT AyuMoments `AyuMessageHistory`). Added `verifyViewHistoryContext` in `src/stores/exterayondSettings.ts`, `Exterayond.MenuViewHistory` (`recent` icon) + `onViewHistoryClick` → `this.chat.initSearch({filterPeerId})` in `src/components/chat/contextMenu.ts`, `Exterayond.MenuHistory` toggle in `src/components/sidebarLeft/tabs/exterayondChatsTab.tsx`, lang strings (`src/lang.ts` + `langPack.strings`), settings search index update, `etgBackup.ts` `showHistoryButton` comment update, and unit/context-menu tests (`exterayondSettings.test.ts`, `exterayondMenuGates.test.ts`, `exteraBackup.test.ts`, `exterayondTabs.test.tsx`). Runbook 8.6 appended.
+- **Reconciled post-104 maintenance commits (`5a5b321`..`5770d6b`):**
+  - `5a5b321` / `ac2e2e9`: `RangeSelector` / `RangeSelectorTsx` initial zero `--oe-slider-progress` fix and smooth pointer-drag updates with synced MD3 progress.
+  - `3b9f3f2`: `exterayondUpdates.ts` undefined `App.versionFull` guard in CI.
+  - `3e7cca8`: `scripts/assemble-pages.mjs` + `.node-version` for native Cloudflare Pages `public + dist` assembly.
+  - `ada2c73`: discrete Appearance player options switched from sliders to `ExterayondSelectRow` dropdowns.
+  - `5770d6b`: `AppDialogsManager.syncFolderContainers` + `folders.ts` reactive sync keeping `#folders-container` indices in lockstep with `HideAllTab` and `filter_delete`.
+  - Excluded `dist-pages` in `tsconfig.json` (`excludeDirectories` + `exclude`) so `assemble-pages.mjs` output no longer shadows `vitest` globals during `tsc --noEmit`.
+- **Checklist & handoff audit:** reconciled checklist header count (**114/296** + **9** user-directed: `V-1..V-4`, `W-1..W-3, W-5, W-6`), closed `W-5`, annotated `BACKUP-01..05` (Cloud Sync implemented & unit-tested, intentionally unchecked awaiting runbook 8.5 acceptance), `BACKUP-06` (not ported / class 3), and `OTHER-01` (implemented & tested, intentionally unchecked awaiting runbook 6.1–6.3 acceptance). Verified: 9 Vitest suites (161/161 tests), `tsc --noEmit` (0 errors), and `oxlint` (0 warnings/errors).
+
 **Packet 104 (2026-12-01, AyuMoments complete — Phases 1 + 2: 18 entries `AYU-01..05, 07..14, 17..21`; `AYU-06, 15, 16` excluded per user).** Built the
 worker-safe AyuMoments core (`src/lib/exterayondAyu.ts`: IndexedDB v2
 `exterayond_ayu_db` with `deleted_messages`, `edited_messages`, `last_seen`,

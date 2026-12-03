@@ -2073,3 +2073,22 @@ account or device — that part is yours; the steps mark where.
 - **[the real bot round-trip needs an authenticated session — user's
   acceptance]**
 - PASS/FAIL:
+
+### 8.6 W-5 — "Message History" sender search in group context menus (packet 105, appended)
+
+- Chats tab → **Message Menu** → **"Message History"** (`showViewHistory`,
+  default off).
+- With it off: right-clicking a message in a group chat does NOT show "History"
+  (stock behavior).
+- Toggle **"Message History"** on: right-clicking a message (or actor-bearing
+  service message) in a basic group, supergroup, forum topic, or channel
+  comment thread shows **"History"** (`recent` icon). Clicking it opens the
+  chat's search bar pre-filtered to that message's sender (`filterPeerId`),
+  listing all messages from that author in the chat/thread.
+- Negative checks: the item does NOT appear in private user chats, broadcast
+  channels, scheduled/pinned/logs/saved views, on the thread-starter post at
+  the top of a topic/comment thread, or on actorless service messages.
+- `.extera` backup round-trip: `exteraconfig.showHistoryButton` imports and
+  exports cleanly.
+- **[AUTH · content: a group or supergroup chat with messages]**
+- PASS/FAIL:

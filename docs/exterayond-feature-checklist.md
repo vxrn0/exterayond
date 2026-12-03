@@ -6,14 +6,7 @@
 
 Статус интеграции не означает проверку на пользовательском аккаунте. Подробности и пределы проверок — в [журнале](tasks/progress.md). Проверки только на ПК, короткие и целевые. Плагины отложены; аппаратные Android-исключения перечислены в исходном каталоге и не выданы за выполненные функции.
 
-Current progress: **74 completed entries out of 296** — MEDIA-10 joined the
-73-entry recount of packets 059–063 in packet 066 (the previous running count
-said 64 before that run; the two-entry drift predates it — CHAT-36 and
-GEN-07 are checked and integrated but were not counted). Plus 4 completed
-user-directed look & feel entries (V-1..V-4) and 4 completed W entries
-(W-1..W-3, W-6) in the user-directed sections below — outside the catalog
-count. Update this checklist after each integration; the original
-catalog remains the source reference.
+Current progress: **114 completed entries out of 296** (reconciled with Packet 104: `AYU-01..05, 07..14, 17..21` joined the previous 96-entry count). Plus **4** completed user-directed look & feel entries (`V-1..V-4`) and **5** completed `W` entries (`W-1..W-3, W-5, W-6`) in the user-directed sections below — outside the catalog count. Note that `BACKUP-01..05` (Cloud Sync) and `OTHER-01` (`.extera` import/export) are implemented and unit-tested, intentionally remaining unchecked pending user acceptance (`docs/verification.md` 8.5 and 6.1–6.3). Update this checklist after each integration; the original catalog remains the source reference.
 
 Типы: **П** — переносимая логика, **А** — веб-адаптация, **С** — подсистема. Их отсутствие в Web K не является причиной вычёркивать строку.
 
@@ -892,27 +885,27 @@ catalog remains the source reference.
 
 ## Облако, резервные копии и обслуживание
 
-- [ ] **BACKUP-01 — Выгрузка настроек в облако** (**С**).
+- [ ] **BACKUP-01 — Выгрузка настроек в облако** (**С**). **101/102: implemented (`src/lib/exteraCloud.ts`, `showExterayondCloudPopup`), unit-tested (`exteraCloudPayload.test.ts`, `exteraCloudSync.test.ts`), awaiting authenticated `@exteralesscloudbot` user acceptance (runbook 8.5).** Uses Android's `neko_settings*` `gzip_base64_v1` 3000-char chunked KV contract over `@exteralesscloudbot` with `.extera` JSON + full `exterayond` snapshot.
   [`uploadRow`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraCloudActivity.java#L54) — CloudSettingsHelper и формат необходимо исследовать отдельно; нельзя подменить произвольным внешним сервером.
 
-- [ ] **BACKUP-02 — Восстановление настроек из облака** (**С**).
+- [ ] **BACKUP-02 — Восстановление настроек из облака** (**С**). **101/102: implemented and unit-tested (`restoreFromCloud` in `src/lib/exteraCloud.ts` + confirmation popup), awaiting authenticated user acceptance (runbook 8.5).** Applies live without reload, preserving `.extera` validation and reporting Android-only keys unsupported.
   [`restoreRow`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraCloudActivity.java#L55)
 
-- [ ] **BACKUP-03 — Показ времени локальной и облачной копии** (**П**).
+- [ ] **BACKUP-03 — Показ времени локальной и облачной копии** (**П**). **101/102: implemented and unit-tested (`getLocalSyncedDate`, `fetchCloudSyncedDate`, reactive `localTick()`), awaiting authenticated user acceptance (runbook 8.5).**
   [`localDateRow`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraCloudActivity.java#L50)
 
-- [ ] **BACKUP-04 — Удаление облачной копии** (**П**).
+- [ ] **BACKUP-04 — Удаление облачной копии** (**П**). **101/102: implemented and unit-tested (`deleteCloudBackup` + confirmation popup), awaiting authenticated user acceptance (runbook 8.5).**
   [`clearRow`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraCloudActivity.java#L56)
 
-- [ ] **BACKUP-05 — Автоматическая синхронизация настроек** (**С**).
+- [ ] **BACKUP-05 — Автоматическая синхронизация настроек** (**С**). **101/102: implemented and unit-tested (1200 ms debounce over `exterayond_settings_changed`, restore→auto-sync loop guard), awaiting authenticated user acceptance (runbook 8.5).**
   [`autoSyncRow`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraCloudActivity.java#L59)
 
-- [ ] **BACKUP-06 — Отдельное разрешение включать API-ключи в облачную копию** (**П**).
+- [ ] **BACKUP-06 — Отдельное разрешение включать API-ключи в облачную копию** (**П**). **101: verdict — not ported (class 3).** Android's `apiKeysRow` governs including AI-assistant API keys in the cloud copy; web has no AI-config section (`AI-01..13` deferred/under review), so the option is omitted rather than faked.
   [`apiKeysRow`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraCloudActivity.java#L60)
 
 ## Остальные функции и экспериментальные параметры
 
-- [ ] **OTHER-01 — Экспорт и импорт настроек, в том числе .extera** (**П**).
+- [ ] **OTHER-01 — Экспорт и импорт настроек, в том числе .extera** (**П**). **Implemented & regression-tested (`src/lib/exteraBackup/etgBackup.ts`, `exterayondOtherTab.tsx`, `tests/exteraBackup.test.ts`), intentionally left unchecked awaiting real `.extera` file round-trip user acceptance (runbook 6.1–6.3).**
   [`exportEtgRow`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraOtherActivity.java#L89) — В Android есть полный .json и exteraGram-совместимый .extera; нужны обратимость и проверка значений.
 
 - [ ] **OTHER-02 — Настройка отчётов о сбоях** (**А**).
@@ -989,8 +982,8 @@ where Android's `EtgBackup` exports one.
 - [ ] **W-4 — `showMessageDetails`** (**С**). 055: NekoConfig bool, default false (the user leaves it off); the web has no message-details surface (Android's popup shows ids, dates, forwards, signature) — the key is stored and round-trips, an imported true is a documented no-op; waits on a web details view, never faked. Backup alias `showDetailsButton` stays recognized-but-unsupported.
   [`ChatActivity.java:51064`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java#L51064)
 
-- [ ] **W-5 — `showViewHistory`** (**С**). 055: NekoConfig bool, default false; the item opens the edit/delete history viewer (AyuMessageHistory) — waits on the history subsystem (AYU-02); the key is stored and round-trips, an imported true is a documented no-op. Backup alias `showHistoryButton` stays recognized-but-unsupported.
-  [`AyuMessageHistory`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/com/radolyn/ayugram/ui/AyuMessageHistory.java)
+- [x] ~~W-5 — `showViewHistory`~~. 105: verified against Android (`ChatActivity.java:48310, 50237, 50722`) — `NekoConfig.showViewHistory` (default false) is NOT AyuMoments' `AyuMessageHistory`; it adds "History" (`ViewHistory`) to the message context menu in non-broadcast default-mode groups/discussions (`allowViewHistory`, excluding thread-starter posts) and invokes in-chat search filtered by the message sender (`this.chat.initSearch({filterPeerId})`). Wired end-to-end via `verifyViewHistoryContext` (`src/stores/exterayondSettings.ts`), `contextMenu.ts`, Chats hub `Exterayond.MenuHistory` toggle (`exterayondChatsTab.tsx`), settings search index, and `.extera` alias `showHistoryButton` (`etgBackup.ts`). Unit + context-menu integration tests green; runbook 8.6.
+  [`ChatActivity.java:48310`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java#L48310)
 
 - [x] ~~W-6 — `bubbleRadius`~~. 056: Android `SharedConfig.bubbleRadius` (mainconfig, int 0..17, default 17; `MessageDrawable` takes the radius for the far corners and clamps the tail side to min(6, radius)); the store maps it to `--oe-bubble-radius` / `--oe-bubble-tail-radius` over the in/out bubble corner variables, the default 17 leaves Web K's own geometry byte-for-byte (the stock 15px/5px pair ≈ Android's 17/6dp); slider in Appearance; the `.extera` alias `bubbleRadius` (mainconfig, int 0..17) round-trips.
   [`SharedConfig.java:339`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/org/telegram/messenger/SharedConfig.java#L339)
