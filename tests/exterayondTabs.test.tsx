@@ -495,6 +495,7 @@ describe('the exteraless Chats tab', () => {
       'Exterayond.DateOfForwardedMsg',
       'Exterayond.MessageTimeDetails',
       'Exterayond.ShowResultsBeforeVoting',
+      'Exterayond.ShowOnlineStatus',
       'Exterayond.AlwaysSendInHD',
       'Exterayond.DontAutoPlayNextVoice',
       'Exterayond.ReplyColors',
@@ -593,6 +594,13 @@ describe('the exteraless Chats tab', () => {
     expect(useExterayondSettings()[0].OEChatsHideCallButton).toBe(!OE_DEFAULTS.OEChatsHideCallButton);
 
     setExterayondSetting('OEChatsHideCallButton', OE_DEFAULTS.OEChatsHideCallButton);
+
+    const onlineRow = [...document.querySelectorAll<HTMLElement>('.row')]
+    .find((el) => el.querySelector<HTMLElement>('.row-title')?.textContent === 'Exterayond.ShowOnlineStatus');
+    expect(onlineRow).toBeTruthy();
+    onlineRow.querySelector<HTMLInputElement>('.row-checkbox-toggle input').click();
+    expect(useExterayondSettings()[0].ShowOnlineStatus).toBe(true);
+    setExterayondSetting('ShowOnlineStatus', OE_DEFAULTS.ShowOnlineStatus);
   });
 
   it('updates a Chats select setting through ExterayondSelectRow', async() => {

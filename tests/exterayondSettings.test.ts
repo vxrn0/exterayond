@@ -90,6 +90,7 @@ describe('exterayond settings store', () => {
       OEChatsStickerTimeSide: false,
       HideTimeForSticker: false,
       OEChatsShowResultsBeforeVoting: false,
+      ShowOnlineStatus: false,
       OEChatsStripTrackingOnOpen: true,
       OEChatsStripTrackingOnPaste: true,
       OEChatsReplyColors: true,
@@ -1325,5 +1326,59 @@ describe('exteraless settings application (jsdom)', () => {
     } finally {
       rootScope.managers = originalManagers;
     }
+  });
+
+  test('ShowOnlineStatus toggles root class and resolves 4-tier online indicators (CHAT-25)', async() => {
+    const {
+      exterayondSettings,
+      setExterayondSetting,
+      resetExterayondSettings,
+      getOnlineIndicatorTier,
+      resolveDialogOnlineIndicator
+    } = await loadStore();
+
+    const root = document.documentElement;
+    expect(exterayondSettings.ShowOnlineStatus).toBe(false);
+    expect(root.classList.contains('oe-show-online-status')).toBe(false);
+
+    const now = 1_700_000_000;
+    const onlineStatus = {_: 'userStatusOnline', expires: now + 120} as const;
+    const recent15 = {_: 'userStatusOffline', was_online: now - 10 * 60} as const;
+    const recent30 = {_: 'userStatusOffline', was_online: now - 20 * 60} as const;
+    const recent60 = {_: 'userStatusOffline', was_online: now - 45 * 60} as const;
+    const older = {_: 'userStatusOffline', was_online: now - 61 * 60} as const;
+    const hidden = {_: 'userStatusRecently', pFlags: {}} as const;
+
+    // Off: group tiers suppressed, dialog keeps stock online only
+    expect(getOnlineIndicatorTier(onlineStatus, now)).toBeUndefined();
+    expect(getOnlineIndicatorTier(recent15, now)).toBeUndefined();
+    expect(resolveDialogOnlineIndicator(onlineStatus, now)).toEqual({visible: true});
+    expect(resolveDialogOnlineIndicator(recent15, now)).toEqual({visible: false});
+
+    setExterayondSetting('ShowOnlineStatus', true);
+    await flush();
+    expect(root.classList.contains('oe-show-online-status')).toBe(true);
+
+    // On: 4-tier thresholds match AndroidUtil.getOnlineColor
+    expect(getOnlineIndicatorTier(onlineStatus, now)).toBe('online');
+    expect(getOnlineIndicatorTier(recent15, now)).toBe('recent-15');
+    expect(getOnlineIndicatorTier(recent30, now)).toBe('recent-30');
+    expect(getOnlineIndicatorTier(recent60, now)).toBe('recent-60');
+    expect(getOnlineIndicatorTier(older, now)).toBeUndefined();
+    expect(getOnlineIndicatorTier(hidden, now)).toBeUndefined();
+    expect(getOnlineIndicatorTier(false, now)).toBeUndefined();
+    expect(getOnlineIndicatorTier(undefined, now)).toBeUndefined();
+
+    // Dialog keeps stock online dot without tier override, adds recent tiers
+    expect(resolveDialogOnlineIndicator(onlineStatus, now)).toEqual({visible: true});
+    expect(resolveDialogOnlineIndicator(recent15, now)).toEqual({visible: true, tier: 'recent-15'});
+    expect(resolveDialogOnlineIndicator(recent30, now)).toEqual({visible: true, tier: 'recent-30'});
+    expect(resolveDialogOnlineIndicator(recent60, now)).toEqual({visible: true, tier: 'recent-60'});
+    expect(resolveDialogOnlineIndicator(older, now)).toEqual({visible: false});
+
+    resetExterayondSettings();
+    await flush();
+    expect(exterayondSettings.ShowOnlineStatus).toBe(false);
+    expect(root.classList.contains('oe-show-online-status')).toBe(false);
   });
 });

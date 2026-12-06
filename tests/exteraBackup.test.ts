@@ -650,3 +650,22 @@ describe('local own-phone visibility backup', () => {
     setExterayondSetting('HidePhone', OE_DEFAULTS.HidePhone);
   });
 });
+
+describe('online indicator backup (CHAT-25)', () => {
+  it('round-trips showOnlineStatus and rejects non-booleans', () => {
+    setExterayondSetting('ShowOnlineStatus', true);
+    const backup = etgBackup.buildBackup(false, exterayondSettings as typeof OE_DEFAULTS & Record<string, boolean | number>);
+    expect(JSON.parse(backup).exteraconfig.showOnlineStatus).toBe(true);
+
+    setExterayondSetting('ShowOnlineStatus', false);
+    const result = applyExteraBackup(JSON.parse(backup));
+    expect(result.unsupported).not.toContain('showOnlineStatus');
+    expect(exterayondSettings.ShowOnlineStatus).toBe(true);
+
+    for(const invalid of [0, 1, 'true', null]) {
+      applyExteraBackup({exteraconfig: {showOnlineStatus: invalid}});
+      expect(exterayondSettings.ShowOnlineStatus).toBe(true);
+    }
+    setExterayondSetting('ShowOnlineStatus', OE_DEFAULTS.ShowOnlineStatus);
+  });
+});
