@@ -2092,3 +2092,26 @@ account or device — that part is yours; the steps mark where.
   exports cleanly.
 - **[AUTH · content: a group or supergroup chat with messages]**
 - PASS/FAIL:
+
+### 8.7 CHAT-25 — "Show Online Indicator" on group & dialog avatars (packet 106, appended)
+
+- Chats tab → **Messages** → **"Show Online Indicator"** (`ShowOnlineStatus`,
+  default off).
+- With it off: group chat sender avatars show NO online/recently-seen corner
+  dot, and dialog list rows show only the stock green/white online dot for
+  currently online users.
+- Toggle **"Show Online Indicator"** on:
+  - Group chat sender avatars display the 4-tier corner dot matching their
+    status (`online` → accent/green, seen ≤15 min → yellow, ≤30 min → orange,
+    ≤60 min → red; older/hidden/bots/self → no dot).
+  - Dialog list user avatars also show the yellow/orange/red recently-seen dot
+    when offline ≤60 min, while currently online users keep the stock
+    green/active-white `.is-online` dot.
+  - RTL check: group sender avatar dot sits at `inset-inline-end` (mirrored
+    appropriately).
+- Toggle **"Show Online Indicator"** back off: group dots and recently-seen
+  dialog dots disappear immediately without reload; stock online dots remain.
+- `.extera` backup round-trip: `exteraconfig.showOnlineStatus` imports and
+  exports cleanly.
+- **[AUTH · content: a group chat with recent active senders and private dialogs]**
+- PASS/FAIL:
