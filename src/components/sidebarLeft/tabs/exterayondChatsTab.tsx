@@ -113,6 +113,7 @@ const ExterayondChats = () => {
         <ToggleRow settingKey="DateOfForwardedMsg" title="Exterayond.DateOfForwardedMsg" subtitle="Exterayond.DateOfForwardedMsg.Info" />
         <ToggleRow settingKey="ShowTimeHint" title="Exterayond.MessageTimeDetails" subtitle="Exterayond.MessageTimeDetails.Info" />
         <ToggleRow settingKey="OEChatsShowResultsBeforeVoting" title="Exterayond.ShowResultsBeforeVoting" subtitle="Exterayond.ShowResultsBeforeVoting.Info" />
+        <ToggleRow settingKey="ShowOnlineStatus" title="Exterayond.ShowOnlineStatus" subtitle="Exterayond.ShowOnlineStatus.Info" />
         <ToggleRow settingKey="OEChatsAlwaysSendInHD" title="Exterayond.AlwaysSendInHD" />
         <ToggleRow settingKey="DontAutoPlayNextVoice" title="Exterayond.DontAutoPlayNextVoice" />
       </Section>

@@ -347,6 +347,7 @@ const generated: GeneratedSettingsSearchData = {
     {id: 'AppExterayondChatsTab:Exterayond.ReplyBackground', sectionId: 'AppExterayondChatsTab', kind: 'toggle', titleLangKey: 'Exterayond.ReplyBackground'},
     {id: 'AppExterayondChatsTab:Exterayond.ReplyColors', sectionId: 'AppExterayondChatsTab', kind: 'toggle', titleLangKey: 'Exterayond.ReplyColors'},
     {id: 'AppExterayondChatsTab:Exterayond.ReplyEmoji', sectionId: 'AppExterayondChatsTab', kind: 'toggle', titleLangKey: 'Exterayond.ReplyEmoji'},
+    {id: 'AppExterayondChatsTab:Exterayond.ShowOnlineStatus', sectionId: 'AppExterayondChatsTab', kind: 'toggle', titleLangKey: 'Exterayond.ShowOnlineStatus'},
     {id: 'AppExterayondChatsTab:Exterayond.ShowResultsBeforeVoting', sectionId: 'AppExterayondChatsTab', kind: 'toggle', titleLangKey: 'Exterayond.ShowResultsBeforeVoting'},
     {id: 'AppExterayondChatsTab:Exterayond.ShowSmallGIF', sectionId: 'AppExterayondChatsTab', kind: 'toggle', titleLangKey: 'Exterayond.ShowSmallGIF'},
     {id: 'AppExterayondChatsTab:Exterayond.StickerShape', sectionId: 'AppExterayondChatsTab', kind: 'subsection', titleLangKey: 'Exterayond.StickerShape'},
