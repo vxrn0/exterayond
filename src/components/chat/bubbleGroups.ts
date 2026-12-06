@@ -25,6 +25,7 @@ import isAnchoredEphemeralMessage from '@appManagers/utils/messages/isAnchoredEp
 import {BubbleTimelineKey, compareBubbleTimelineKeys, isPendingTimelineMessage, makeBubbleTimelineKey} from '@components/chat/bubbleTimelineOrder';
 import filterReplyMarkupRows from '@components/chat/bubbleParts/filterReplyMarkupRows';
 import updateChatThreadSeparators from '@components/chat/bubbleParts/updateChatThreadSeparators';
+import {exterayondSettings, getOnlineIndicatorTier} from '@stores/exterayondSettings';
 
 /**
  * Where the sends still on their way stand behind an earlier send that has taken its server id: one place
@@ -98,6 +99,7 @@ export class BubbleGroup {
   avatarContainer: HTMLElement;
   avatarLoadPromise: Promise<void>;
   avatar: ReturnType<typeof avatarNew>;
+  private avatarOnlineDispose?: () => void;
   mounted: boolean;
   dateTimestamp: number;
   offset: number;
@@ -152,6 +154,8 @@ export class BubbleGroup {
   }
 
   destroyAvatar() {
+    this.avatarOnlineDispose?.();
+    this.avatarOnlineDispose = undefined;
     if(!this.avatar) {
       return;
     }
@@ -159,6 +163,64 @@ export class BubbleGroup {
     this.avatarContainer.remove();
     this.avatarLoadPromise = this.avatar = this.avatarContainer = undefined;
     --this.offset;
+  }
+
+  private attachAvatarOnlineIndicator(peerId: PeerId) {
+    this.avatarOnlineDispose?.();
+    const userId = peerId.toUserId();
+    const middleware = this.middlewareHelper.get();
+
+    const refresh = () => {
+      if(!this.avatar || !middleware()) {
+        return;
+      }
+      if(!exterayondSettings.ShowOnlineStatus) {
+        delete this.avatar.node.dataset.oeOnlineTier;
+        return;
+      }
+      this.chat.managers.appUsersManager.getUserStatus(userId).then((status) => {
+        if(!middleware() || !this.avatar) {
+          return;
+        }
+        const tier = getOnlineIndicatorTier(status);
+        if(tier) {
+          this.avatar.node.dataset.oeOnlineTier = tier;
+        } else {
+          delete this.avatar.node.dataset.oeOnlineTier;
+        }
+      });
+    };
+
+    refresh();
+
+    const onUserUpdate = (updatedUserId: UserId) => {
+      if(updatedUserId === userId && exterayondSettings.ShowOnlineStatus) {
+        refresh();
+      }
+    };
+    const onSettingChanged = ({key}: {key: string}) => {
+      if(key === 'ShowOnlineStatus' || key === 'reset') {
+        refresh();
+      }
+    };
+
+    rootScope.addEventListener('user_update', onUserUpdate);
+    rootScope.addEventListener('exterayond_settings_changed', onSettingChanged);
+
+    let disposed = false;
+    const dispose = () => {
+      if(disposed) {
+        return;
+      }
+      disposed = true;
+      rootScope.removeEventListener('user_update', onUserUpdate);
+      rootScope.removeEventListener('exterayond_settings_changed', onSettingChanged);
+      if(this.avatarOnlineDispose === dispose) {
+        this.avatarOnlineDispose = undefined;
+      }
+    };
+    this.avatarOnlineDispose = dispose;
+    middleware.onClean(dispose);
   }
 
   createAvatar(message: Message.message | Message.messageService | AdminLog, options?: Partial<Parameters<typeof avatarNew>[0]>) {
@@ -172,13 +234,18 @@ export class BubbleGroup {
     this.avatarContainer.classList.add('bubbles-group-avatar-container');
     ++this.offset;
 
+    const avatarOptions = options || this.getAvatarOptions(message);
     this.avatar = avatarNew({
       middleware: this.middlewareHelper.get(),
       size: 40,
       lazyLoadQueue: this.chat.bubbles.lazyLoadQueue,
-      ...(options || this.getAvatarOptions(message))
+      ...avatarOptions
     });
     this.avatar.node.classList.add('bubbles-group-avatar', 'user-avatar'/* , 'can-zoom-fade' */);
+
+    if(avatarOptions.peerId && avatarOptions.peerId.isUser()) {
+      this.attachAvatarOnlineIndicator(avatarOptions.peerId);
+    }
 
     this.updateAvatarClassNames(message);
 

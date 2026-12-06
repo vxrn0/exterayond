@@ -43,6 +43,7 @@ import {renderImageFromUrlPromise} from '@helpers/dom/renderImageFromUrl';
 import {doubleRaf, fastRafPromise} from '@helpers/schedulers';
 import IS_TOUCH_SUPPORTED from '@environment/touchSupport';
 import handleTabSwipe from '@helpers/dom/handleTabSwipe';
+import {resolveDialogOnlineIndicator} from '@stores/exterayondSettings';
 import {ChatlistContacts, createChatlistContacts} from '@components/sidebarLeft/chatlistContacts';
 import {setSendingStatus} from '@components/sendingStatus';
 import {FOLDER_ID_ALL, FOLDER_ID_ARCHIVE, NULL_PEER_ID, REAL_FOLDERS} from '@appManagers/constants';
@@ -2804,8 +2805,9 @@ export class AppDialogsManager {
 
       if(peerId !== rootScope.myId && isUser) {
         promises.push(managers.appUsersManager.getUserStatus(peerId.toUserId()).then((status) => {
-          if(status?._ === 'userStatusOnline') {
-            this.xd.setOnlineStatus(dialogElement.dom.avatarEl.node, true);
+          const state = resolveDialogOnlineIndicator(status);
+          if(state.visible) {
+            this.xd.setOnlineStatus(dialogElement.dom.avatarEl.node, true, state.tier);
           }
         }));
       }

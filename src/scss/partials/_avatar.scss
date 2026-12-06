@@ -186,6 +186,18 @@
       inset-inline-start: 2.4375rem;
       top: 2.4375rem;
     }
+
+    &[data-oe-online-tier="recent-15"]:after {
+      background-color: rgb(234, 234, 30);
+    }
+
+    &[data-oe-online-tier="recent-30"]:after {
+      background-color: rgb(234, 132, 30);
+    }
+
+    &[data-oe-online-tier="recent-60"]:after {
+      background-color: rgb(234, 30, 30);
+    }
   }
 
   &[clickable] {
@@ -485,4 +497,35 @@
   object-fit: cover;
   border-radius: inherit;
   pointer-events: none;
+}
+
+:root.oe-show-online-status .bubbles-group-avatar[data-oe-online-tier] {
+  overflow: visible;
+
+  &:after {
+    position: absolute;
+    content: "";
+    display: block;
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    border: 2px solid var(--surface-color);
+    background-color: var(--avatar-online-color);
+    inset-inline-end: -1px;
+    bottom: -1px;
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  &[data-oe-online-tier="recent-15"]:after {
+    background-color: rgb(234, 234, 30);
+  }
+
+  &[data-oe-online-tier="recent-30"]:after {
+    background-color: rgb(234, 132, 30);
+  }
+
+  &[data-oe-online-tier="recent-60"]:after {
+    background-color: rgb(234, 30, 30);
+  }
 }

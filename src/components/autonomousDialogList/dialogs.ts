@@ -34,6 +34,7 @@ import useChatListUnreadOnly from '@stores/chatListUnreadOnly';
 import {useCommunityDialogs} from '@stores/communities';
 import {usePeers} from '@stores/peers';
 import {bindManagersToSession} from '@lib/accounts/bindManagersToAccount';
+import {OnlineIndicatorTier, resolveDialogOnlineIndicator} from '@stores/exterayondSettings';
 
 const [unreadOnly] = useChatListUnreadOnly();
 
@@ -170,8 +171,28 @@ export class AutonomousDialogList extends AutonomousDialogListBase<Dialog> {
       }
 
       const status = await this.managers.appUsersManager.getUserStatus(userId);
-      const online = status?._ === 'userStatusOnline';
-      this.setOnlineStatus(dialogElement.dom.avatarEl.node, online);
+      const state = resolveDialogOnlineIndicator(status);
+      this.setOnlineStatus(dialogElement.dom.avatarEl.node, state.visible, state.tier);
+    });
+
+    this.listenerSetter.add(rootScope)('exterayond_settings_changed', ({key}) => {
+      if((key !== 'ShowOnlineStatus' && key !== 'reset') || !this.isActive) {
+        return;
+      }
+
+      const map = this.sortedList.getAllDialogElementsMap();
+      for(const [peerId, dialogElement] of map) {
+        if(typeof(peerId) !== 'number' || !peerId.isUser() || peerId === rootScope.myId || !dialogElement?.dom?.avatarEl?.node) {
+          continue;
+        }
+        this.managers.appUsersManager.getUserStatus(peerId.toUserId()).then((status) => {
+          if(this.getDialogElement(peerId) !== dialogElement) {
+            return;
+          }
+          const state = resolveDialogOnlineIndicator(status);
+          this.setOnlineStatus(dialogElement.dom.avatarEl.node, state.visible, state.tier);
+        }).catch(noop);
+      }
     });
 
     this.listenerSetter.add(rootScope)('chat_update', async(chatId) => {
@@ -369,9 +390,18 @@ export class AutonomousDialogList extends AutonomousDialogListBase<Dialog> {
     return this.filterId;
   }
 
-  public setOnlineStatus(element: HTMLElement, online: boolean) {
+  public setOnlineStatus(element: HTMLElement, online: boolean, tier?: OnlineIndicatorTier) {
     const className = 'is-online';
     const hasClassName = element.classList.contains(className);
+    if(online) {
+      if(tier) {
+        element.dataset.oeOnlineTier = tier;
+      } else {
+        delete element.dataset.oeOnlineTier;
+      }
+    } else if(!hasClassName) {
+      delete element.dataset.oeOnlineTier;
+    }
     !hasClassName && online && element.classList.add(className);
     SetTransition({
       element: element,
@@ -380,6 +410,7 @@ export class AutonomousDialogList extends AutonomousDialogListBase<Dialog> {
       duration: 250,
       onTransitionEnd: online ? undefined : () => {
         element.classList.remove(className);
+        delete element.dataset.oeOnlineTier;
       },
       useRafs: online && !hasClassName ? 2 : 0
     });
