@@ -7,7 +7,7 @@ import {applyGhostMode, isGhostModeActive} from '@lib/exterayondGhost';
 import type {ExterayondGhostFlags} from '@lib/exterayondGhost';
 import type {ExterayondAyuFlags} from '@lib/exterayondAyu';
 import type {LangPackKey} from '@lib/langPack';
-import type {ChatFull, ChatTheme, UserFull, WallPaper} from '@layer';
+import type {ChatFull, ChatTheme, UserFull, UserStatus, WallPaper} from '@layer';
 
 /**
  * exteraless Preferences — the `OE*` settings store.
@@ -345,6 +345,12 @@ export const OE_DEFAULTS = {
   OEChatsStickerTimeSide: false,
   HideTimeForSticker: false,
   OEChatsShowResultsBeforeVoting: false,
+  /**
+   * Android `NaConfig.ShowOnlineStatus` (`AndroidUtil.getOnlineColor` @ `8b7ec40`,
+   * CHAT-25): renders the 4-tier online / recently-seen dot on group chat
+   * sender avatars and extends dialog list avatars with recently-seen tiers.
+   */
+  ShowOnlineStatus: false,
   OEChatsStripTrackingOnOpen: true,
   OEChatsStripTrackingOnPaste: true,
   OEChatsReplyColors: true,
@@ -1050,6 +1056,57 @@ const useExterayondSettings = () => [exterayondSettings, setExterayondSetting] a
 export const getStickerTimeMode = (settings: Pick<ExterayondSettings, 'HideTimeForSticker' | 'OEChatsStickerTimeSide'> = exterayondSettings) =>
   settings.HideTimeForSticker ? 2 : settings.OEChatsStickerTimeSide ? 1 : 0;
 
+export type OnlineIndicatorTier = 'online' | 'recent-15' | 'recent-30' | 'recent-60';
+
+/**
+ * AndroidUtil.getOnlineColor (CHAT-25, AndroidUtil.java:81-101):
+ * maps a regular non-self user's UserStatus (as returned by appUsersManager.getUserStatus)
+ * to the 4-tier dot color, or undefined when off / ineligible / offline > 60m.
+ */
+export function getOnlineIndicatorTier(
+  status: UserStatus | false | undefined | null,
+  nowSec: number = Math.floor(Date.now() / 1000),
+  enabled: boolean = exterayondSettings.ShowOnlineStatus
+): OnlineIndicatorTier | undefined {
+  if(!enabled || !status) {
+    return undefined;
+  }
+  const ts = status._ === 'userStatusOnline' ?
+    status.expires :
+    status._ === 'userStatusOffline' ?
+      status.was_online :
+      0;
+  if(!ts) {
+    return undefined;
+  }
+  const diff = ts - nowSec;
+  if(diff > 0) return 'online';
+  if(diff > -15 * 60) return 'recent-15';
+  if(diff > -30 * 60) return 'recent-30';
+  if(diff > -60 * 60) return 'recent-60';
+  return undefined;
+}
+
+/**
+ * DialogCell.java:5299-5312: keeps stock online dot when userStatusOnline
+ * (tier undefined so active-dialog white styling stays stock), and falls back
+ * to the recently-seen tier dot when ShowOnlineStatus is enabled.
+ */
+export function resolveDialogOnlineIndicator(
+  status: UserStatus | false | undefined | null,
+  nowSec: number = Math.floor(Date.now() / 1000),
+  enabled: boolean = exterayondSettings.ShowOnlineStatus
+): {visible: boolean, tier?: OnlineIndicatorTier} {
+  if(status && status._ === 'userStatusOnline') {
+    return {visible: true};
+  }
+  const tier = getOnlineIndicatorTier(status, nowSec, enabled);
+  if(tier) {
+    return {visible: true, tier};
+  }
+  return {visible: false};
+}
+
 /**
  * The double-tap action enum (CHAT-10), `xyz.nextalone.nagram.helper.DoubleTap`
  * verbatim. The web dispatches what it can back with a real handler;
@@ -1586,6 +1643,7 @@ if(typeof document !== 'undefined') {
       classList.toggle('oe-icon-packs-enabled', exterayondSettings.OEIconPacksEnabled);
       classList.toggle('oe-ayu-translucent-deleted', exterayondSettings.TranslucentDeletedMessages);
       classList.toggle('oe-ayu-deleted-icon', exterayondSettings.UseDeletedIcon);
+      classList.toggle('oe-show-online-status', exterayondSettings.ShowOnlineStatus);
       if(exterayondSettings.DeletedMarkColor) {
         style.setProperty('--oe-ayu-deleted-color', '#' + ((exterayondSettings.DeletedMarkColor >>> 0) & 0xffffff).toString(16).padStart(6, '0'));
       } else {

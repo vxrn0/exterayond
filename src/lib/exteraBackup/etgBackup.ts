@@ -58,7 +58,6 @@ export const KNOWN_UNSUPPORTED_KEYS: string[] = [
   'iosNavigationBarStyle', 'iosChatHeader', 'profileMusicCard',
   'gooeyAvatarAnimation', 'navigationDrawer', 'immersiveDrawerAnimation', 'showFeedTab',
   'hideKeyboardOnScroll', 'inlineMathResult',
-  'showOnlineStatus',
   // * showCopyPhotoButton / showSaveMessageButton / showReportButton moved to
   // * SUPPORTED (packet 055)
   'showClearButton',
@@ -183,6 +182,7 @@ const SUPPORTED: SupportedEntry[] = [
   {section: SECTION_EXTERA, key: 'hideReactionsInChannels', kind: 'bool', storeKey: 'OEChatsHideReactionsChannels'},
   {section: SECTION_EXTERA, key: 'hideReactionsInGroups', kind: 'bool', storeKey: 'OEChatsHideReactionsGroups'},
   {section: SECTION_EXTERA, key: 'showResultsBeforeVoting', kind: 'bool', storeKey: 'OEChatsShowResultsBeforeVoting'},
+  {section: SECTION_EXTERA, key: 'showOnlineStatus', kind: 'bool', storeKey: 'ShowOnlineStatus'},
   // * Android exports NekoConfig.showRepeat under this alias (EtgBackup.java:371)
   {section: SECTION_EXTERA, key: 'showRepeatMessageButton', kind: 'bool', storeKey: 'showRepeat'},
   {section: SECTION_EXTERA, key: 'alwaysSendInHD', kind: 'bool', storeKey: 'OEChatsAlwaysSendInHD'},
