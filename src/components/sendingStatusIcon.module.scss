@@ -13,18 +13,27 @@
 // centre, (10, 7) of the drawing - the check's and the disk's too.
 .host::before,
 .host::after {
+  box-sizing: content-box;
   position: absolute;
   left: 0;
   top: 50%;
   width: 1em;
   height: 1em;
-  margin-top: -.5em;
+  padding: 2px;
+  margin-left: -2px;
+  margin-top: calc(-.5em - 2px);
   pointer-events: none;
   background-color: currentColor;
+  background-clip: content-box;
+  -webkit-mask-origin: content-box;
+  mask-origin: content-box;
+  -webkit-mask-clip: content-box;
+  mask-clip: content-box;
   -webkit-mask-size: 100% 100%;
   mask-size: 100% 100%;
   -webkit-mask-repeat: no-repeat;
   mask-repeat: no-repeat;
+  transform-box: content-box;
   transform-origin: 52.632% 50%;
 }
 
