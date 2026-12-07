@@ -1,9 +1,0 @@
-FROM node:24 AS build
-WORKDIR /app
-RUN npm install -g pnpm@11.16.0
-COPY . .
-RUN pnpm install --frozen-lockfile && pnpm exec vite build
-
-FROM nginx:stable-alpine3.20-slim
-COPY --from=build /app/public/ /usr/share/nginx/html/
-COPY --from=build /app/dist/ /usr/share/nginx/html/

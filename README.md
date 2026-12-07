@@ -42,9 +42,6 @@ The second command combines `dist/` and the static assets in `public/` into
 `node scripts/server.js 0 8080 --dist`; that server reads both `dist/` and `public/`.
 The repository does not contain generated JavaScript bundles or source maps.
 
-For a container image, run
-`docker build -f .docker/Dockerfile_production -t exterayond .`.
-
 ## License and attribution
 
 exterayond is an unofficial project and is not affiliated with Telegram.

@@ -6,7 +6,6 @@
   "scripts": {
     "preinstall": "npx only-allow pnpm",
     "start": "vite",
-    "start-in-docker": "vite --host",
     "serve": "pnpm run build && node scripts/server.js --dist",
     "build": "pnpm test --run && pnpm run typecheck && pnpm run generate-changelog && vite build && pnpm run check-bundle",
     "build:pages": "node ./src/scripts/generate_changelog.js && vite build --sourcemap false --logLevel warn && node scripts/assemble-pages.mjs",
