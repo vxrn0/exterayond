@@ -39,12 +39,3 @@ jobs:
           VITE_MTPROTO_HAS_WS: "1"
       - name: Production build & mangling check
         run: pnpm run generate-changelog && npx vite build && pnpm run check-bundle
-        env:
-          VITE_MTPROTO_WORKER: "1"
-          VITE_MTPROTO_AUTO: "1"
-          VITE_MTPROTO_HAS_HTTP: "1"
-          VITE_MTPROTO_HAS_WS: "1"
-          VITE_VERSION: "2.2"
-          VITE_VERSION_FULL: "2.2 (680)"
-          VITE_BUILD: "680"
-          VITE_LANG_PACK_VERSION: "356927"
