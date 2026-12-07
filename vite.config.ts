@@ -326,6 +326,7 @@ export default defineConfig({
     // which index.ts sets on every language, not off `:lang()`.
     cssTarget: ['chrome87', 'edge87', 'firefox78', 'safari14.1'],
     sourcemap: true,
+    reportCompressedSize: !process.env.CF_PAGES,
     assetsDir: '',
     copyPublicDir: false,
     emptyOutDir: true,
