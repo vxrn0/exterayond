@@ -46,11 +46,7 @@ const Modes = {
   // bound to the stored permanent one (auth.bindTempAuthKey), replaced once it
   // expires or the server forgets it. On by default; ?noPfs=1 turns it off (the
   // worker sees it too — makeWorkerURL forwards query params).
-  // * OFF in production builds for now: the prod bundle hangs every RPC in the
-  // * PFS path while dev runs the same code fine (beta 1's fresh boot never
-  // * left the login spinner; ?noPfs=1 cleared it instantly, dev + PFS is
-  // * unaffected). Hunted separately — ?pfs=1 re-enables it to test a fix.
-  pfs: location.search.indexOf('noPfs=1') === -1 && (location.search.indexOf('pfs=1') > -1 || !import.meta.env.PROD),
+  pfs: location.search.indexOf('noPfs=1') === -1,
   // The keyboard and screen-reader layer: focus traps, roving tab stops, focus
   // rings, key routing, inert off-screen columns, pinch zoom. Off by default
   // until it settles; ?a11y=1 turns it on. ARIA names and roles stay either way,
