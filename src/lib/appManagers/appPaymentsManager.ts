@@ -12,6 +12,7 @@ import {
   Update
 } from '@layer';
 import {AppManager} from '@appManagers/manager';
+import type {FulfilledReservedStars} from '@lib/rootScope';
 import getServerMessageId from '@appManagers/utils/messageId/getServerMessageId';
 import isEphemeralMessageId from '@appManagers/utils/messageId/isEphemeralMessageId';
 import formatStarsAmount from '@appManagers/utils/payments/formatStarsAmount';
@@ -20,12 +21,14 @@ import toJSONValue from '@appManagers/utils/toJSONValue';
 import forEachReverse from '@helpers/array/forEachReverse';
 import makeError from '@helpers/makeError';
 import noop from '@helpers/noop';
-import tsNow from '@helpers/tsNow';
+import forgetFailedRequest from '@helpers/forgetFailedRequest';
+import {serverNowMs} from '@helpers/tsNow';
 
 export default class AppPaymentsManager extends AppManager {
   private premiumPromo: MaybePromise<HelpPremiumPromo>;
   private starsStatus: MaybePromise<PaymentsStarsStatus>;
   private starsStatusTon: MaybePromise<PaymentsStarsStatus>;
+  private starsStatusAsks = {starsStatus: 0, starsStatusTon: 0};
 
   protected after() {
     // * reset premium promo
@@ -55,6 +58,11 @@ export default class AppPaymentsManager extends AppManager {
       peer: this.appPeersManager.getInputPeerById(peerId),
       msg_id: getServerMessageId(mid)
     };
+  }
+
+  /** What the server knows of a bank card number in a message: its issuer and where to look it up. */
+  public getBankCardData(number: string) {
+    return this.apiManager.invokeApiSingle('payments.getBankCardData', {number});
   }
 
   public getPaymentForm(invoice: InputInvoice) {
@@ -131,7 +139,7 @@ export default class AppPaymentsManager extends AppManager {
       this.premiumPromo = undefined;
     }
 
-    return this.premiumPromo ??= this.apiManager.invokeApiSingleProcess({
+    return this.premiumPromo ??= forgetFailedRequest(this.apiManager.invokeApiSingleProcess({
       method: 'help.getPremiumPromo',
       params: {},
       processResult: (helpPremiumPromo) => {
@@ -142,7 +150,7 @@ export default class AppPaymentsManager extends AppManager {
 
         return this.premiumPromo = helpPremiumPromo;
       }
-    });
+    }), () => this.premiumPromo, () => this.premiumPromo = undefined);
   }
 
   /**
@@ -167,7 +175,7 @@ export default class AppPaymentsManager extends AppManager {
     return this.apiManager.invokeApi('help.saveAppLog', {
       events: [{
         _: 'inputAppEvent',
-        time: tsNow() / 1000 + this.timeManager.getServerTimeOffset(),
+        time: serverNowMs(this.timeManager.getServerTimeOffset()) / 1000,
         type,
         peer: 0,
         data: toJSONValue(data)
@@ -272,7 +280,15 @@ export default class AppPaymentsManager extends AppManager {
           this.appMessagesManager.saveMessageMedia(
             m,
             'media',
-            {type: 'starsTransaction', peerId, mid: transaction.msg_id}
+            {
+              type: 'starsTransaction',
+              peerId,
+              mid: transaction.msg_id,
+              ownerPeerId,
+              transactionId: transaction.id,
+              refund: transaction.pFlags.refund,
+              ton: transaction.amount._ === 'starsTonAmount' || undefined
+            }
           );
 
           if(m.media) {
@@ -309,36 +325,42 @@ export default class AppPaymentsManager extends AppManager {
   }
 
   public getStarsStatus(overwrite?: boolean) {
-    if(overwrite) {
-      this.starsStatus = undefined;
-    }
-
-    return this.starsStatus ??= this.apiManager.invokeApiSingleProcess({
-      method: 'payments.getStarsStatus',
-      params: {
-        peer: this.getStarsOwnerInputPeer()
-      },
-      processResult: (starsStatus) => {
-        return this.starsStatus = this.saveStarsStatus(starsStatus);
-      }
-    });
+    return this.loadStarsStatus('starsStatus', overwrite);
   }
 
   public getStarsStatusTon(overwrite?: boolean) {
+    return this.loadStarsStatus('starsStatusTon', overwrite);
+  }
+
+  private loadStarsStatus(key: 'starsStatus' | 'starsStatusTon', overwrite?: boolean) {
     if(overwrite) {
-      this.starsStatusTon = undefined;
+      this[key] = undefined;
     }
 
-    return this.starsStatusTon ??= this.apiManager.invokeApiSingleProcess({
+    if(this[key]) {
+      return this[key];
+    }
+
+    const ask = ++this.starsStatusAsks[key];
+    // a request that failed is not the balance: the next one asks again
+    return this[key] = forgetFailedRequest(this.apiManager.invokeApiSingleProcess({
       method: 'payments.getStarsStatus',
       params: {
         peer: this.getStarsOwnerInputPeer(),
-        ton: true
+        ton: key === 'starsStatusTon' || undefined
       },
       processResult: (starsStatus) => {
-        return this.starsStatusTon = this.saveStarsStatus(starsStatus);
-      }
-    });
+        // * an answer to an ask made before a later one is older than it: the later one stands, answered or
+        // * still on its way (the helper does not always see that one)
+        if(ask !== this.starsStatusAsks[key] && this[key]) {
+          return this[key];
+        }
+
+        return this[key] = this.saveStarsStatus(starsStatus);
+      },
+      // * a balance asked for anew is the one after now: never the answer to a request already on its way
+      options: overwrite ? {overwrite} : undefined
+    }), () => this[key], () => this[key] = undefined);
   }
 
   public getPeerStarsStatus(peerId: PeerId, ton?: boolean) {
@@ -439,13 +461,15 @@ export default class AppPaymentsManager extends AppManager {
     return result;
   };
 
-  public updateLocalStarsBalance(balance: StarsAmount, fulfilledReservedStars?: number) {
+  public updateLocalStarsBalance(balance: StarsAmount, fulfilledReservedStars?: FulfilledReservedStars) {
     const ton = balance._ === 'starsTonAmount';
     const starsStatus = balance._ === 'starsTonAmount' ? this.starsStatusTon : this.starsStatus;
 
     (starsStatus as PaymentsStarsStatus).balance = balance;
     this.rootScope.dispatchEvent('stars_balance', {
-      balance: formatStarsAmount(balance),
+      // * the tab keeps a TON balance in nanotons, as the server gives it (stores/stars.ts)
+      balance: ton ? balance.amount : formatStarsAmount(balance),
+      fulfilledReservedStars,
       ton
     });
   }

@@ -19,6 +19,7 @@ import {
 } from '@appManagers/utils/polls/pollVoteRestriction';
 import getDocumentInput from './utils/docs/getDocumentInput';
 import getMessageThreadId from './utils/messages/getMessageThreadId';
+import getPeerChannelId from '@appManagers/utils/peers/getPeerChannelId';
 import getPhotoInput from './utils/photos/getPhotoInput';
 import makeError from '@helpers/makeError';
 
@@ -155,8 +156,8 @@ export class AppPollsManager extends AppManager {
     const messageRefs: Array<{peerId: PeerId, mid: number}> = [];
     if(update.peer && update.msg_id) {
       const peerId = this.appPeersManager.getPeerId(update.peer);
-      const channelId = peerId.isAnyChat() ? peerId.toChatId() : 0;
-      const mid = this.appMessagesIdsManager.generateMessageId(update.msg_id, channelId);
+      // * only a channel's message ids are its own: a basic group's are the server's, as a private chat's
+      const mid = this.appMessagesIdsManager.generateMessageId(update.msg_id, getPeerChannelId(update.peer));
       messageRefs.push({peerId, mid});
     } else {
       const pollMessageKeys = this.pollToMessages[update.poll_id];
@@ -602,7 +603,7 @@ export class AppPollsManager extends AppManager {
     const messageId = message.mid;
 
     if(message.pFlags.is_outgoing) {
-      return this.appMessagesManager.invokeAfterMessageIsSent(messageId, 'sendVote', (message) => {
+      return this.appMessagesManager.invokeAfterMessageIsSent(message.peerId, messageId, 'sendVote', (message) => {
         this.log('invoke sendVote callback');
         return this.sendVote(message as Message.message, optionIndexes);
       });
@@ -642,18 +643,40 @@ export class AppPollsManager extends AppManager {
     if(message.media?._ !== 'messageMediaPoll') return;
 
     const peerId = this.appPeersManager.getPeerMigratedTo(message.peerId) || message.peerId;
-    const messageId = message.mid;
-
     const uploadingMedia = media ? this.uploadPollMedia(peerId, media) : undefined;
 
+    return this.invokeWhenPollIsSent(message, 'addPollAnswer', (message) => {
+      return this.finalizeAddingPollAnswer(message, text, uploadingMedia);
+    });
+  }
+
+  /** Takes back an option someone added to an open-answers poll (desktop's `Polls::deleteAnswer`) */
+  public async deletePollAnswer(message: Message.message, option: Uint8Array) {
+    if(this.appMessagesManager.isEphemeralMessage(message)) return;
+    if(message.media?._ !== 'messageMediaPoll') return;
+
+    return this.invokeWhenPollIsSent(message, 'deletePollAnswer', async(message) => {
+      const peerId = this.appPeersManager.getPeerMigratedTo(message.peerId) || message.peerId;
+      const updates = await this.apiManager.invokeApi('messages.deletePollAnswer', {
+        peer: this.appPeersManager.getInputPeerById(peerId),
+        msg_id: getServerMessageId(message.mid),
+        option
+      });
+
+      this.apiUpdatesManager.processUpdateMessage(updates);
+    });
+  }
+
+  /** A poll still being sent has no id to change it by: the change waits for the message to be sent */
+  private invokeWhenPollIsSent(message: Message.message, callbackName: string, callback: (message: Message.message) => Promise<void>) {
     if(message.pFlags.is_outgoing) {
-      return this.appMessagesManager.invokeAfterMessageIsSent(messageId, 'addPollAnswer', (message) => {
+      return this.appMessagesManager.invokeAfterMessageIsSent(message.peerId, message.mid, callbackName, (message) => {
         if(message?._ !== 'message') return;
-        return this.finalizeAddingPollAnswer(message, text, uploadingMedia);
+        return callback(message);
       });
     }
 
-    return this.finalizeAddingPollAnswer(message, text, uploadingMedia);
+    return callback(message);
   }
 
   private async finalizeAddingPollAnswer(message: Message.message, text: TextWithEntities, uploadingMedia?: UploadPollMediaResult) {
@@ -904,7 +927,7 @@ export class AppPollsManager extends AppManager {
             id: getPhotoInput(photo),
             pFlags: {}
           });
-        }, (e) => deferred.reject(e));
+        }).catch((e) => deferred.reject(e)); // * the server refusing the photo fails the poll too, not only its upload
 
         return uploadFileDeferred;
       }
@@ -1152,7 +1175,7 @@ export class AppPollsManager extends AppManager {
     this.apiUpdatesManager.processUpdateMessage(updates)
     this.apiUpdatesManager.processPaidMessageUpdate({
       paidStars,
-      wereStarsReserved: params.confirmedPaymentResult?.canUndo
+      reservationId: params.confirmedPaymentResult?.reservationId
     });
   }
 
@@ -1245,7 +1268,7 @@ export class AppPollsManager extends AppManager {
           repayCallback: (override) => {
             this.sendPollMessage({...params, ...override}, payload);
           },
-          wereStarsReserved: params.confirmedPaymentResult?.canUndo
+          reservationId: params.confirmedPaymentResult?.reservationId
         });
 
         this.appMessagesManager.toggleError(message, error, repayRequest);
@@ -1254,7 +1277,10 @@ export class AppPollsManager extends AppManager {
 
     this.appMessagesManager.beforeMessageSending(message, {
       isScheduled: !!params.scheduleDate || undefined,
-      threadId: params.threadId
+      threadId: params.threadId,
+      // * one that can be undone waits for its undo like any paid message (the paid queue): sent at once, Undo could not
+      // * stop it, and the stars it held back would be let go twice if it were refused
+      confirmedPaymentResult: params.confirmedPaymentResult
     });
   }
 
