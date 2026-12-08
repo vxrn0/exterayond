@@ -38,6 +38,7 @@ import showStarsPopup from '@components/popups/stars';
 import showToggleReadDatePopup from '@components/popups/toggleReadDate';
 import showMd3Player from '@components/popups/md3Player';
 import {setQuizHint} from '@components/quizHint';
+import {showOngoingCall} from '@components/topbarCall';
 import Row from '@components/rowTsx';
 import appSidebarLeft from '@components/sidebarLeft';
 import {openEmojiStatusPicker} from '@components/sidebarLeft/emojiStatusPicker';
@@ -79,6 +80,7 @@ import lottieLoader from '@lib/lottie/lottieLoader';
 import rootScope from '@lib/rootScope';
 import uiNotificationsManager from '@lib/uiNotificationsManager';
 import switchAccount from '@lib/accounts/switchAccount';
+import {closeAddAccount} from '@lib/accounts/addAccount';
 import {useAppSettings} from '@stores/appSettings';
 import {useAppConfig} from '@stores/appState';
 import usePremium from '@stores/premium';
@@ -179,7 +181,9 @@ registerHotReloadGuard({
   createStoriesViewerWithPeer,
   createStoriesViewerWithProvider,
   openInstantViewInAppBrowser,
+  showOngoingCall,
   switchAccount,
+  closeAddAccount,
   tabs
 });
 

@@ -6,6 +6,7 @@ import type toggleStorages from '@helpers/toggleStorages';
 import type {ActiveAccountNumber} from '@lib/accounts/types';
 import type {LoadStateResult} from '@appManagers/utils/state/loadState';
 import type {PasscodeStorageValue} from '@lib/commonStateStorage';
+import type {EncryptionKeyBytes} from '@lib/passcode/keyStore';
 import type {ThreadedWorkerType} from '@lib/threadedWorkerTypes';
 import type {LogEntry} from '@lib/debug/logsBuffer';
 import type {ThreadMemoryStats} from '@lib/debug/memoryStats';
@@ -28,7 +29,11 @@ type MTProtoBroadcastEvent = {
 
 export type ToggleUsingPasscodePayload = {
   isUsingPasscode: boolean;
-  encryptionKey?: CryptoKey;
+  encryptionKey?: EncryptionKeyBytes;
+  // * what checks the passcode, when it is turned on: the worker writes it with the change, once it takes it
+  toStore?: PasscodeStorageValue;
+  // * the account the tab that turns it on or off is on: the setting is written for it, as the tab would write it
+  accountNumber: ActiveAccountNumber;
 };
 
 export type ThreadedWorkerEvents = {
@@ -45,7 +50,8 @@ export default class MTProtoMessagePort<Master extends boolean = true> extends S
   mirrorAll: (payload: {accountNumber: ActiveAccountNumber}, source: MessageEventSource) => MaybePromise<void>,
   serviceWorkerOnline: (online: boolean) => void,
   serviceWorkerPort: (payload: void, source: MessageEventSource, event: MessageEvent) => void,
-  threadedPort: (payload: ThreadedWorkerType, source: MessageEventSource, event: MessageEvent) => void,
+  // * `member`: the place in the pool of the member the port is of
+  threadedPort: (payload: {type: ThreadedWorkerType, member: number}, source: MessageEventSource, event: MessageEvent) => void,
   updateObjectURLPins: (
     updates: ObjectURLPinUpdate[],
     source: MessageEventSource
@@ -55,17 +61,17 @@ export default class MTProtoMessagePort<Master extends boolean = true> extends S
   releaseSharedObjectURL: (payload: {url: string, owner: string}) => void,
   tabState: (payload: TabState, source: MessageEventSource) => void,
   createProxyWorkerURLs: (payload: {originalUrl: string, blob: Blob, type: ThreadedWorkerType}) => string[],
-  setInterval: (timeout: number) => number,
-  clearInterval: (intervalId: number) => void,
+  setInterval: (timeout: number, source: MessageEventSource) => number,
+  clearInterval: (intervalId: number, source: MessageEventSource) => void,
   terminate: () => void,
   toggleUsingPasscode: (payload: ToggleUsingPasscodePayload, source: MessageEventSource) => void,
-  changePasscode: (payload: {toStore: PasscodeStorageValue, encryptionKey: CryptoKey}, source: MessageEventSource) => void,
-  saveEncryptionKey: (payload: CryptoKey, source: MessageEventSource) => void,
+  changePasscode: (payload: {toStore: PasscodeStorageValue, encryptionKey: EncryptionKeyBytes}, source: MessageEventSource) => void,
+  saveEncryptionKey: (payload: EncryptionKeyBytes, source: MessageEventSource) => void,
   isLocked: (payload: void, source: MessageEventSource) => Promise<boolean>,
   toggleLockOthers: (isLocked: boolean, source: MessageEventSource) => void
   localStorageEncryptedProxy: (payload: LocalStorageEncryptedProxyTaskPayload) => Promise<any>,
   toggleCacheStorage: (value: boolean, source: MessageEventSource) => void,
-  resetEncryptableCacheStorages: () => void,
+  resetEncryptableCacheStorages: (payload: void, source: MessageEventSource) => void,
   forceLogout: () => void,
   toggleUninteruptableActivity: (payload: {activity: string, active: boolean}, source: MessageEventSource) => void,
   disableCacheStoragesByNames: (names: CacheStorageDbName[]) => void,
@@ -76,6 +82,7 @@ export default class MTProtoMessagePort<Master extends boolean = true> extends S
   // visible to the worker's own location.search).
   getLogs: (payload: void) => LogEntry[],
   setLogBufferEnabled: (enabled: boolean) => void,
+  clearLogs: (payload: void) => void,
   // The worker shares the tab's renderer process (Chrome hosts a same-origin SharedWorker in an
   // existing renderer for that site), so its heap is charged to the tab - see @lib/debug/memoryStats.
   getMemoryStats: (payload: void) => Promise<ThreadMemoryStats>
@@ -94,10 +101,16 @@ export default class MTProtoMessagePort<Master extends boolean = true> extends S
   tabsUpdated: (payload: TabState[]) => void,
   callNotification: (payload: CallNotificationPayload) => void,
   intervalCallback: (intervalId: number) => void,
+  // * the pool has more work than its members take: a tab makes it at least this many (see `ensureThreadedWorkers`)
+  growThreadedWorkers: (payload: {type: ThreadedWorkerType, workers: number}) => void,
   toggleLock: (isLocked: boolean) => void,
-  saveEncryptionKey: (payload: CryptoKey, source: MessageEventSource) => void,
+  workerClosing: () => void,
+  saveEncryptionKey: (payload: EncryptionKeyBytes, source: MessageEventSource) => void,
   toggleCacheStorage: (value: boolean, source: MessageEventSource) => void,
+  resetEncryptableCacheStorages: (payload: void, source: MessageEventSource) => void,
   toggleUsingPasscode: (payload: ToggleUsingPasscodePayload, source: MessageEventSource) => void,
+  // * another worker of the site turned the passcode on, changed it or turned it off (see the worker's `passcode`)
+  passcodeChangedElsewhere: (payload: void) => void
 } & MTProtoBroadcastEvent, Master> {
   private static INSTANCE: MTProtoMessagePort;
   // In Modes.noWorker, both the proxy (master) and the worker-side port live
