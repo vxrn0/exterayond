@@ -1,4 +1,5 @@
 import App from '@config/app';
+import {whilePasscodeStays} from '@config/broadcastChannel';
 import DEBUG from '@config/debug';
 import {CommonState as StateCommon, State, COMMON_STATE_INIT, STATE_INIT, AppTheme} from '@config/state';
 import compareVersion from '@helpers/compareVersion';
@@ -12,12 +13,15 @@ import {LogTypes, logger} from '@lib/logger';
 import {AccountSessionData, ActiveAccountNumber} from '@lib/accounts/types';
 import StateStorage from '@lib/stateStorage';
 import AccountController from '@lib/accounts/accountController';
-import commonStateStorage from '@lib/commonStateStorage';
+import getAuthKeyFingerprint from '@lib/accounts/authKeyFingerprint';
+import commonStateStorage, {readIsUsingPasscode, type SettingsChange} from '@lib/commonStateStorage';
+import DeferredIsUsingPasscode from '@lib/passcode/deferredIsUsingPasscode';
 import {TrueDcId} from '@types';
 import {getOldDatabaseState} from '@config/databases/state';
 import {IDB} from '@lib/files/idb';
-import createStorages from '@appManagers/utils/storages/createStorages';
+import createStorages, {ACCOUNT_STORAGE_NAMES} from '@appManagers/utils/storages/createStorages';
 import isObject from '@helpers/object/isObject';
+import {changedDeepPaths} from '@helpers/object/deepEqual';
 import AppStorage from '@lib/storage';
 
 export type LoadStateResult = {
@@ -28,7 +32,11 @@ export type LoadStateResult = {
   oldVersion: string,
   pushedKeys: Set<keyof State>,
   userId: UserId
-  refetchStorages?: boolean
+  // * the state could not be read: nothing of it is written
+  unreadable?: boolean,
+  // * of the settings (in the first account's state, which holds them), what the start filled in or moved: the only
+  // * keys of them it writes, each where it is still as it was read
+  settingsChange?: SettingsChange
 };
 
 const TEST_MULTI_MIGRATION = false;
@@ -50,9 +58,10 @@ const REFRESH_KEYS: Array<keyof State> = [
   'filtersArr'
 ];
 
+// * the version is not among them: it is kept as seen once its message is in the "Telegram" chat
+// * (apiUpdatesManager.deliverChangelog), so a start that stops on the way leaves the message for the next one
 const RESET_WITH_BUILD: Array<keyof State> = [
   'appConfig',
-  'version',
   'build'
 ];
 
@@ -126,8 +135,7 @@ function StateWriter(log: ReturnType<typeof logger>) {
       w.state[key] = value;
     });
 
-    const r: (keyof StoragesResults)[] = ['chats', 'dialogs', 'users'];
-    for(const key of r) {
+    for(const key of ACCOUNT_STORAGE_NAMES) {
       resetStorages.set(key, []);
     }
 
@@ -195,23 +203,28 @@ const STATE_STEPS = {
       writer.push('settings', writer.state.settings);
     }
   },
+  RESET_DIALOG_LIST: (writer: ReturnType<typeof StateWriter>) => {
+    writer.resetStorages.set('dialogs', []);
+    writer.push('allDialogsLoaded', copy(STATE_INIT.allDialogsLoaded));
+    writer.push('dialogsPaginationOffsets', copy(STATE_INIT.dialogsPaginationOffsets));
+    writer.push('pinnedOrders', copy(STATE_INIT.pinnedOrders));
+  },
   VERSION: (writer: ReturnType<typeof StateWriter>) => {
     let newVersion: string, oldVersion: string;
-    if(writer.state.version !== STATE_VERSION || writer.state.build !== BUILD/*  || true */) {
+    // * the migrations go with the build, which is written at once; the version stays as it was until its
+    // * message has come, and every start until then finds it new
+    if(writer.state.build !== BUILD/*  || true */) {
       if(writer.state.build < 526) { // * drop all previous migrations
         writer.reset();
       } else if(writer.state.build < 562) { // * drop filtersArr
         writer.push('filtersArr', copy(STATE_INIT.filtersArr));
       } else if(writer.state.build < 677) {
-        writer.resetStorages.set('dialogs', []);
-        writer.push('allDialogsLoaded', copy(STATE_INIT.allDialogsLoaded));
-        writer.push('pinnedOrders', copy(STATE_INIT.pinnedOrders));
+        STATE_STEPS.RESET_DIALOG_LIST(writer);
         writer.push('botCommands', copy(STATE_INIT.botCommands));
-      }
-
-      if(compareVersion(writer.state.version, STATE_VERSION) !== 0) {
-        newVersion = STATE_VERSION;
-        oldVersion = writer.state.version;
+      } else if(writer.state.build < 687) {
+        // * the dialogs the old pagination skipped (a dialog out of date order made the next page jump over
+        // * everything between) were marked as loaded: load the list again
+        STATE_STEPS.RESET_DIALOG_LIST(writer);
       }
 
       RESET_WITH_BUILD.forEach((key) => {
@@ -219,7 +232,28 @@ const STATE_STEPS = {
       });
     }
 
+    if(compareVersion(writer.state.version, STATE_VERSION) !== 0) {
+      newVersion = STATE_VERSION;
+      oldVersion = writer.state.version;
+    }
+
     return {newVersion, oldVersion};
+  },
+  /**
+   * Web A signs accounts in and out of the same slots, and knows nothing of what is kept of them here: what
+   * was kept for another user, or for one signed out of the slot since, is dropped
+   */
+  CHANGED_USER: (writer: ReturnType<typeof StateWriter>, userId: UserId) => {
+    const {state} = writer;
+    const wasSignedIn = state.authState._ === 'authStateSignedIn';
+    // * a state from before it was kept whose user it is can only be told by being signed in
+    if(state.userId === undefined ? !userId && wasSignedIn : state.userId !== userId) {
+      writer.log.warn('the account has changed', state.userId, userId);
+      writer.reset();
+      if(!userId) {
+        writer.push('authState', copy(STATE_INIT.authState));
+      }
+    }
   },
   CHANGED_AUTH: async(writer: ReturnType<typeof StateWriter>) => {
     const [authKeyFingerprint, baseDcAuthKey] = await Promise.all([
@@ -231,7 +265,7 @@ const STATE_STEPS = {
       return;
     }
 
-    const _authKeyFingerprint = baseDcAuthKey.slice(0, 8);
+    const _authKeyFingerprint = getAuthKeyFingerprint(baseDcAuthKey);
     if(!authKeyFingerprint) { // * migration, preserve settings
       writer.reset(/* {preserveCommonKeys: ['settings']} */);
     } else if(authKeyFingerprint !== _authKeyFingerprint) {
@@ -274,7 +308,19 @@ async function loadStateForAccount(accountNumber: ActiveAccountNumber): Promise<
   const writer = StateWriter(log);
   writer.readFromArray(arr);
 
-  if(accountData.userId) {
+  // * Web A's account of the test servers is not one this client can open
+  const userId = AccountController.isSignedIn(accountData) ? accountData.userId : undefined;
+  STATE_STEPS.CHANGED_USER(writer, userId);
+
+  // * a slot with a DC is a signed-in account to Web A: what an older version kept of a sign-in, finished or
+  // * not, goes where a sign-in keeps it now (see ApiManager.setBaseDcId). Web A's own slots are left alone
+  if(!accountData.userId && accountData.dcId && !AccountController.isForeign(accountData)) {
+    await AccountController.update(accountNumber, (data) => {
+      return !data.userId && data.dcId ? {dcId: undefined, sign_in_dc_id: data.sign_in_dc_id || data.dcId} : undefined;
+    });
+  }
+
+  if(userId) {
     writer.state.authState = {_: 'authStateSignedIn'};
   }
 
@@ -284,7 +330,21 @@ async function loadStateForAccount(accountNumber: ActiveAccountNumber): Promise<
   STATE_STEPS.VALIDATE(writer, STATE_INIT);
   STATE_STEPS.VALIDATE(commonWriter, COMMON_STATE_INIT);
   STATE_STEPS.MIGRATE_THEMES(commonWriter);
-  const {newVersion, oldVersion} = STATE_STEPS.VERSION(writer);
+  // * a state that could not be read (its database did not open: an older version's tab held it at its own
+  // * version) is not a new one: the defaults it was filled with are not written over what is kept, and its
+  // * version is not taken for one the app was updated from
+  const unreadable = !stateStorage.isAvailable();
+  const {newVersion, oldVersion} = unreadable ? {newVersion: undefined, oldVersion: undefined} : STATE_STEPS.VERSION(writer);
+
+  if(writer.state.userId !== userId) {
+    writer.push('userId', userId);
+  }
+
+  if(unreadable) {
+    log.error('the state could not be read: nothing of it is written');
+    writer.pushedKeys.clear();
+    writer.resetStorages.clear();
+  }
 
   return {
     state: writer.state,
@@ -293,7 +353,8 @@ async function loadStateForAccount(accountNumber: ActiveAccountNumber): Promise<
     oldVersion,
     resetStorages: writer.resetStorages,
     common: commonWriter.state,
-    userId: accountData.userId
+    userId,
+    unreadable
   };
 }
 
@@ -312,11 +373,14 @@ async function loadOldState(): Promise<LoadStateResult> {
   ];
   const commonKeys = migrateToStateKeys.concat(COMMON_KEYS);
 
-  const arr = await Promise.all([
-    ...commonKeys.map((key) => (stateStorage as typeof commonStateStorage).get(key as any)),
-    ...ALL_KEYS.map((key) => recordPromise(stateStorage.get(key), 'state ' + key)),
-    (stateStorage as typeof commonStateStorage).get('langPack'),
-    recordPromise(sessionStorage.get('user_auth'), 'auth')
+  const [common, arr] = await Promise.all([
+    Promise.all(COMMON_KEYS.map((key) => commonStateStorage.get(key))),
+    Promise.all([
+      ...commonKeys.map((key) => (stateStorage as typeof commonStateStorage).get(key as any)),
+      ...ALL_KEYS.map((key) => recordPromise(stateStorage.get(key), 'state ' + key)),
+      (stateStorage as typeof commonStateStorage).get('langPack'),
+      recordPromise(sessionStorage.get('user_auth'), 'auth')
+    ])
   ]);
 
   log.warn('promises', performance.now() - totalPerf);
@@ -329,6 +393,14 @@ async function loadOldState(): Promise<LoadStateResult> {
       arr[settingsKeyIndex][migrateToStateKeys[i]] = value;
     });
   }
+  // * an empty first slot is not only a client from before the accounts: the first account was logged out with
+  // * the others left in later slots, or Web A signed it out. The old database is empty by then, and what is kept
+  // * for all accounts since (whether there is a passcode is in it) must not be written over with its defaults
+  common.forEach((value, i) => {
+    if(value !== undefined) {
+      arr[i] = value;
+    }
+  });
   commonWriter.readFromArray(arr.splice(0, COMMON_KEYS.length));
 
   const writer = StateWriter(log);
@@ -339,6 +411,9 @@ async function loadOldState(): Promise<LoadStateResult> {
   if(auth) {
     // ! Warning ! DON'T delete this
     writer.state.authState = {_: 'authStateSignedIn'};
+  } else {
+    // * signed out, maybe by Web A, which knows nothing of what is kept of the first account: none of it
+    writer.reset();
   }
 
   // await STATE_STEPS.STATE_ID(writer);
@@ -348,6 +423,9 @@ async function loadOldState(): Promise<LoadStateResult> {
   STATE_STEPS.VALIDATE(commonWriter, COMMON_STATE_INIT);
   STATE_STEPS.MIGRATE_THEMES(commonWriter);
   const {newVersion, oldVersion} = STATE_STEPS.VERSION(writer);
+  // * the old database's users, chats and dialogs are not brought over to the account's: the chat list the state
+  // * counts as loaded is loaded anew (an old build's state has it reset already)
+  if(!writer.resetStorages.has('dialogs')) STATE_STEPS.RESET_DIALOG_LIST(writer);
 
   if(DEBUG) {
     log('state res', writer.state, copy(writer.state));
@@ -410,9 +488,10 @@ async function moveAccessKeysToMultiAccountFormat() {
     };
   })();
 
-  const [userAuth, fingerprint, resetKeys] = await Promise.all([
+  const [userAuth, fingerprint, dc, resetKeys] = await Promise.all([
     sessionStorage.get(`user_auth`),
     sessionStorage.get(`auth_key_fingerprint`),
+    sessionStorage.get('dc'),
     resetKeysPromise
   ]);
 
@@ -426,35 +505,69 @@ async function moveAccessKeysToMultiAccountFormat() {
 
   data['auth_key_fingerprint'] = fingerprint;
   data['userId'] = typeof(userAuth) === 'string' || typeof(userAuth) === 'number' ? +userAuth : (userAuth?.id ? +userAuth.id : undefined);
+  // * without it the base DC would be asked, where an account of another one is not signed in
+  const dcId = +(isObject<UserAuth>(userAuth) && userAuth.dcID) || +dc;
+  if(dcId) {
+    data['dcId'] = dcId as TrueDcId;
+  }
 
-  await AccountController.update(1, data, true);
+  // * into a slot that is empty as it is written, not only as it was read: Web A may have signed in to it since, and
+  // * the first account is the slot's then. Answers whether the state of the old way is the first account's: also when
+  // * the slot holds this very account, moved by another tab of the site meanwhile - which may not have handed its
+  // * state to the worker yet, and the slot's own store has nothing of it
+  let isFirstAccounts = false;
+  await AccountController.update(1, (accountData) => {
+    if(hasFirstAccount(accountData) && !TEST_MULTI_MIGRATION) {
+      isFirstAccounts = data.userId !== undefined && accountData.userId === data.userId;
+      return;
+    }
+
+    isFirstAccounts = true;
+    return data;
+  }, true);
+  return isFirstAccounts;
 }
 
-async function moveStoragesToMultiAccountFormat() {
-  const storages = createStorages(undefined);
-  const storagesNew = createStorages(1);
-  const [users, chats, dialogs] = await Promise.all([
-    storages.users.getAll(),
-    storages.chats.getAll(),
-    storages.dialogs.getAll()
-  ]);
-
-  const toObject = (arr: any[], prop: string) => {
-    return arr.reduce((acc, item) => {
-      acc[item[prop]] = item;
-      return acc;
-    }, {});
-  };
-
-  await Promise.all([
-    storagesNew.users.set(toObject(users, 'id')),
-    storagesNew.chats.set(toObject(chats, 'id')),
-    storagesNew.dialogs.set(toObject(dialogs, 'peerId'))
-  ]);
+/**
+ * Whether the first account is kept in its slot already, and not only the old way (`user_auth`,
+ * `dc2_auth_key`), which Web A writes beside the slot too. Its slot may lack a key of the base DC: an
+ * account it signs in to by a link from another app starts at its own DC
+ */
+function hasFirstAccount(accountData: AccountSessionData) {
+  return !!accountData.userId || AccountController.hasAuthKey(accountData);
 }
 
 async function checkIfHasMultiAccount() {
-  return !!(await AccountController.get(1))[`dc${App.baseDcId}_auth_key`];
+  return hasFirstAccount(await AccountController.get(1));
+}
+
+/**
+ * The AI editor's requests kept for chats (`aiSendStyles`) were among the settings, which are read before the
+ * passcode is entered and so are not encrypted by it: each goes to the state of the account that kept it, and the
+ * settings are left with none - but those of an account whose state could not be read this time, which wait there for
+ * the next start. Those of an account signed in here no more go
+ */
+function moveAiSendStylesToAccounts(loaded: LoadStateResult[]) {
+  const kept: State['aiSendStyles'] = {};
+  for(const {common: {settings}} of loaded) {
+    Object.assign(kept, settings.aiSendStyles);
+  }
+
+  const waiting: State['aiSendStyles'] = {};
+  for(const key in kept) {
+    // * its key begins with the account's user (getAiSendStyleKey)
+    const account = loaded.find(({userId}) => userId && key.startsWith(userId + ':'));
+    if(account?.unreadable) {
+      waiting[key] = kept[key];
+    } else if(account && account.state.aiSendStyles[key] === undefined) { // * what the state keeps already is newer
+      account.state.aiSendStyles[key] = kept[key];
+      account.pushedKeys.add('aiSendStyles');
+    }
+  }
+
+  for(const {common: {settings}} of loaded) {
+    settings.aiSendStyles = {...waiting};
+  }
 }
 
 function deleteOldDatabase() {
@@ -481,6 +594,17 @@ async function loadStateForAllAccounts() {
     await commonStateStorage.clear();
   }
 
+  // * whether the passcode is on is read anew: this tab read it as it started, maybe before a worker of the site turned
+  // * it on or off, and was not told (a worker of another URL), and the accounts are read where it says
+  const isUsingPasscode = await readIsUsingPasscode();
+  if(isUsingPasscode !== undefined) {
+    DeferredIsUsingPasscode.resolveDeferred(isUsingPasscode);
+  }
+
+  // * the settings as this start reads them (`readIsUsingPasscode` has just read them from the disk), before it fills in
+  // * or moves anything in them
+  const settingsRead = copy(commonStateStorage.getFromCache('settings'));
+
   const perf = performance.now();
   const hasMultiAccount = await checkIfHasMultiAccount() && !TEST_MULTI_MIGRATION;
 
@@ -496,22 +620,31 @@ async function loadStateForAllAccounts() {
 
   if(!hasMultiAccount) {
     stateForFirstAccount = await loadOldState();
-    await Promise.all([
-      moveAccessKeysToMultiAccountFormat(),
-      moveStoragesToMultiAccountFormat()
-    ]);
-    stateForFirstAccount.refetchStorages = true;
+    if(!await moveAccessKeysToMultiAccountFormat()) {
+      stateForFirstAccount = undefined;
+    }
 
     if(!TEST_MULTI_MIGRATION) {
       deleteOldDatabase(); // * don't wait for the result
     }
-  } else {
+  }
+
+  if(!stateForFirstAccount) {
+    // * before its auth key is compared with the copy kept for Web A, which may be left behind a passcode turned on
+    await AccountController.removeLegacyCopyBehindPasscode();
     stateForFirstAccount = await loadStateForAccount(1);
   }
 
   applyBuildVersionToStorage();
 
   const [...rest] = await restPromise;
+
+  moveAiSendStylesToAccounts([stateForFirstAccount, ...rest]);
+  // * settings that could not be read are not written over with the defaults they were taken for
+  stateForFirstAccount.settingsChange = commonStateStorage.isAvailable() ? {
+    keys: changedDeepPaths(settingsRead, stateForFirstAccount.common.settings),
+    from: {settings: settingsRead}
+  } : {keys: []};
 
   if(DEBUG) {
     console.log('loadStateForAllAccounts time', performance.now() - perf);
@@ -527,5 +660,8 @@ async function loadStateForAllAccounts() {
 
 let promise: ReturnType<typeof loadStateForAllAccounts>;
 export default function loadStateForAllAccountsOnce() {
-  return promise ??= loadStateForAllAccounts();
+  // * a worker of the site turning the passcode on or off moves the accounts and their states between the encrypted
+  // * stores and the clear: read half way through, a slot would look signed out - signed out for that start, its old
+  // * keys taken for the first account's, and what is kept of it reset
+  return promise ??= whilePasscodeStays(loadStateForAllAccounts);
 }
