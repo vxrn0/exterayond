@@ -5,6 +5,7 @@
 
 import {logger} from '@lib/logger';
 import ByteBuf from '@lib/calls/p2P/byteBuf';
+import {crc32c} from '@helpers/number/crc32';
 
 const DEBUG_CALLS = true;
 const log = logger('CALL-SCTP');
@@ -25,6 +26,10 @@ const SCTP_RECEIVE_WINDOW = 0x500000;
 const SCTP_MAX_PENDING_PEER_DATA_CHUNKS = 256;
 const SCTP_MAX_PENDING_PEER_DATA_BYTES = 0x100000;
 const SCTP_MAX_PENDING_PEER_TSN_GAP = 1024;
+// * what we send while the handshake is incomplete: whether it completes is up to the peer, and so is how much
+// * there is to send meanwhile (data channel messages and unframed packets are answered without it)
+const SCTP_MAX_PENDING_PAYLOADS = 256;
+const SCTP_MAX_PENDING_PAYLOADS_BYTES = 0x100000;
 const SCTP_INIT_RETRY_DELAY = 1000;
 const SCTP_MAX_INIT_RETRY_DELAY = 8000;
 const SCTP_STREAM_ID = 0;
@@ -39,8 +44,6 @@ const SCTP_STATE_COOKIE = 7;
 const SCTP_COOKIE_ECHO = 10;
 const SCTP_COOKIE_ACK = 11;
 const SCTP_DATA = 0;
-
-const CRC32C_TABLE = createCrc32cTable();
 
 export class SctpSignaling {
   private localTag = generateUint32();
@@ -67,6 +70,8 @@ export class SctpSignaling {
 
   private pendingPayloads: ByteBuf[] = [];
 
+  private pendingPayloadsSize = 0;
+
   private pendingPackets: number[][] = [];
 
   private pendingPeerData = new Map<number, SctpDataChunk>();
@@ -81,7 +86,7 @@ export class SctpSignaling {
       return Array.from(this.createDataPacket(payload));
     }
 
-    this.pendingPayloads.push(payload);
+    this.bufferPendingPayload(payload);
     if(!this.initSent) {
       return this.createInitRetryPacket();
     }
@@ -95,6 +100,24 @@ export class SctpSignaling {
     }
 
     return undefined;
+  }
+
+  // * the first payloads (the setup, the first negotiation) are the ones kept: the rest is dropped
+  private bufferPendingPayload(payload: ByteBuf) {
+    if(
+      this.pendingPayloads.length >= SCTP_MAX_PENDING_PAYLOADS ||
+      this.pendingPayloadsSize + payload.length > SCTP_MAX_PENDING_PAYLOADS_BYTES
+    ) {
+      logSctp('payload dropped: pending payloads buffer full', {
+        length: payload.length,
+        pendingCount: this.pendingPayloads.length,
+        pendingBytes: this.pendingPayloadsSize
+      });
+      return;
+    }
+
+    this.pendingPayloads.push(payload);
+    this.pendingPayloadsSize += payload.length;
   }
 
   private shouldRetryInit() {
@@ -450,6 +473,7 @@ export class SctpSignaling {
 
     const payloads = this.pendingPayloads;
     this.pendingPayloads = [];
+    this.pendingPayloadsSize = 0;
     payloads.forEach((payload) => {
       this.pendingPackets.push(Array.from(this.createDataPacket(payload)));
     });
@@ -477,6 +501,7 @@ export class SctpSignaling {
     this.isEstablished = false;
     this.cookie = ByteBuf.alloc(0);
     this.pendingPayloads = [];
+    this.pendingPayloadsSize = 0;
     this.pendingPackets = [];
     this.clearPendingPeerData();
     this.reassembly = undefined;
@@ -535,7 +560,7 @@ export class SctpSignaling {
     packet.writeUInt16BE(SCTP_PORT, 2);
     packet.writeUInt32BE(verificationTag, 4);
     chunk.copy(packet, 12);
-    packet.writeUInt32LE(crc32c(packet), 8);
+    packet.writeUInt32LE(sctpChecksum(packet), 8);
     return packet;
   }
 
@@ -617,7 +642,7 @@ export function isSctpPacket(packet: ByteBuf) {
 }
 
 function hasValidSctpChecksum(packet: ByteBuf) {
-  return isSctpPacket(packet) && packet.readUInt32LE(8) === crc32c(packet);
+  return isSctpPacket(packet) && packet.readUInt32LE(8) === sctpChecksum(packet);
 }
 
 function align4(value: number) {
@@ -639,26 +664,11 @@ function getForwardTsnGap(tsn: number, expectedTsn: number) {
   return (tsn - expectedTsn) >>> 0;
 }
 
-function createCrc32cTable() {
-  const table: number[] = [];
-  for(let i = 0; i < 256; i++) {
-    let value = i;
-    for(let bit = 0; bit < 8; bit++) {
-      value = value & 1 ? (0x82F63B78 ^ (value >>> 1)) : value >>> 1;
-    }
-    table[i] = value >>> 0;
-  }
-  return table;
-}
-
-function crc32c(data: ByteBuf) {
+// * the checksum is taken over the packet with its own field zeroed
+function sctpChecksum(data: ByteBuf) {
   const buffer = ByteBuf.wrap(data);
   buffer.writeUInt32LE(0, 8);
-  let crc = 0xFFFFFFFF;
-  for(let i = 0; i < buffer.length; i++) {
-    crc = CRC32C_TABLE[(crc ^ buffer[i]) & 0xFF] ^ (crc >>> 8);
-  }
-  return (~crc) >>> 0;
+  return crc32c(buffer);
 }
 
 function logSctp(message: string, data: Record<string, unknown> = {}) {
