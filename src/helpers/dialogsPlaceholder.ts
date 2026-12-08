@@ -68,7 +68,9 @@ export default class DialogsPlaceholder {
     this.shimmer.night = this.night = sizes.night;
     this.tempId = 0;
     this.canvas = document.createElement('canvas');
-    this.canvas.classList.add('dialogs-placeholder-canvas');
+    // * disable-hover: the skeleton fades out over the rows that came in, and a press there is theirs - a click
+    // * on a chat shown at startup went nowhere for as long as the fade lasted
+    this.canvas.classList.add('dialogs-placeholder-canvas', 'disable-hover');
     this.ctx = this.canvas.getContext('2d');
 
     this.generatedValues = [];
@@ -125,7 +127,7 @@ export default class DialogsPlaceholder {
     this.detachTime = Date.now();
 
     const animationLevel = liteMode.getAnimationLevel();
-    if(!animationLevel || !this.inView) { // * nobody would see it go
+    if(!animationLevel || !this.inView || !this.hasSize()) { // * nobody would see it go
       this.remove();
     } else if(animationLevel === 1) {
       // * reduced animations: the skeleton held still, and it fades out as a whole
@@ -253,10 +255,27 @@ export default class DialogsPlaceholder {
     mediaSizes.addEventListener('resize', this.onResize);
   }
 
+  // * a box that is not laid out - the list it measures is in a hidden tab (the chat list under
+  // * Settings) - has no rows to draw, and a canvas of no size cannot even make a pattern
+  private hasSize() {
+    const {canvas} = this;
+    return !!(canvas.width && canvas.height);
+  }
+
   // * redraws without touching the subscriptions, as it runs from inside their dispatch
   private runAnimation() {
     const {canvas, shimmer} = this;
     const tempId = ++this.tempId;
+    if(!this.hasSize()) {
+      // * the resize that gives it a size draws it again
+      this.looping = false;
+      if(this.detachTime) {
+        this.remove();
+      }
+
+      return;
+    }
+
     const pattern = this.createPattern();
 
     shimmer.settings({
