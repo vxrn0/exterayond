@@ -1,7 +1,7 @@
 import type {Channel} from '@appManagers/appChatsManager';
 import type {AppSidebarRight} from '@components/sidebarRight';
 import type Chat from '@components/chat/chat';
-import {RIGHT_COLUMN_ACTIVE_CLASSNAME, LEFT_COLUMN_ACTIVE_CLASSNAME} from '@lib/appColumns';
+import {LEFT_COLUMN_ACTIVE_CLASSNAME} from '@lib/appColumns';
 import mediaSizes, {ScreenSize} from '@helpers/mediaSizes';
 import rootScope, {BroadcastEvents} from '@lib/rootScope';
 import ButtonIcon from '@components/buttonIcon';
@@ -40,6 +40,7 @@ import callbackify from '@helpers/callbackify';
 import confirmationPopup from '@components/confirmationPopup';
 import noop from '@helpers/noop';
 import clearHistoryWithConfirmation from '@components/clearHistory';
+import {isWalletAvailable, isWalletReleased} from '@lib/wallet/release';
 import blockUserWithConfirmation, {unblockUser} from '@components/blockUser';
 import shareContact, {canShareContact} from '@components/shareContact';
 import addContact from '@components/addContact';
@@ -50,7 +51,7 @@ import {Middleware, MiddlewareHelper, getMiddleware} from '@helpers/middleware';
 import {setBadgeCount} from '@helpers/setBadgeContent';
 import createBadge from '@helpers/createBadge';
 import AppStatisticsTab from '@components/sidebarRight/tabs/statistics';
-import {ChatType} from './chatType';
+import {ChatType, isNonHistoryChatType} from './chatType';
 import {showRtmpStartStreamPopup} from '@components/rtmp/adminPopup';
 import showSendGiftPopup from '@components/popups/sendGift';
 import {openRemoveFeePopup} from '@components/chat/removeFee';
@@ -75,6 +76,7 @@ import openBoosts from '@components/openBoosts';
 import getAddBotToChatAction from '@appManagers/utils/bots/getAddBotToChatAction';
 import canReportBot from '@appManagers/utils/bots/canReportBot';
 import joinChat from '@components/chat/joinChat';
+import verifyMenuItem from '@helpers/verifyMenuItem';
 
 type ButtonToVerify = {element?: HTMLElement, verify: () => boolean | Promise<boolean>};
 
@@ -293,7 +295,8 @@ export default class ChatTopbar {
             return;
           }
 
-          this.appSidebarRight.toggleSidebar(!document.body.classList.contains(RIGHT_COLUMN_ACTIVE_CLASSNAME));
+          // * a second click also cancels an opening that still waits for the profile
+          this.appSidebarRight.toggleSidebar(!this.appSidebarRight.isShownOrOpening());
         } else {
           this.appSidebarRight.toggleSidebar(true);
         }
@@ -339,7 +342,7 @@ export default class ChatTopbar {
       const buttons = this.buttonsToVerify.concat(isMenuOpen ? this.menuButtons as any : []);
       const results = await Promise.all(buttons.map(async(button) => {
         return {
-          result: await button.verify(),
+          result: await verifyMenuItem(button),
           button
         }
       }));
@@ -654,6 +657,29 @@ export default class ChatTopbar {
       verify: async() => (
         this.chat.isChannel || (this.chat.peerId.isUser() && !this.chat.isBot && (await this.managers.appUsersManager.isRegularUser(this.peerId)))
       ) && !(this.chat.type === ChatType.Logs)
+    }, {
+      icon: 'wallet',
+      text: 'WalletSendMoney',
+      onClick: () => {
+        const peerId = this.peerId;
+        import('@components/wallet').then(({default: showWalletPopup}) => {
+          showWalletPopup({send: {userId: peerId.toUserId()}, fromChat: true});
+        });
+      },
+      verify: async() => (
+        isWalletReleased() &&
+        this.chat.peerId.isUser() &&
+        !this.chat.isBot &&
+        rootScope.myId !== this.peerId &&
+        this.chat.type !== ChatType.Logs &&
+        (await this.managers.appUsersManager.isRegularUser(this.peerId)) &&
+        isWalletAvailable(await apiManagerProxy.getAppConfig())
+      )
+    }, {
+      icon: 'image',
+      text: 'SetWallpapers',
+      onClick: () => this.chat.toggleThemeChooser(),
+      verify: () => this.chat.canChooseTheme()
     }, {
       icon: 'message',
       text: 'ChannelDirectMessages.Manage',
@@ -1166,7 +1192,8 @@ export default class ChatTopbar {
   };
 
   private onMuteClick = () => {
-    showMutePopup(this.peerId);
+    // * the topic's, as the menu item's own check and Unmute read it
+    showMutePopup(this.peerId, this.chat.threadId);
   };
 
   private onUnmuteClick = () => {
@@ -1367,24 +1394,19 @@ export default class ChatTopbar {
     this.status?.destroy();
     const status = this.status = this.createStatus();
 
+    // * all at once: the auto-delete period is not awaited on its own before the rest starts
     const promises = [
-      this.managers.appPeersManager.isBroadcast(peerId),
-      this.managers.appPeersManager.isAnyChat(peerId),
-      peerId.isAnyChat() ? this.chat.peer : undefined,
       newAvatar?.readyThumbPromise,
       this.setTitleManual(),
       status?.prepare(true),
       modifyAckedPromise(this.plates.requests.setPeerId(peerId)),
       modifyAckedPromise(this.plates.actions.setPeerId(peerId)),
       modifyAckedPromise(this.plates.removeFee.setPeerId(peerId)),
-      this.chat.type === ChatType.Chat ? await modifyAckedPromise(this.chat.getAutoDeletePeriod()) : undefined,
+      this.chat.type === ChatType.Chat ? modifyAckedPromise(this.chat.getAutoDeletePeriod()) : undefined,
       this.setupPinnedMessageForPeer()
     ] as const;
 
     const [
-      isBroadcast,
-      isAnyChat,
-      chat,
       _,
       setTitleCallback,
       setStatusCallback,
@@ -1400,7 +1422,7 @@ export default class ChatTopbar {
     }
 
     return () => {
-      const canHaveSomeButtons = !(this.chat.type === ChatType.Pinned || this.chat.type === ChatType.Scheduled || this.chat.type === ChatType.Welcome || this.chat.type === ChatType.Static || this.chat.type === ChatType.Logs);
+      const canHaveSomeButtons = !(this.chat.type === ChatType.Pinned || isNonHistoryChatType(this.chat.type));
       const canHaveSearch = canHaveSomeButtons || this.chat.type === ChatType.Logs;
 
       if(this.btnSearch) {
@@ -1543,11 +1565,7 @@ export default class ChatTopbar {
         minusFirst: this.chat.isForum
       });
       if(count === undefined && middleware()) {
-        const historyStorage = this.chat.getHistoryStorage();
-        el.compareAndUpdate(typeof(historyStorage.count) !== 'number' ?
-          {key: 'Loading', args: undefined} :
-          {args: [historyStorage.count - (this.chat.isForum ? 1 : 0)]}
-        );
+        this.setMessagesCount(el, 'Chat.Title.Comments', this.chat.getHistoryStorage().count, this.chat.isForum);
       }
 
       titleEl = el.element;
@@ -1645,6 +1663,14 @@ export default class ChatTopbar {
     this.chat.updatePinnedFloatingHeight(reservedFloatingHeight);
   };
 
+  // * a count not known yet, or made unknown again while the history loads anew, is not a zero
+  private setMessagesCount(el: I18n.IntlElement, key: LangPackKey, count: number | null, minusFirst?: boolean) {
+    el.compareAndUpdate(typeof(count) !== 'number' ?
+      {key: 'Loading', args: undefined} :
+      {key, args: [count - (minusFirst ? 1 : 0)]}
+    );
+  }
+
   private messagesCounter({
     middleware,
     key,
@@ -1668,9 +1694,7 @@ export default class ChatTopbar {
 
       createEffect(on(
         () => [this.chat.historyStorage.count, this.chat.historyStorage.wasFetched] as const,
-        ([count]) => {
-          el.compareAndUpdate({key, args: [count - (minusFirst ? 1 : 0)]});
-        },
+        ([count]) => this.setMessagesCount(el, key, count, minusFirst),
         {defer: displayLoading ? !this.chat.historyStorage.wasFetched : true}
       ));
     });

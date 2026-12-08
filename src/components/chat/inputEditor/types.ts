@@ -12,6 +12,10 @@ import type {InputFormattingTypes} from '@helpers/dom/getInputFormattingTypes';
 import type {InstantViewHeadingLevel} from '@components/instantViewFormatting';
 import type {ButtonBackground, ButtonRowAlign} from '@components/wrappers/buttonTypes';
 
+/** The marks of a node of the editor's document, as JSON */
+export type TiptapMarks = NonNullable<JSONContent['marks']>;
+export type TiptapMark = TiptapMarks[number];
+
 export type ChatInputEditorSelection = {
   backward?: true,
   from: number,
@@ -341,6 +345,7 @@ export interface ChatInputEditor {
   setEditable(editable: boolean): void;
   isExpanded(): boolean;
   setExpanded(expanded: boolean): void;
+  setInlineBotPlaceholder(placeholder?: string): void;
   setNoAutolink(noAutolink: boolean): void;
   setRichMessage(message: RichMessage): boolean;
   setTableTitle(title: string): boolean;

@@ -19,6 +19,7 @@ import {hotReloadGuard} from '@lib/solidjs/hotReloadGuardProvider';
 import {hotListen} from '@helpers/hotModule';
 import apiManagerProxy from '@lib/apiManagerProxy';
 import {exterayondSettings} from '@stores/exterayondSettings';
+import {isReactionFlightHeld, launchReactionFlight} from '@components/chat/reactionFlight';
 
 
 const CLASS_NAME = 'reactions';
@@ -34,6 +35,10 @@ export type PendingPaidReaction = {
   setSendTime: Setter<number>,
   sendTimeout: number,
   abortController: AbortController,
+  // * the stars held back for it in this tab (stores/stars)
+  reservationId?: string,
+  // * whom it is sent as: the last one asked for stands until another is (a star's tap asks for none)
+  sendAsPeerId?: PeerId
 };
 
 const PENDING_PAID_REACTIONS: Map<string, PendingPaidReaction> = new Map();
@@ -157,6 +162,12 @@ export default class ReactionsElement extends HTMLElement {
   }
 
   connectedCallback() {
+    // * a row made for no message (a picture of one, `copyElement`, put in the page while a bubble changes) is
+    // * no row of any: not registered, nor raising a bubble for an effect
+    if(this.key === undefined) {
+      return;
+    }
+
     let set = REACTIONS_ELEMENTS.get(this.key);
     if(!set) {
       REACTIONS_ELEMENTS.set(this.key, set = new Set());
@@ -184,6 +195,10 @@ export default class ReactionsElement extends HTMLElement {
   }
 
   disconnectedCallback() {
+    if(this.key === undefined) {
+      return;
+    }
+
     const set = REACTIONS_ELEMENTS.get(this.key);
     set.delete(this);
     if(!set.size) {
@@ -388,6 +403,8 @@ export default class ReactionsElement extends HTMLElement {
       totalReactions < REACTIONS_DISPLAY_COUNTER_AT[this.type];
     const customEmojiElements: ReturnType<ReactionElement['render']>[] = new Array(counts.length);
     let paidReactionElement: ReactionElement, pendingPaidReaction: PendingPaidReaction;
+    // the reactions it did not show before
+    const created: Set<ReactionElement> = new Set();
     this.sorted = counts.map((reactionCount, idx, arr) => {
       let reactionElement: ReactionElement = this.sorted.find((reactionElement) => reactionsEqual(reactionElement.reactionCount.reaction, reactionCount.reaction));
       if(!reactionElement) {
@@ -395,6 +412,7 @@ export default class ReactionsElement extends HTMLElement {
         reactionElement = ReactionElement.create();
         reactionElement.init(this.type, middlewareHelper.get());
         this.middlewareHelpers.set(reactionElement, middlewareHelper);
+        created.add(reactionElement);
       }
 
       reactionElement.classList.toggle('is-last', idx === (arr.length - 1));
@@ -439,6 +457,12 @@ export default class ReactionsElement extends HTMLElement {
     this.sorted.forEach((element, idx) => {
       positionElementByIndex(element, this, idx);
     });
+
+    // a reaction chosen for it flies to where it ends, once that is laid out: after the change it is made in, which
+    // the list is kept in place around, and before the change is shown
+    if(!this.isPlaceholder && isReactionFlightHeld(this.key)) {
+      queueMicrotask(() => this.launchFlight(created));
+    }
 
     if(pendingPaidReaction) {
       const {width} = paidReactionElement.getBoundingClientRect();
@@ -513,20 +537,71 @@ export default class ReactionsElement extends HTMLElement {
     }
   }
 
+  private launchFlight(created: Set<ReactionElement>) {
+    const element = this.isConnected && this.sorted.find(({reactionCount}) => {
+      return reactionCount.chosen_order !== undefined && isReactionFlightHeld(this.key, reactionCount.reaction);
+    });
+    if(!element) {
+      return;
+    }
+
+    const flight = element.flight = launchReactionFlight({
+      key: this.key,
+      reaction: element.reactionCount.reaction,
+      target: element.stickerContainer,
+      // one it showed before shows on as the flight lands on it (ReactionsLayoutInBubble's drawImage)
+      hide: created.has(element) ? () => this.hideSticker(element) : undefined
+    });
+    flight?.landed.then(() => {
+      if(element.flight === flight) {
+        element.flight = undefined;
+      }
+    });
+  }
+
+  // a reaction's emoji hidden, and what shows it again; a custom one is drawn by the row's canvas, which leaves out
+  // what is not laid out
+  private hideSticker(element: ReactionElement) {
+    const {stickerContainer} = element;
+    const customEmoji = stickerContainer.querySelector<HTMLElement>('custom-emoji-element');
+    stickerContainer.style.visibility = 'hidden';
+    if(customEmoji) {
+      customEmoji.style.display = 'none';
+      this.customEmojiRenderer?.forceRender();
+    }
+
+    return () => {
+      stickerContainer.style.removeProperty('visibility');
+      if(customEmoji) {
+        customEmoji.style.removeProperty('display');
+        this.customEmojiRenderer?.forceRender();
+      }
+    };
+  }
+
   private async handleChangedResults(changedResults: ReactionCount[], waitPromise?: Promise<any>, withDelay?: boolean) {
     await getHeavyAnimationPromise();
     // ! temp
-    if(this.context.peerId !== hotReloadGuard.appImManager.chat.peerId) return;
-    if(withDelay) {
-      waitPromise = (waitPromise || Promise.resolve()).then(() => pause(150));
-    }
+    const isShown = () => this.context.peerId === hotReloadGuard.appImManager.chat.peerId;
+    const getElement = (reactionCount: ReactionCount) => this.sorted.find((reactionElement) => {
+      return reactionsEqual(reactionElement.reactionCount.reaction, reactionCount.reaction);
+    });
 
+    // one flown to plays as its flight comes near and lands: it loads meanwhile, and takes its place as it starts
+    const flown = changedResults.filter((reactionCount) => getElement(reactionCount)?.flight);
+    if(isShown()) flown.forEach((reactionCount) => {
+      const element = getElement(reactionCount);
+      element.fireAroundAnimation(element.flight.hit, element.flight.landed);
+    });
+
+    // the others play as they are chosen, loading meanwhile, and keep to their reaction while the bubble is shown
+    // changing around it (`waitPromise`); one read plays a moment after it stands where it ends
+    if(!isShown()) return;
+    const playPromise = withDelay ? Promise.resolve(waitPromise).then(() => pause(150)) : undefined;
     changedResults.forEach((reactionCount) => {
-      const reactionElement = this.sorted.find((reactionElement) => {
-        return reactionsEqual(reactionElement.reactionCount.reaction, reactionCount.reaction);
-      });
-
-      reactionElement?.fireAroundAnimation(waitPromise);
+      if(!flown.includes(reactionCount)) {
+        getElement(reactionCount)?.fireAroundAnimation(playPromise, undefined, waitPromise);
+      }
     });
   }
 }

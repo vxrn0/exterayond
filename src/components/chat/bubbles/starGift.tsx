@@ -12,6 +12,7 @@ import {Sparkles} from '@components/sparkles';
 import classNames from '@helpers/string/classNames';
 import {I18nTsx} from '@helpers/solid/i18n';
 import {MyStarGift} from '@appManagers/appGiftsManager';
+import {HIDDEN_PEER_ID} from '@appManagers/constants';
 import {StarGiftBadge} from '@components/stargifts/stargiftBadge';
 import {StarGiftBackdrop} from '@components/stargifts/stargiftBackdrop';
 import {MyDocument} from '@appManagers/appDocsManager';
@@ -25,6 +26,7 @@ import I18n from '@lib/langPack';
 export function StarGiftBubble(props: {
   gift: MyStarGift
 
+  // * none: a sender the notice does not name, drawn as a hidden author
   fromId: PeerId
   asUpgrade?: boolean;
   asPrepaidUpgrade?: boolean;
@@ -74,6 +76,15 @@ export function StarGiftBubble(props: {
 
     if(props.asUpgrade) {
       return <I18nTsx key="StarGiftDefaultMessageUpgrade" />
+    }
+
+    if(props.gift.isConverted && props.gift.isIncoming) {
+      return (
+        <I18nTsx
+          key="StarGiftGotStars"
+          args={`${props.gift.raw.convert_stars}`}
+        />
+      );
     }
 
     if(props.gift.raw.convert_stars !== undefined && !props.gift.isUpgraded) {
@@ -140,8 +151,8 @@ export function StarGiftBubble(props: {
         class={/* @once */ styles.from}
         args={
           <div class={/* @once */ styles.fromUser}>
-            <AvatarNewTsx peerId={props.fromId} size={16} />
-            <PeerTitleTsx peerId={props.fromId} />
+            <AvatarNewTsx peerId={props.fromId || HIDDEN_PEER_ID} size={16} />
+            <PeerTitleTsx peerId={props.fromId || HIDDEN_PEER_ID} />
           </div>
         }
       />

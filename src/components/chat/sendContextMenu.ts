@@ -14,6 +14,8 @@ import {getOverlayRoot} from '@helpers/appWindow';
 import {positionMenuTrigger} from '@helpers/positionMenu';
 import {bindManagersToSession} from '@lib/accounts/bindManagersToAccount';
 import {exterayondSettings} from '@stores/exterayondSettings';
+import verifyMenuItem from '@helpers/verifyMenuItem';
+import I18n from '@lib/langPack';
 
 /**
  * A send button's menu lives in the overlay root like every other menu, placed against the button:
@@ -47,7 +49,11 @@ export default class SendMenu {
     // * no room past the menu's end: the effects bar keeps over the menu, with no bubble at the button
     effectsWithinMenu?: () => boolean,
     effect?: () => DocId,
-    onEffect?: (effect: DocId) => void
+    onEffect?: (effect: DocId) => void,
+    /** what the AI editor does to what is sent, when a request of it is saved for that */
+    aiSendStyleLabel?: () => string,
+    onSendWithoutAiStyleClick?: () => void,
+    onRemoveAiStyleClick?: () => void
   }) {
     this.middlewareHelper = options.middleware.create();
     this.createMenu();
@@ -73,6 +79,20 @@ export default class SendMenu {
   }
 
   private createButtons(): ButtonMenuItemOptionsVerifiable[] {
+    // * named by what it turns off, as the menu opens
+    const turnOffAiSendStyle: ButtonMenuItemOptionsVerifiable = {
+      icon: 'edit_stars',
+      text: 'AiEditor.ApplyOnSend.TurnOff',
+      textArgs: [''],
+      onClick: this.options.onRemoveAiStyleClick,
+      verify: () => {
+        const label = this.options.aiSendStyleLabel?.();
+        if(!label) return false;
+        (I18n.weakMap.get(turnOffAiSendStyle.textElement) as I18n.IntlElement)?.update({args: [label]});
+        return true;
+      }
+    };
+
     // * GHOST-08: with `silentMessageByDefault` on, ordinary sends go without
     // * sound, so the menu item is the explicit escape in the opposite
     // * direction (Android's send popup: "Send with Sound", notify icon on).
@@ -100,6 +120,11 @@ export default class SendMenu {
       onClick: this.options.onSendWhenOnlineClick,
       verify: async() => this.type === 'schedule' && (await this.options.canSendWhenOnline?.()) && !this.isPaid
     }, {
+      icon: 'send2',
+      text: 'AiEditor.ApplyOnSend.SendAsIs',
+      onClick: this.options.onSendWithoutAiStyleClick,
+      verify: () => !!this.options.aiSendStyleLabel?.()
+    }, turnOffAiSendStyle, {
       icon: 'crossround',
       text: 'Effect.Remove',
       danger: true,
@@ -132,7 +157,7 @@ export default class SendMenu {
 
         cancelEvent(e);
         await Promise.all(buttons.map(async(button) => {
-          const result = await button.verify();
+          const result = await verifyMenuItem(button);
           button.element.classList.toggle('hide', !result);
         }));
 
@@ -163,7 +188,6 @@ export default class SendMenu {
               const availableEffect = availableEffects.find((effect) => effect.effect_sticker_id === stickerDocId);
               this.options.onEffect(availableEffect.id);
             },
-            getOpenPosition: (hasMenu) => ChatContextMenu.getReactionsOpenPosition(reactionsMenu, hasMenu),
             isEffects: true
           });
 
@@ -172,8 +196,8 @@ export default class SendMenu {
           // const menuPadding = ChatContextMenu.getReactionsMenuPadding(reactionsMenuPosition);
         }
 
-        // * the owner went away while the menu was being built
-        if(!menuMiddleware()) {
+        // * the owner went away while the menu was being built, or no longer has it opened
+        if(!menuMiddleware() || (this.options.onOpen && !this.options.onOpen())) {
           middlewareHelper.destroy();
           return;
         }

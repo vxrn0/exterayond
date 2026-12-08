@@ -5,13 +5,14 @@ import type {AppImManager, ChatSetPeerOptions} from '@lib/appImManager';
 import EventListenerBase from '@helpers/eventListenerBase';
 import {logger, LogTypes} from '@lib/logger';
 import rootScope from '@lib/rootScope';
-import {exterayondSettings, resolveChatThemeOverride} from '@stores/exterayondSettings';
+import {exterayondSettings} from '@stores/exterayondSettings';
 import ChatBubbles, {FullMid, splitFullMid} from '@components/chat/bubbles';
 import ChatContextMenu from '@components/chat/contextMenu';
-import ChatInput from '@components/chat/input';
+import ChatInput, {CHAT_INPUT_BASE_HEIGHT} from '@components/chat/input';
 import ChatSelection from '@components/chat/selection';
 import ChatTopbar from '@components/chat/topbar';
-import {HIDDEN_PEER_ID, NULL_PEER_ID, REPLIES_HIDDEN_CHANNEL_ID, REPLIES_PEER_ID, SEND_PAID_WITH_STARS_DELAY, SERVICE_PEER_ID, VERIFICATION_CODES_BOT_ID} from '@appManagers/constants';
+import {NULL_PEER_ID, REPLIES_PEER_ID, SEND_PAID_WITH_STARS_DELAY, VERIFICATION_CODES_BOT_ID} from '@appManagers/constants';
+import getAutoDeleteUnavailablePeerIds from '@appManagers/utils/peers/getAutoDeleteUnavailablePeerIds';
 import mediaSizes, {ScreenSize} from '@helpers/mediaSizes';
 import ChatSearch from '@components/chat/search';
 import IS_TOUCH_SUPPORTED from '@environment/touchSupport';
@@ -24,7 +25,9 @@ import AppSharedMediaTab from '@components/sidebarRight/tabs/sharedMediaTab';
 import noop from '@helpers/noop';
 import middlewarePromise from '@helpers/middlewarePromise';
 import indexOfAndSplice from '@helpers/array/indexOfAndSplice';
-import {Message, WallPaper, Chat as MTChat, Reaction, AvailableReaction, MessageEntity, PaymentsPaymentForm, InputPeer, User, StoriesStealthMode} from '@layer';
+import {Message, WallPaper, Chat as MTChat, Reaction, AvailableReaction, MessageEntity, PaymentsPaymentForm, InputPeer, User, StoriesStealthMode, Theme} from '@layer';
+import {getChatBackgroundFromFullPeer} from '@components/chat/chatTheme';
+import {toastNew} from '@components/toast';
 import animationIntersector, {AnimationItemGroup} from '@components/animationIntersector';
 import apiManagerProxy from '@lib/apiManagerProxy';
 import deferredPromise, {CancellablePromise, bindPromiseToDeferred} from '@helpers/cancellablePromise';
@@ -43,7 +46,7 @@ import {useFullPeer, type PeerFull} from '@stores/fullPeers';
 import {useAppConfig, useAppState} from '@stores/appState';
 import callbackify from '@helpers/callbackify';
 import useIsNightTheme from '@hooks/useIsNightTheme';
-import useStars, {setReservedStars} from '@stores/stars';
+import useStars, {releaseReservedStars, reserveStars} from '@stores/stars';
 import {getPendingPaidReactionKey, PENDING_PAID_REACTION_SENT_ABORT_REASON, PENDING_PAID_REACTIONS} from '@components/chat/reactions';
 import showUndoablePaidTooltip, {paidReactionLangKeys} from '@components/chat/undoablePaidTooltip';
 import namedPromises from '@helpers/namedPromises';
@@ -55,16 +58,21 @@ import {isTempId} from '@appManagers/utils/messages/isTempId';
 import {usePeer} from '@stores/peers';
 import {useAppSettings} from '@stores/appSettings';
 import useHistoryStorage from '@stores/historyStorages';
+import useTopbarBarsHeight from '@stores/topbarBarsHeight';
 import useAutoDownloadSettings, {ChatAutoDownloadSettings} from '@hooks/useAutoDownloadSettings';
 import usePeerTranslation from '@hooks/usePeerTranslation';
 import debounce from '@helpers/schedulers/debounce';
 import appNavigationController from '@components/appNavigationController';
-import {LEFT_COLUMN_ACTIVE_CLASSNAME, APP_TABS} from '@lib/appColumns';
+import {LEFT_COLUMN_ACTIVE_CLASSNAME, RIGHT_COLUMN_ACTIVE_CLASSNAME, APP_TABS} from '@lib/appColumns';
+import {doubleRaf} from '@helpers/schedulers';
+import {getHeavyAnimationPromise} from '@hooks/useHeavyAnimationCheck';
 import {AckedResult} from '@lib/superMessagePort';
 import SolidJSHotReloadGuardProvider, {hotReloadGuard} from '@lib/solidjs/hotReloadGuardProvider';
 import hasRights from '@appManagers/utils/chats/hasRights';
 import {ChatType} from '@components/chat/chatType';
 import {animateSingle} from '@helpers/animation';
+import {EASING_Y} from '@components/chat/bubbleShape';
+import {measureOutgoingMessageGradientCounterMove} from '@helpers/outgoingMessageGradient';
 import focusSearchInput from '@components/chat/focusSearchInput';
 import createStyleRule from '@helpers/dom/createStyleRule';
 
@@ -78,7 +86,9 @@ export type FinishPeerChangeOptions = {
   startParam?: string,
   middleware: () => boolean,
   text?: string,
-  entities?: MessageEntity[]
+  entities?: MessageEntity[],
+  /** takes the input's own layout (height, centering) to be run once the new history is mounted */
+  deferInputLayout?: (layout: () => void) => void
 };
 
 export const CHAT_SEARCH_KEYS: (keyof ChatSearchKeys)[] = ['query', 'isCacheableSearch', 'isPublicHashtag', 'savedReaction', 'fromPeerId', 'inputFilter', 'hashtagType'];
@@ -193,6 +203,9 @@ export default class Chat extends EventListenerBase<{
   public currentTheme: Parameters<typeof themeController['getThemeSettings']>[0];
   public currentWallPaper: WallPaper;
   public preferredBackgroundTransition?: ChatBackgroundTransition;
+  /** The background the theme picker previews, in place of the chat's own while it is open. */
+  public themeOverride = createSignal<{theme?: Theme, wallPaper?: WallPaper}>();
+  public themeChooser: {close: () => void};
 
   /**
    * Stashed by `_handleBackgrounds` on the peer-change publish: a bundle of the staging-slot
@@ -285,6 +298,7 @@ export default class Chat extends EventListenerBase<{
       [this.appSettings, this.setAppSettings] = useAppSettings();
       this.appConfig = useAppConfig();
       this.fullPeer = createMemo(() => useFullPeer(this.peerIdSignal[0]())());
+      createEffect(on(useTopbarBarsHeight(), (height) => this.updateTopRoom(this.pinnedFloatingHeightPx, height)));
     });
   }
 
@@ -293,59 +307,224 @@ export default class Chat extends EventListenerBase<{
   }
 
   private chatInputSurplusPx = 0;
+  private chatInputKeyboardPx = 0;
+  private chatInputUnderPx = {keyboard: 0, emoticons: 0};
+  // * a history on its way with the room under it (`moveBottomRoom`), laid out where it goes by this
+  private bottomRoomFinish: {[kind in 'keyboard' | 'panel']?: () => void} = {};
+  private inputSurplusPx = 0;
+  private bottomPanelSurplusPx: number;
   private pinnedFloatingHeightPx = 0;
+  private topbarBarsPx = 0;
   private preservePaddingScrollAbort?: () => void;
 
   public updateChatInputHeight(surplus: number) {
+    this.inputSurplusPx = surplus;
+    this.applyChatInputSurplus();
+  }
+
+  /**
+   * A panel standing in for the composer (the theme picker) takes its room while it is up. With `duration` the
+   * history goes with it as with the bot keyboard (`setChatInputKeyboardHeight`), for the panel to grow or shrink
+   * in that time.
+   */
+  public setBottomPanelHeight(height: number | undefined, duration?: number) {
+    this.bottomRoomFinish.panel?.();
+    this.bottomPanelSurplusPx = height === undefined ? undefined : height - CHAT_INPUT_BASE_HEIGHT;
+    if(duration === undefined) {
+      this.applyChatInputSurplus();
+      return;
+    }
+
+    const surplus = this.bottomPanelSurplusPx ?? this.inputSurplusPx;
+    const delta = surplus - this.chatInputSurplusPx;
+    if(!delta) return;
+    this.chatInputSurplusPx = surplus;
+    this.moveBottomRoom('panel', delta, () => {
+      // * as it is once laid out: the composer back meanwhile may have changed it (a reply's helper)
+      this.setChatInputRuleProperty('--chat-input-height-surplus', this.chatInputSurplusPx);
+      this.recomputePaddings(true);
+    }, duration);
+  }
+
+  private applyChatInputSurplus() {
+    const surplus = this.bottomPanelSurplusPx ?? this.inputSurplusPx;
     if(this.chatInputSurplusPx === surplus) return;
     this.preservePaddingScroll();
     this.chatInputSurplusPx = surplus;
-    this.setChatInputSurplusRule(surplus);
+    this.setChatInputRuleProperty('--chat-input-height-surplus', surplus);
     this.recomputePaddings();
   }
 
-  // * `--chat-input-height-surplus` is not inherited (_chat.scss): a rule of the chat's own gives it to
-  // * the few boxes that read it. Set on the chat, a custom property of its is worked out anew for
-  // * every element in it - a thousand in a short chat, on each line the input grows or a reply shown
-  private chatInputSurplusRule: ReturnType<typeof createStyleRule>;
-  private setChatInputSurplusRule(surplus: number) {
+  /**
+   * What stands under the input (the bot keyboard, `ReplyKeyboard`, or the emoji panel on a phone), with the gap above
+   * it: the history leaves that much room under itself, and the boxes laid out against the input
+   * (`--chat-input-keyboard-height`) stand that much higher. Kept apart from the surplus, which the corner buttons also
+   * read - they stand on the input's container and go with it by themselves. Each of the two tells its own height:
+   * one takes the other's place, and comes or goes in its own time.
+   *
+   * With `duration` (full animations) a history at its end goes up or down with the input, in the keyboard's
+   * time and curve, as the input does (`moveBottomRoom`).
+   */
+  public setChatInputKeyboardHeight(height: number, duration?: number, under: keyof Chat['chatInputUnderPx'] = 'keyboard') {
+    this.bottomRoomFinish.keyboard?.();
+    this.chatInputUnderPx[under] = height;
+    height = this.chatInputUnderPx.keyboard + this.chatInputUnderPx.emoticons;
+    const delta = height - this.chatInputKeyboardPx;
+    if(!delta) return;
+    this.chatInputKeyboardPx = height;
+    this.moveBottomRoom('keyboard', delta, () => {
+      this.recomputePaddings(true);
+      this.setChatInputRuleProperty('--chat-input-keyboard-height', height);
+    }, duration);
+  }
+
+  /**
+   * One under the input takes the other's place at once (the emoji panel opened over the bot keyboard, or the keyboard
+   * coming over the panel): the room under the input stays as it is, now `to`'s, for it to grow or shrink from there
+   * in its own time. Returns the room it takes over.
+   */
+  public handOverChatInputRoom(to: keyof Chat['chatInputUnderPx']) {
+    const from = to === 'keyboard' ? 'emoticons' : 'keyboard';
+    const px = this.chatInputUnderPx[to] += this.chatInputUnderPx[from];
+    this.chatInputUnderPx[from] = 0;
+    return px;
+  }
+
+  /**
+   * The room under the history changes by `delta`, `layout` laying it out. With `duration` (full animations) a
+   * history at its end goes up or down with what takes the room, in its time and the keyboard's curve, moved by
+   * the compositor alone: it is laid out where it ends (the room, the boxes, and the scroll that keeps it where it
+   * was on the screen) once it is up, or before it goes down, and only its messages are moved there, by a
+   * `translate`: nothing is laid out or scrolled on the way, so the main thread being busy cannot hold it back,
+   * and nothing it moves passes under the zone the keyboard hides (`$bubbles-keyboard-zone`). A history scrolled
+   * up stays.
+   */
+  private moveBottomRoom(kind: keyof Chat['bottomRoomFinish'], delta: number, layout: () => void, duration?: number) {
+    const bubbles = this.bubbles;
+    const scrollable = bubbles?.scrollable;
+    const inner = bubbles?.chatInner;
+    const atEnd = !!inner?.isConnected && scrollable.isScrolledToEnd;
+    const commit = () => {
+      // * read before the writes, which would have it laid out for the read
+      const position = atEnd && scrollable.scrollPosition;
+      layout();
+      // * the room taken or given back under it: at its end still, where it was on the screen
+      if(atEnd) scrollable.setScrollPositionSilently(position + delta);
+    };
+
+    if(!duration || !liteMode.isAvailable('motion')) {
+      commit();
+      return;
+    }
+
+    let finish: () => void;
+    if(!atEnd) {
+      // * nothing moves: the zone is there while the keyboard is
+      if(delta > 0) {
+        commit();
+        return;
+      }
+
+      const timeout = window.setTimeout(() => finish(), duration);
+      finish = () => {
+        clearTimeout(timeout);
+        this.bottomRoomFinish[kind] = undefined;
+        commit();
+      };
+    } else {
+      if(delta < 0) commit();
+      // * from where it was on the screen to where it ends, against where it is laid out meanwhile
+      const from = delta > 0 ? 0 : delta;
+      const to = delta > 0 ? -delta : 0;
+      const options: KeyframeAnimationOptions = {duration, easing: EASING_Y, fill: 'forwards'};
+      const moveGradient = measureOutgoingMessageGradientCounterMove(inner, from, to);
+      // * a gradient the move would take in and cannot give back: it is laid out where it ends at once
+      if(moveGradient === null) {
+        if(delta > 0) commit();
+        return;
+      }
+
+      const animations = [
+        inner.animate([{translate: `0px ${from}px`}, {translate: `0px ${to}px`}], options),
+        ...(moveGradient?.(options) || [])
+      ];
+      // * over, or cut short (the keyboard goes again on the way): it is where it was going
+      finish = () => {
+        this.bottomRoomFinish[kind] = undefined;
+        if(delta > 0) commit();
+        animations.forEach((animation) => animation.cancel());
+      };
+      animations[0].finished.then(() => {
+        if(this.bottomRoomFinish[kind] === finish) finish();
+      }, noop);
+    }
+
+    this.bottomRoomFinish[kind] = finish;
+  }
+
+  // * `--chat-input-height-surplus`, `--chat-input-keyboard-height` and `--bubbles-padding-height` are not
+  // * inherited (_chat.scss): a rule of the chat's own gives them to the few boxes that read them. Set on
+  // * the chat, a custom property of its is worked out anew for every element in it - a thousand in a short
+  // * chat, on each line the input grows or a reply shown
+  private chatInputRule: ReturnType<typeof createStyleRule>;
+  private setChatInputRuleProperty(property: string, px: number) {
     if(!this.container) {
       return;
     }
 
-    if(!this.chatInputSurplusRule) {
+    if(!this.chatInputRule) {
       const className = 'chat-surplus-' + this.animationGroup;
       this.container.classList.add(className);
-      this.chatInputSurplusRule = createStyleRule(
+      this.chatInputRule = createStyleRule(
         this.container,
         // * a list rather than an `:is()`: a selector whose own element is a class is looked at for
         // * elements of that class alone, an `:is()` for every element of every restyle
-        ['.bubbles-viewport', '.bubbles-inner', '.bubbles-group-avatar', '.bubbles-corner-button'].map((c) => `.${className} ${c}`).join(', ')
+        [
+          '.bubbles-viewport',
+          '.bubbles-inner',
+          '.bubbles-group-avatar',
+          '.bubbles-corner-button',
+          '.bubbles-scrollable',
+          // * the emoji panel stands over the input: when open, it is a child of its `.chat-input`
+          '.emoji-dropdown',
+          // * the bot keyboard under it is as much shorter as the input grows (_replyKeyboard.scss)
+          '.reply-keyboard-scrollable'
+        ].map((c) => `.${className} ${c}`).join(', ')
       );
     }
 
-    this.chatInputSurplusRule.set('--chat-input-height-surplus', surplus + 'px');
+    this.chatInputRule.set(property, px + 'px');
   }
 
   public updatePinnedFloatingHeight(value: number) {
-    if(this.pinnedFloatingHeightPx === value) return;
-    const delta = value - this.pinnedFloatingHeightPx;
-    this.pinnedFloatingHeightPx = value;
-    const scrollable = this.bubbles?.scrollable;
+    this.updateTopRoom(value, this.topbarBarsPx);
+  }
+
+  /**
+   * The room above the history: the topbar's plates (`ChatTopbar.setFloating`), and the bars over the topbar, a
+   * call's and the audio player's, which put it and the plates down (`useTopbarBarsHeight`)
+   */
+  private updateTopRoom(plates: number, bars: number) {
+    if(this.pinnedFloatingHeightPx === plates && this.topbarBarsPx === bars) return;
+    this.pinnedFloatingHeightPx = plates;
+    this.topbarBarsPx = bars;
     // * a list still on its way (the chat is opening) is scrolled where it belongs once it is mounted: reading
     // * the one being replaced only forced a layout of it
-    const wasAtEnd = this.bubbles?.chatInner?.isConnected && scrollable.isScrolledToEnd;
+    const inner = this.bubbles?.chatInner;
+    const mounted = !!inner?.isConnected;
+    const wasTop = mounted ? inner.getBoundingClientRect().top : 0;
     this.recomputePaddings();
     // Mobile-faithful (verified against iOS ListView + Android ChatActivity):
-    // leave a mid-scroll position anchored. recomputePaddings grows the
-    // in-scroller paddingTop, and the browser's own scroll anchoring keeps the
-    // visible content put as it grows — so the plate slides in OVER the content
-    // (which scrolls under it) rather than shoving it down. Both mobile clients
-    // do exactly this; neither shifts the history when a top panel appears.
-    // Only re-pin when the chat was glued to the bottom, so the newest message
-    // stays in view — otherwise the grown paddingTop drifts it off the end.
-    if(scrollable && wasAtEnd && delta > 0) {
-      scrollable.setScrollPositionSilently(scrollable.scrollPosition + delta);
+    // the history stays where it is on the screen as the room above it changes,
+    // so a plate slides in OVER the content (which scrolls under it) rather than
+    // shoving it down, and the newest message stays at the end. Both mobile
+    // clients do exactly this; neither shifts the history when a top panel
+    // appears. Not left to the browser's scroll anchoring: the list's least
+    // height changes with the room (`--bubbles-padding-height`), which suppresses it.
+    const moved = mounted ? inner.getBoundingClientRect().top - wasTop : 0;
+    if(moved) {
+      const {scrollable} = this.bubbles;
+      scrollable.setScrollPositionSilently(scrollable.scrollPosition + moved);
     }
   }
 
@@ -388,7 +567,11 @@ export default class Chat extends EventListenerBase<{
     this.preservePaddingScrollAbort?.();
   }
 
-  public recomputePaddings() {
+  /**
+   * @param instant the room under the history changes without its transition: what goes with it moves the list
+   * itself (`setChatInputKeyboardHeight`)
+   */
+  public recomputePaddings(instant?: boolean) {
     // const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
     const rem = 16;
     // Main chat reserves 4.5rem above + 4rem below for the floating topbar / pinned-plate
@@ -401,13 +584,63 @@ export default class Chat extends EventListenerBase<{
     const collapse = this.isPreview || mediaSizes.isMobile;
     const topBase = collapse ? 3.5 : 4.5;
     const bottomBase = collapse ? 3.5 : 4;
-    const top = Math.round(topBase * rem + this.pinnedFloatingHeightPx);
-    const bottom = Math.round(bottomBase * rem + this.chatInputSurplusPx);
+    // * the preview's topbar stays where it is under the bars of a call or the player (_chatPreview.scss)
+    const bars = this.isPreview ? 0 : this.topbarBarsPx;
+    const top = Math.round(topBase * rem + this.pinnedFloatingHeightPx + bars);
+    const bottom = Math.round(bottomBase * rem + this.chatInputSurplusPx + this.chatInputKeyboardPx);
     this.chatPaddingTop[1](top);
     this.chatPaddingBottom[1](bottom);
+    // * what a short history is to fill: what these two leave of the screen (`.bubbles-inner`)
+    this.setChatInputRuleProperty('--bubbles-padding-height', top + bottom);
     if(this.bubbles?.paddingTop) this.bubbles.paddingTop.style.height = top + 'px';
-    if(this.bubbles?.paddingBottom) this.bubbles.paddingBottom.style.height = bottom + 'px';
+    const paddingBottom = this.bubbles?.paddingBottom;
+    if(paddingBottom) {
+      // * the change is styled without a transition first, and only then may it have one again
+      if(instant) {
+        paddingBottom.classList.add('no-transition');
+        doubleRaf().then(() => paddingBottom.classList.remove('no-transition'));
+      }
+
+      paddingBottom.style.height = bottom + 'px';
+    }
+
     this.bubbles?.updateStickyIntersectorRootMargin?.();
+  }
+
+  /** Whether this chat can be given a theme: a private one that can be written to, as in tdesktop. */
+  public canChooseTheme() {
+    const {peerId} = this;
+    return this.type === ChatType.Chat &&
+      peerId.isUser() &&
+      peerId !== REPLIES_PEER_ID &&
+      peerId !== VERIFICATION_CODES_BOT_ID &&
+      !(this.peer as User.user)?.pFlags?.deleted &&
+      !this.isPremiumRequired;
+  }
+
+  /** Opens the theme picker of a private chat in place of the composer, or closes it. */
+  public async toggleThemeChooser() {
+    if(this.themeChooser) {
+      this.themeChooser.close();
+      return;
+    }
+
+    if(this.appConfig.freeze_since_date) {
+      import('@components/popups/frozen').then(({default: showFrozenPopup}) => showFrozenPopup());
+      return;
+    }
+
+    if(this.input.recording) {
+      toastNew({langPackKey: 'ChatThemeCantVoice'});
+      return;
+    }
+
+    // * the chat may have moved to another peer, or been closed (an account switch), by the time it loads
+    const middleware = this.middlewareHelper.get();
+    const {openChatThemeChooser} = await import('@components/chat/themeChooser');
+    if(middleware() && !this.themeChooser) {
+      openChatThemeChooser(this);
+    }
   }
 
   public applyContainerTheme() {
@@ -555,36 +788,31 @@ export default class Chat extends EventListenerBase<{
       });
     };
 
-    const getThemeByEmoticon = (emoticon: string) => {
-      if(!emoticon) {
+    const peerId = this.peerId;
+    const update = () => {
+      // * the peer has changed and this root is on its way out — the theme picker letting go of its
+      // * preview must not repaint the chat being left
+      if(this.peerId !== peerId) {
         return;
       }
 
-      const {accountThemes} = appState;
-      return accountThemes.themes?.find((theme) => theme.emoticon === emoticon);
-    };
-
-    const update = () => {
-      const _fullPeer = fullPeer();
-      // * exteraless customThemes (LOOK-10): the resolution lives with the
-      // * other store decision predicates; with it off the chat stays in the
-      // * app's own theme, exactly ChatActivity.setupChatTheme's early return
-      const resolved = resolveChatThemeOverride(
-        _fullPeer,
-        exterayondSettings.OEAppearanceCustomThemes,
-        getThemeByEmoticon
+      // * the theme picker shows what it is pointing at before it is applied
+      const override = this.themeOverride[0]();
+      const {theme, wallPaper} = override || (
+        exterayondSettings.OEAppearanceCustomThemes ?
+          getChatBackgroundFromFullPeer(fullPeer(), isNightTheme()) :
+          {theme: undefined, wallPaper: undefined}
       );
 
-      this.currentTheme = resolved.theme;
-      this.currentWallPaper = resolved.wallPaper;
+      this.currentTheme = theme;
+      this.currentWallPaper = wallPaper;
 
-      log('updating', _fullPeer, resolved.theme, resolved.wallPaper);
+      log('updating', theme, wallPaper);
       publish();
     };
 
     const isNightTheme = useIsNightTheme();
     const fullPeer = useFullPeer(this.peerId);
-    const [appState] = useAppState();
     createEffect(() => {
       update();
     });
@@ -752,6 +980,13 @@ export default class Chat extends EventListenerBase<{
       });
     });
 
+    // * the topic could not be made: the chat leaves it for the bot's own, where the next send makes another, or it
+    // * would follow none of the topics made after
+    this.bubbles.listenerSetter.add(rootScope)('botforum_pending_topic_failed', ({peerId, tempId}) => {
+      if(peerId !== this.peerId || this.threadId !== tempId) return;
+      this.setPeer({peerId});
+    });
+
 
     const freezeObservers = (freeze: boolean) => {
       const cb = () => {
@@ -890,7 +1125,7 @@ export default class Chat extends EventListenerBase<{
     // const perf = performance.now();
 
     this.destroyPromise?.resolve();
-    this.destroySharedMediaTab();
+    this.destroySharedMediaTabs();
     this.topbar?.destroy();
     this.bubbles?.destroy();
     this.input?.destroy();
@@ -903,9 +1138,11 @@ export default class Chat extends EventListenerBase<{
     // * chat, container and shared-media tabs included, which is how 4 951 detached nodes ended up
     // * charged to rootScope in a day-old tab. Peer changes keep cleaning it as before.
     this.middlewareHelper.destroy();
-    this.chatInputSurplusRule?.remove();
+    // * a keyboard's or a panel's way that would lay it out later would make the rule again, on a chat that is gone
+    Object.values(this.bottomRoomFinish).forEach((finish) => finish?.());
+    this.chatInputRule?.remove();
 
-    this.chatInputSurplusRule =
+    this.chatInputRule =
       this.topbar =
       this.bubbles =
       this.input =
@@ -935,7 +1172,8 @@ export default class Chat extends EventListenerBase<{
   }
 
   public get isSensitive() {
-    return isSensitive((this.peer as User.user).restriction_reason || []);
+    // * read when asked: a peer the page does not know yet as the chat opens (its own user) comes later
+    return isSensitive((usePeer(this.peerId) as User.user)?.restriction_reason || []);
   }
 
   public async onChangePeer(options: ChatSetPeerOptions, m: ReturnType<typeof middlewarePromise>) {
@@ -1059,6 +1297,12 @@ export default class Chat extends EventListenerBase<{
     this.selection?.cleanup(); // TODO: REFACTOR !!!!!!
   }
 
+  // * a hashtag looked up in "My Messages" or "Public Posts": the list holds other chats' messages, each of its own chat,
+  // * and the open chat's number for one of them is another message, or none
+  public get isOtherChatsSearch() {
+    return !!this.hashtagType && this.hashtagType !== 'this';
+  }
+
   public get requestHistoryOptionsPart(): RequestHistoryOptions {
     const options: RequestHistoryOptions = {
       peerId: this.peerId,
@@ -1071,7 +1315,7 @@ export default class Chat extends EventListenerBase<{
       options[key] = this[key];
     });
 
-    if(this.hashtagType && this.hashtagType !== 'this') {
+    if(this.isOtherChatsSearch) {
       options.peerId = NULL_PEER_ID;
       options.threadId = undefined;
       options.monoforumThreadId = undefined;
@@ -1168,7 +1412,14 @@ export default class Chat extends EventListenerBase<{
         promise = this.publishBackground('auto');
       }
 
+      // * a chat opened before the default background is up finishes it with its own: the closing is over then, and
+      // * taking the parts away would take the opened chat's (its list load, input, side media) instead
+      const middleware = this.middlewareHelper.get();
       callbackify(promise, () => {
+        if(!middleware()) {
+          return;
+        }
+
         hotReloadGuard.appSidebarRight.toggleSidebar(false);
         this.cleanup(true);
         this.bubbles.setPeer({peerId, samePeer: false, sameSearch: false});
@@ -1176,7 +1427,7 @@ export default class Chat extends EventListenerBase<{
 
         if(!this.excludeParts.sharedMedia) {
           hotReloadGuard.appSidebarRight.replaceSharedMediaTab();
-          this.destroySharedMediaTab();
+          this.destroySharedMediaTabs();
           this.sharedMediaTab = undefined;
         }
       });
@@ -1252,13 +1503,19 @@ export default class Chat extends EventListenerBase<{
     });
   }
 
+  /** the current profile and the previous ones kept until it is built (see loadHiddenSharedMedia) */
+  private destroySharedMediaTabs() {
+    this.sharedMediaTabs.slice().forEach((tab) => this.destroySharedMediaTab(tab));
+  }
+
   public destroySharedMediaTab(tab = this.sharedMediaTab) {
     if(!tab) {
       return;
     }
 
     indexOfAndSplice(this.sharedMediaTabs, tab);
-    tab.destroy();
+    // * a returned-to chat's profile may still be filling while this one stands in for it (`replaceSharedMediaTab`)
+    hotReloadGuard.appSidebarRight.destroySharedMediaTab(tab);
   }
 
   public setMessageId(options: Partial<Pick<ChatSetPeerOptions,
@@ -1297,12 +1554,15 @@ export default class Chat extends EventListenerBase<{
     }
 
     const sharedMediaTab = this.sharedMediaTab;
+    // * a profile on screen is put up with the chat, as one; a hidden one does not hold the opening up and is built
+    // * right after the chat's first frame - the column waits for it if it is opened before that
+    const sharedMediaShown = !!sharedMediaTab && document.body.classList.contains(RIGHT_COLUMN_ACTIVE_CLASSNAME);
 
     const callbacksObj = await namedPromises({
       topbar: this.topbar?.finishPeerChange(options),
       bubbles: this.bubbles?.finishPeerChange(),
       input: this.input?.finishPeerChange(options),
-      sharedMedia: sharedMediaTab?.fillProfileElements(),
+      sharedMedia: sharedMediaShown ? sharedMediaTab.fillProfileElements() : undefined,
       backgrounds: this.handleBackgrounds()
     }, this.log);
 
@@ -1316,8 +1576,6 @@ export default class Chat extends EventListenerBase<{
         this.cleanup(false);
       }
 
-      sharedMediaTab?.loadSidebarMedia(true);
-
       if(!middleware()) {
         return;
       }
@@ -1328,7 +1586,17 @@ export default class Chat extends EventListenerBase<{
 
       if(sharedMediaTab) {
         hotReloadGuard.appSidebarRight.replaceSharedMediaTab(sharedMediaTab);
-        this.sharedMediaTabs.filter((tab) => tab !== sharedMediaTab).forEach((tab) => this.destroySharedMediaTab(tab));
+        const destroyOthers = () => {
+          this.sharedMediaTabs.filter((tab) => tab !== sharedMediaTab).forEach((tab) => this.destroySharedMediaTab(tab));
+        };
+        if(sharedMediaShown) {
+          // * built with the chat, so its shared media start loading now - also when the column was closed meanwhile:
+          // * nothing else would start them then, not even the column opened again over its history
+          sharedMediaTab.ensureLoaded().catch(noop);
+          destroyOthers();
+        } else {
+          this.loadHiddenSharedMedia(sharedMediaTab, destroyOthers);
+        }
       }
 
       if(this.container) {
@@ -1342,6 +1610,19 @@ export default class Chat extends EventListenerBase<{
         this.appImManager.dispatchEvent('peer_changed', this);
       }
     };
+  }
+
+  private loadHiddenSharedMedia(tab: AppSharedMediaTab, onLoaded: () => void) {
+    const middleware = this.middlewareHelper.get();
+    Promise.all([this.setPeerPromise, getHeavyAnimationPromise()])
+    .then(() => doubleRaf())
+    .then(() => {
+      if(!middleware() || this.sharedMediaTab !== tab) return;
+      // * the profiles it replaces go once it listens to the updates itself: the shared media lists they keep are
+      // * common to all of them, and an update in between would be lost to them
+      return tab.ensureLoaded().catch(noop).then(() => middleware() && onLoaded());
+    })
+    .catch(noop);
   }
 
   public getMessage(mid: number | FullMid) {
@@ -1439,6 +1720,14 @@ export default class Chat extends EventListenerBase<{
     }
 
     return this.managers.appMessagesManager.canSendToPeer(this.peerId, this.threadId, action);
+  }
+
+  /**
+   * Whether a reply can be typed right here: the right to send is not enough while the input asks to join
+   * first (a group the user is not in) - a reply from such a chat goes to another chat instead
+   */
+  public async canReplyHere() {
+    return !this.input.getJoinButtonType() && await this.canSend();
   }
 
   public isStartButtonNeeded() {
@@ -1595,8 +1884,14 @@ export default class Chat extends EventListenerBase<{
       const key = getPendingPaidReactionKey(options.message as Message.message);
       let pending = PENDING_PAID_REACTIONS.get(key);
       const hadPending = !!pending;
-      const requiredStars = (pending ? pending.count() : 0) + count;
-      if(+this.stars() < requiredStars) {
+      // * every call's stars leave as one request: a call that does not say whom it is sent as (a tap on the star)
+      // * keeps what an earlier one (the popup) chose, as Telegram Desktop's scheduleSendPaid does
+      if(pending && options.sendAsPeerId === undefined) {
+        options = {...options, sendAsPeerId: pending.sendAsPeerId};
+      }
+
+      // * the taps waiting to be sent are held back already: stars() is the balance less them
+      if(+this.stars() < count) {
         if(pending) {
           pending.abortController.abort();
         }
@@ -1624,7 +1919,7 @@ export default class Chat extends EventListenerBase<{
           PENDING_PAID_REACTIONS.delete(key);
 
           if(abortController.signal.reason !== PENDING_PAID_REACTION_SENT_ABORT_REASON) {
-            setReservedStars((reservedStars) => reservedStars - pending.count());
+            releaseReservedStars(pending.reservationId);
           }
 
           rootScope.dispatchEventSingle('messages_reactions', [{
@@ -1646,6 +1941,7 @@ export default class Chat extends EventListenerBase<{
         clearTimeout(pending.sendTimeout);
       }
 
+      pending.sendAsPeerId = options.sendAsPeerId;
       pending.setCount((_count) => _count + count);
       pending.setSendTime(Date.now() + SEND_PAID_WITH_STARS_DELAY);
       pending.sendTimeout = window.setTimeout(() => {
@@ -1653,11 +1949,12 @@ export default class Chat extends EventListenerBase<{
         pending.abortController.abort(PENDING_PAID_REACTION_SENT_ABORT_REASON);
         this.managers.appReactionsManager.sendReaction({
           ...options,
-          count
+          count,
+          reservationId: pending.reservationId
         });
       }, SEND_PAID_WITH_STARS_DELAY);
 
-      setReservedStars((reservedStars) => reservedStars + count);
+      pending.reservationId = reserveStars(count, pending.reservationId);
 
       if(!hadPending) {
         showUndoablePaidTooltip({
@@ -1739,8 +2036,7 @@ export default class Chat extends EventListenerBase<{
   }
 
   public canManageAutoDelete = async() => {
-    const specialChats = [REPLIES_PEER_ID, REPLIES_HIDDEN_CHANNEL_ID.toPeerId(), VERIFICATION_CODES_BOT_ID, HIDDEN_PEER_ID, SERVICE_PEER_ID, rootScope.myId];
-    if(specialChats.includes(this.peerId)) return false;
+    if(this.peerId === rootScope.myId || getAutoDeleteUnavailablePeerIds().includes(this.peerId)) return false;
 
     if(this.peerId.isUser()) return true;
 

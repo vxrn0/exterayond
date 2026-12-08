@@ -1,6 +1,6 @@
 import type {ReactionsContext} from '@appManagers/appReactionsManager';
 import type {RequestHistoryOptions} from '@appManagers/appMessagesManager';
-import {createEffect, createSignal, onCleanup, JSX, createMemo, onMount, on, untrack, batch, Accessor} from 'solid-js';
+import {createEffect, createSignal, onCleanup, JSX, createMemo, onMount, on, untrack, batch, Accessor, Show} from 'solid-js';
 import Modes from '@config/modes';
 import InputSearch from '@components/inputSearch';
 import {ButtonIconTsx} from '@components/buttonIconTsx';
@@ -11,7 +11,7 @@ import apiManagerProxy from '@lib/apiManagerProxy';
 import {ChannelsChannelParticipants, Message, MessageReactions, Reaction, ReactionCount, SavedReactionTag} from '@layer';
 import getPeerId from '@appManagers/utils/peers/getPeerId';
 import placeCaretAtEnd from '@helpers/dom/placeCaretAtEnd';
-import {createLoadableList} from '@components/sidebarRight/tabs/statistics';
+import {createLoadableList} from '@helpers/solid/createLoadableList';
 import {Middleware, MiddlewareHelper, getMiddleware} from '@helpers/middleware';
 import {NULL_PEER_ID} from '@appManagers/constants';
 import whichChild from '@helpers/dom/whichChild';
@@ -24,6 +24,9 @@ import appNavigationController, {NavigationItem} from '@components/appNavigation
 import getTextWidth from '@helpers/canvas/getTextWidth';
 import {FontFull} from '@config/font';
 import RowTsx from '@components/rowTsx';
+import {StackedAvatarsTsx} from '@components/stackedAvatars';
+import noop from '@helpers/noop';
+import openStoriesSearch from '@components/stories/openStoriesSearch';
 import {wrapSolidComponent} from '@helpers/solid/wrapSolidComponent';
 import wrapPeerTitle from '@components/wrappers/peerTitle';
 import getParticipantPeerId from '@appManagers/utils/chats/getParticipantPeerId';
@@ -59,6 +62,14 @@ import {hotReloadGuard} from '@lib/solidjs/hotReloadGuardProvider';
 type SearchType = RequestHistoryOptions['hashtagType'];
 const SEARCH_TYPES: SearchType[] = ['this', 'my', 'public'];
 const DEFAULT_SEARCH_TYPE: SearchType = undefined;
+const STORIES_AVATAR_SIZE = 30;
+const STORIES_ROW_CLASS = 'topbar-search-left-stories';
+
+// * a result's place among the messages found: the row of public stories goes before them
+const whichMessage = (target: Element) => {
+  const idx = whichChild(target);
+  return idx > 0 && target.parentElement.firstElementChild.classList.contains(STORIES_ROW_CLASS) ? idx - 1 : idx;
+};
 
 type LoadOptions = {
   middleware: Middleware,
@@ -100,40 +111,41 @@ const renderHistoryResult = ({rowsMiddleware, peerId, fromSavedDialog, messages,
   return Promise.all(promises);
 };
 
-const createSearchLoader = (options: LoadOptions) => {
+export const createSearchLoader = (options: LoadOptions) => {
   const {middleware, peerId, threadId, query, fromPeerId, reaction, searchType, monoforumThreadId} = options;
   const fromSavedDialog = !!(peerId === rootScope.myId && threadId);
-  let lastMessage: Message.message | Message.messageService, loading = false, nextRate: number;
+  const searchOptions: RequestHistoryOptions = {
+    peerId: searchType === 'this' || !searchType ? peerId : NULL_PEER_ID,
+    threadId: searchType === 'this' || !searchType ? threadId : undefined,
+    monoforumThreadId,
+    query,
+    inputFilter: {_: 'inputMessagesFilterEmpty'},
+    limit: 30,
+    fromPeerId,
+    savedReaction: reaction ? [reaction as Reaction.reactionEmoji] : undefined,
+    isPublicHashtag: searchType === 'public',
+    isCacheableSearch: !!searchType,
+    hashtagType: searchType
+  };
+
+  // * once for the search, held by it: a page loaded on a scroll has no owner to give a release to, and kept the
+  // * found list in the worker for good, so the same search later came back from it with nothing found since
+  const key = getHistoryStorageKey({type: getHistoryStorageType(searchOptions), ...searchOptions});
+  rootScope.managers.appMessagesManager.toggleHistoryKeySubscription(key, true);
+  onCleanup(() => {
+    rootScope.managers.appMessagesManager.toggleHistoryKeySubscription(key, false);
+  });
+
+  // * one page at a time, and again after one that failed, is the list's own (createLoadableList): a flag of the loader's
+  // * own stayed set after a refused page, and no page came any more until the query changed
+  let lastMessage: Message.message | Message.messageService, nextRate: number;
   const loadMore = async() => {
-    if(loading) {
-      return;
-    }
-    loading = true;
-
-    const offsetId = lastMessage?.mid || 0;
-    const offsetPeerId = lastMessage?.peerId || NULL_PEER_ID;
     const requestHistoryOptions: RequestHistoryOptions = {
-      peerId: searchType === 'this' || !searchType ? peerId : NULL_PEER_ID,
-      threadId: searchType === 'this' || !searchType ? threadId : undefined,
-      monoforumThreadId,
-      query,
-      inputFilter: {_: 'inputMessagesFilterEmpty'},
-      offsetId,
-      offsetPeerId,
-      limit: 30,
-      fromPeerId,
-      savedReaction: reaction ? [reaction as Reaction.reactionEmoji] : undefined,
-      nextRate,
-      isPublicHashtag: searchType === 'public',
-      isCacheableSearch: !!searchType,
-      hashtagType: searchType
+      ...searchOptions,
+      offsetId: lastMessage?.mid || 0,
+      offsetPeerId: lastMessage?.peerId || NULL_PEER_ID,
+      nextRate
     };
-
-    const key = getHistoryStorageKey({type: getHistoryStorageType(requestHistoryOptions), ...requestHistoryOptions});
-    rootScope.managers.appMessagesManager.toggleHistoryKeySubscription(key, true);
-    onCleanup(() => {
-      rootScope.managers.appMessagesManager.toggleHistoryKeySubscription(key, false);
-    });
 
     const result = await rootScope.managers.appMessagesManager.getHistory(requestHistoryOptions);
     if(!middleware()) {
@@ -148,6 +160,10 @@ const createSearchLoader = (options: LoadOptions) => {
       messages = result.history.map((mid) => apiManagerProxy.getMessageByPeer(peerId, mid)) as Message.message[];
     }
 
+    // * a page with nothing in it is the end: a search of all chats (a hashtag in my messages or in public posts) has
+    // * no offset for the worker to mark its last page by, and the page after it asked from the start again
+    const isPageEmpty = !messages.length;
+
     // * a mid can have no message behind it (deleted, or a synthetic bound), skip such holes
     messages = messages.filter(Boolean);
 
@@ -160,29 +176,24 @@ const createSearchLoader = (options: LoadOptions) => {
       value.count = result.count;
       value.values.push(...messages);
       lastMessage = messages[messages.length - 1];
-      if(result.isEnd.top) {
+      if(result.isEnd.top || isPageEmpty) {
         value.loadMore = undefined;
       }
 
       value.rendered.push(...rendered);
       return value;
     });
-    loading = false;
   };
 
   const [f, setF] = createLoadableList<Message.message | Message.messageService>({loadMore});
   return f;
 };
 
-const createParticipantsLoader = (options: LoadOptions) => {
+export const createParticipantsLoader = (options: LoadOptions) => {
   const {middleware, rowsMiddleware, peerId, query} = options;
-  let loading = false, offset = 0;
+  // * one page at a time is the list's own, as for the messages above
+  let offset = 0;
   const loadMore = async() => {
-    if(loading) {
-      return;
-    }
-    loading = true;
-
     const result = await rootScope.managers.appProfileManager.getParticipants({
       id: peerId.toChatId(),
       filter: {_: 'channelParticipantsSearch', q: query},
@@ -232,7 +243,6 @@ const createParticipantsLoader = (options: LoadOptions) => {
       value.rendered.push(...rendered);
       return value;
     });
-    loading = false;
   };
 
   const [f, setF] = createLoadableList<PeerId>({loadMore});
@@ -390,10 +400,11 @@ export default function TopbarSearch(props: {
   const [reactionsElement, setReactionsElement] = createSignal<ReactionsElement>();
   const [reaction, setReaction] = createSignal<Reaction>(undefined, {equals: false});
   const [searchType, setSearchType] = createSignal<SearchType>(DEFAULT_SEARCH_TYPE);
+  const [publicStories, setPublicStories] = createSignal<{hashtag: string, count: number, peerIds: PeerId[]}>();
   const [showingSmallResults, setShowingSmallResults] = createSignal(false);
   const choosingSender = createMemo(() => filteringSender() && !filterPeerId());
   const shouldShowResults = createMemo(() => isSmallScreen() ? showingSmallResults() : isInputFocused());
-  const shouldHaveListNavigation = createMemo(() => (shouldShowResults() && count() && list()) || undefined);
+  const shouldHaveListNavigation = createMemo(() => (shouldShowResults() && (count() || publicStories()) && list()) || undefined);
   const lookingHashtag = createMemo(() => {
     if(filteringSender() || reaction()) return;
     const _value = value();
@@ -460,10 +471,13 @@ export default function TopbarSearch(props: {
       return;
     }
 
-    const list = element.firstElementChild as HTMLElement;
+    const list = element.querySelector<HTMLElement>('.topbar-search-left-results-list');
     const activeClassName = 'menu-open';
     const el = list.querySelector(`.${activeClassName}`);
     el && el.classList.remove(activeClassName);
+    // * Enter still goes to the first message found, lit as before: the row of stories over it is a key up away
+    const firstMessage = !untrack(target) && list.querySelector(`:scope > :not(.${STORIES_ROW_CLASS})`);
+    firstMessage && firstMessage.classList.add(activeClassName);
     const {detach} = attachListNavigation({
       list,
       type: 'y',
@@ -476,7 +490,7 @@ export default function TopbarSearch(props: {
       },
       activeClassName,
       cancelMouseDown: true,
-      target: untrack(target)
+      target: untrack(target) || firstMessage || undefined
     });
 
     onCleanup(() => {
@@ -809,6 +823,17 @@ export default function TopbarSearch(props: {
     setMessages();
     setSendersPeerIds();
     setTarget();
+    setPublicStories();
+
+    // * a hashtag looked for in public posts finds the public stories with it too, as a row over the posts
+    if(_isHashtag && _searchType === 'public' && !isEmptyQuery) {
+      rootScope.managers.appStoriesManager.searchStories({hashtag: query, offset: '', limit: 3}).then((found) => {
+        const count = found.nextOffset ? Math.max(found.count, found.stories.length) : found.stories.length;
+        if(middleware() && count) {
+          setPublicStories({hashtag: query, count, peerIds: [...new Set(found.stories.map(({peerId}) => peerId))]});
+        }
+      }, noop);
+    }
 
     // * a list that never made it to the screen goes with its search, a shown one by `releaseListRows`
     const rowsMiddlewareHelper = getMiddleware();
@@ -839,6 +864,19 @@ export default function TopbarSearch(props: {
         ref={ref}
         class={classNames(!untrack(isSmallScreen) && 'topbar-search-left-chatlist', 'chatlist', isEmpty() && 'is-empty')}
       >
+        {/* * the row of the public stories leads the results as one of them: the same pointer and keys reach it */}
+        <div class="topbar-search-left-results-list">
+          <Show when={publicStories()}>{(found) => (
+            <RowTsx clickable class={STORIES_ROW_CLASS}>
+              <RowTsx.Media size="abitbigger">
+                <StackedAvatarsTsx peerIds={found().peerIds} avatarSize={STORIES_AVATAR_SIZE} />
+              </RowTsx.Media>
+              <RowTsx.Title>{i18n('HashtagStoriesFound', [found().count])}</RowTsx.Title>
+              <RowTsx.Subtitle>{i18n('HashtagStoriesFoundSubtitle', [found().hashtag])}</RowTsx.Subtitle>
+            </RowTsx>
+          )}</Show>
+          {!isEmpty() && loader().rendered}
+        </div>
         {isEmpty() ? (
           <div class="topbar-search-left-results-empty">
             {_isHashtag && (count() === undefined ?
@@ -853,12 +891,7 @@ export default function TopbarSearch(props: {
             )}
           </div>
         ) : (
-          <>
-            <div>
-              {loader().rendered}
-            </div>
-            {loader().rendered && <div class="topbar-search-left-results-padding" />}
-          </>
+          loader().rendered && <div class="topbar-search-left-results-padding" />
         )}
       </div>
     );
@@ -924,6 +957,11 @@ export default function TopbarSearch(props: {
           return;
         }
 
+        if(target.classList.contains(STORIES_ROW_CLASS)) {
+          openStoriesSearch({hashtag: publicStories().hashtag});
+          return;
+        }
+
         if(choosingSender()) {
           const peerId = sendersPeerIds()[idx];
           batch(() => {
@@ -942,7 +980,7 @@ export default function TopbarSearch(props: {
 
         setShowingSmallResults(false);
 
-        const message = messages()[idx];
+        const message = messages()[whichMessage(target)];
         const query = value().trim();
         deferSideEffect(() => {
           hotReloadGuard.appImManager.chat.setMessageId({
@@ -1169,7 +1207,9 @@ export default function TopbarSearch(props: {
       return;
     }
 
-    const index = () => whichChild(target());
+    props.chat.topbar.container.classList.add('is-searching-mobile');
+
+    const index = () => whichMessage(target());
 
     const footerElement = SearchFooter({
       index,
@@ -1227,6 +1267,7 @@ export default function TopbarSearch(props: {
     });
 
     onCleanup(() => {
+      props.chat.topbar.container.classList.remove('is-searching-mobile');
       footerElement.remove();
       setShowingSmallResults(false);
       onShowingSmallResultsChange();
@@ -1258,6 +1299,10 @@ export default function TopbarSearch(props: {
       height = 1 + paddingVertical + length * 48;
     } else {
       height = 1 + paddingVertical + length * 56;
+    }
+
+    if(publicStories()) {
+      height += 56;
     }
 
     return Math.min(MAX_HEIGHT, height);
