@@ -4,6 +4,7 @@ import {animateSingle} from '@helpers/animation';
 import deferredPromise, {CancellablePromise} from '@helpers/cancellablePromise';
 import cancelEvent from '@helpers/dom/cancelEvent';
 import {attachClickEvent} from '@helpers/dom/clickEvent';
+import {hasMediaSpoiler} from '@components/wrappers/mediaSpoiler';
 import createVideo from '@helpers/dom/createVideo';
 import handleVideoLeak from '@helpers/dom/handleVideoLeak';
 import isInDOM from '@helpers/dom/isInDOM';
@@ -47,6 +48,7 @@ import overlayCounter from '@helpers/overlayCounter';
 import {ChatAutoDownloadSettings} from '@hooks/useAutoDownloadSettings';
 import {hotReloadGuard} from '@lib/solidjs/hotReloadGuardProvider';
 import {hotListen} from '@helpers/hotModule';
+import ListenerSetter from '@helpers/listenerSetter';
 
 const MAX_VIDEO_AUTOPLAY_SIZE = 50 * 1024 * 1024; // 50 MB
 export const USE_VIDEO_OBSERVER = false;
@@ -276,16 +278,14 @@ export default async function wrapVideo({doc, altDoc, container, message, boxWid
         middleware
       }) as HTMLVideoElement;
       onGlobalMedia?.(globalVideo);
+      const listenerSetter = new ListenerSetter();
       const clear = () => {
         (hotReloadGuard.appImManager.chat.setPeerPromise || Promise.resolve()).finally(() => {
           if(isInDOM(globalVideo)) {
             return;
           }
 
-          globalVideo.removeEventListener('play', onPlay);
-          globalVideo.removeEventListener('timeupdate', throttledTimeUpdate);
-          globalVideo.removeEventListener('pause', onPaused);
-          globalVideo.removeEventListener('ended', onEnded);
+          listenerSetter.removeAll();
         });
       };
 
@@ -359,10 +359,14 @@ export default async function wrapVideo({doc, altDoc, container, message, boxWid
         }
       };
 
-      globalVideo.addEventListener('play', onPlay);
-      globalVideo.addEventListener('timeupdate', throttledTimeUpdate);
-      globalVideo.addEventListener('pause', onPaused);
-      globalVideo.addEventListener('ended', onEnded);
+      listenerSetter.add(globalVideo)('play', onPlay);
+      listenerSetter.add(globalVideo)('timeupdate', throttledTimeUpdate);
+      listenerSetter.add(globalVideo)('pause', onPaused);
+      listenerSetter.add(globalVideo)('ended', onEnded);
+      // * the video is the player's and outlives this row while it plays (the chat opened again, the bubble
+      // * scrolled out and back), in the player's container all the while: `clear` never sees it out of the
+      // * page, so the row takes its listeners with it
+      middleware.onClean(() => listenerSetter.removeAll());
 
       attachClickEvent(canvas, (e) => {
         cancelEvent(e);
@@ -447,6 +451,10 @@ export default async function wrapVideo({doc, altDoc, container, message, boxWid
     res.thumb = photoRes;
 
     if((!canAutoplay && doc.type !== 'gif') || onlyPreview) {
+      if(!canAutoplay && doc.type === 'video' && container && !photoRes.images.thumb && !photoRes.images.full) {
+        container.classList.add('video-no-thumbnail');
+      }
+
       if(uploadingFileName && container && !onlyPreview) {
         preloader = new ProgressivePreloader({
           attachMethod: 'prepend',
@@ -595,6 +603,147 @@ export default async function wrapVideo({doc, altDoc, container, message, boxWid
     video.autoplay = true;
   }
 
+  // * before `load`, which calls this once the video has loaded: a video from the cache loads while
+  // * the thumb is still awaited below, and found it not yet made
+  const attachSoundObserver = willObserveSound ? () => {
+    video.mini = true;
+    video.pause();
+    const onIntersection: IntersectionCallback = (entry) => {
+      if(!entry.isIntersecting) {
+        destroyPlayer();
+      }
+    };
+
+    container.classList.add('media-video-container', 'media-video-mini');
+    observer.observe(video, onIntersection);
+
+    const destroyPlayer = () => {
+      debouncedDestroy.clearTimeout();
+      if(
+        !videoPlayer ||
+        !middleware() ||
+        isFullScreen() ||
+        videoPlayer.inPip
+      ) {
+        return;
+      }
+
+      videoPlayer.unmount();
+      videoPlayer.cleanup();
+      videoPlayer = undefined;
+      setShowControlsOn.classList.remove('show-controls');
+    };
+
+    const debouncedDestroy = debounce(destroyPlayer, 1000, false, true);
+
+    let videoPlayer: VideoPlayer, releasePromise: CancellablePromise<void>/* , changedVolume = false */;
+    container.onMiniVideoMouseMove = (e: MouseEvent) => {
+      if(videoPlayer) {
+        return;
+      }
+
+      const toggleReleasePromise = (active: boolean) => {
+        if(active) releasePromise = deferredPromise();
+        else releasePromise?.resolve();
+      };
+
+      const onLock = (active: boolean) => {
+        if(ignoreNextEvents && ignoreNextEvents--) {
+          return;
+        }
+
+        const animationItem = animationIntersector.getAnimations(video)[0];
+        animationIntersector.toggleItemLock(animationItem, active);
+        toggleReleasePromise(active);
+      };
+
+      let ignoreNextEvents = 0;
+      videoPlayer = new VideoPlayer({
+        video,
+        container,
+        // * the message's: the player takes the video's own once it is known (a stream's is Infinity till its metadata)
+        duration: doc.duration,
+        streamable: true,
+        listenKeyboardEvents: 'fullscreen',
+        useGlobalVolume: 'no-init',
+        // shouldEnableSoundOnClick: () => !changedVolume,
+        onVolumeChange: (type) => {
+          const noVolume = !video.volume || video.muted;
+          let newValue: boolean;
+          if(noVolume) {
+            newValue = turnedObserverOn = false;
+          } else if(type === 'click') {
+            newValue = turnedObserverOn = true;
+          }
+
+          if(newValue !== turnedObserverOn && newValue !== undefined) {
+            appMediaPlaybackController.dispatchEvent('toggleVideoAutoplaySound', newValue);
+          }
+
+          // changedVolume = true;
+        },
+        onFullScreen: (active) => {
+          onLock(active);
+          overlayCounter.isDarkOverlayActive = active;
+        },
+        onFullScreenToPip: () => {
+          ignoreNextEvents = 2;
+        },
+        onPip: onLock/* ,
+        onPipClose: () => {
+          if(!setShowControlsOn.classList.contains('show-controls')) {
+            debouncedDestroy();
+          }
+        } */
+      });
+
+      videoPlayer.volumeSelector.setVolume({muted: !turnedObserverOn, volume: video.volume});
+
+      videoPlayer.addEventListener('toggleControls', (show) => {
+        setShowControlsOn.classList.toggle('show-controls', show);
+        if(show) {
+          debouncedDestroy.clearTimeout();
+        } else {
+          debouncedDestroy();
+        }
+      });
+    };
+
+    // * mute video when other media is playing
+    const onAutoplaySound = (enabled: boolean) => {
+      if(videoPlayer) {
+        return;
+      }
+
+      appMediaPlaybackController.applySharedVolume(video);
+    };
+
+    const onPlaybackMediaParams = (params: ReturnType<AppMediaPlaybackController['getPlaybackParams']>) => {
+      if(videoPlayer) {
+        return;
+      }
+
+      appMediaPlaybackController.applySharedVolume(video);
+      video.muted = turnedObserverOn ? params.muted : true;
+      video.playbackRate = params.playbackRate;
+    };
+
+    appMediaPlaybackController.addEventListener('toggleVideoAutoplaySound', onAutoplaySound);
+    appMediaPlaybackController.addEventListener('playbackParams', onPlaybackMediaParams);
+
+    middleware.onClean(() => {
+      observer.unobserve(video, onIntersection);
+      delete container.onMiniVideoMouseMove;
+      appMediaPlaybackController.removeEventListener('toggleVideoAutoplaySound', onAutoplaySound);
+      appMediaPlaybackController.removeEventListener('playbackParams', onPlaybackMediaParams);
+    });
+
+    originalMiddleware.onClean(async() => {
+      await releasePromise;
+      myMiddlewareHelper.destroy();
+    });
+  } : undefined;
+
   let loadPhotoThumbFunc = noAutoDownload && photoRes?.preloader?.loadFunc;
   const load = async() => {
     if(preloader && noAutoDownload && !withoutPreloader) {
@@ -604,7 +753,8 @@ export default async function wrapVideo({doc, altDoc, container, message, boxWid
 
     getCacheContext();
     let loadPromise: Promise<any> = Promise.resolve();
-    if((preloader && !uploadingFileName) || withoutPreloader) {
+    // * no preloader and no upload: it was downloaded when wrapped, and its URL may have been let go since
+    if(!uploadingFileName || withoutPreloader) {
       if(!cacheContext.downloaded && !supportsStreaming) {
         const promise = loadPromise = appDownloadManager.downloadMediaURL({
           media: doc,
@@ -724,11 +874,16 @@ export default async function wrapVideo({doc, altDoc, container, message, boxWid
   container && ((container as any).preloader = preloader);
 
   if(doc.type === 'gif' && !canAutoplay) {
-    attachClickEvent(container, (e) => {
+    const detach = attachClickEvent(container, (e) => {
+      // * one under a spoiler is revealed first, by its owner's click
+      if(hasMediaSpoiler(container)) return;
+      detach();
       cancelEvent(e);
       spanPlay?.remove();
+      // * asked for by this click: it plays once loaded, the one that waited under a spoiler too
+      video.autoplay = true;
       load();
-    }, {capture: true, once: true});
+    }, {capture: true});
   } else {
     res.loadPromise = !lazyLoadQueue ?
       (await load()).render :
@@ -742,144 +897,6 @@ export default async function wrapVideo({doc, altDoc, container, message, boxWid
   if(video) {
     res.video = video;
   }
-
-  const attachSoundObserver = willObserveSound ? () => {
-    video.mini = true;
-    video.pause();
-    const onIntersection: IntersectionCallback = (entry) => {
-      if(!entry.isIntersecting) {
-        destroyPlayer();
-      }
-    };
-
-    container.classList.add('media-video-container', 'media-video-mini');
-    observer.observe(video, onIntersection);
-
-    const destroyPlayer = () => {
-      debouncedDestroy.clearTimeout();
-      if(
-        !videoPlayer ||
-        !middleware() ||
-        isFullScreen() ||
-        videoPlayer.inPip
-      ) {
-        return;
-      }
-
-      videoPlayer.unmount();
-      videoPlayer.cleanup();
-      videoPlayer = undefined;
-      setShowControlsOn.classList.remove('show-controls');
-    };
-
-    const debouncedDestroy = debounce(destroyPlayer, 1000, false, true);
-
-    let videoPlayer: VideoPlayer, releasePromise: CancellablePromise<void>/* , changedVolume = false */;
-    container.onMiniVideoMouseMove = (e: MouseEvent) => {
-      if(videoPlayer) {
-        return;
-      }
-
-      const toggleReleasePromise = (active: boolean) => {
-        if(active) releasePromise = deferredPromise();
-        else releasePromise?.resolve();
-      };
-
-      const onLock = (active: boolean) => {
-        if(ignoreNextEvents && ignoreNextEvents--) {
-          return;
-        }
-
-        const animationItem = animationIntersector.getAnimations(video)[0];
-        animationIntersector.toggleItemLock(animationItem, active);
-        toggleReleasePromise(active);
-      };
-
-      let ignoreNextEvents = 0;
-      videoPlayer = new VideoPlayer({
-        video,
-        container,
-        duration: video.duration,
-        streamable: true,
-        listenKeyboardEvents: 'fullscreen',
-        useGlobalVolume: 'no-init',
-        // shouldEnableSoundOnClick: () => !changedVolume,
-        onVolumeChange: (type) => {
-          const noVolume = !video.volume || video.muted;
-          let newValue: boolean;
-          if(noVolume) {
-            newValue = turnedObserverOn = false;
-          } else if(type === 'click') {
-            newValue = turnedObserverOn = true;
-          }
-
-          if(newValue !== turnedObserverOn && newValue !== undefined) {
-            appMediaPlaybackController.dispatchEvent('toggleVideoAutoplaySound', newValue);
-          }
-
-          // changedVolume = true;
-        },
-        onFullScreen: (active) => {
-          onLock(active);
-          overlayCounter.isDarkOverlayActive = active;
-        },
-        onFullScreenToPip: () => {
-          ignoreNextEvents = 2;
-        },
-        onPip: onLock/* ,
-        onPipClose: () => {
-          if(!setShowControlsOn.classList.contains('show-controls')) {
-            debouncedDestroy();
-          }
-        } */
-      });
-
-      videoPlayer.volumeSelector.setVolume({muted: !turnedObserverOn, volume: video.volume});
-
-      videoPlayer.addEventListener('toggleControls', (show) => {
-        setShowControlsOn.classList.toggle('show-controls', show);
-        if(show) {
-          debouncedDestroy.clearTimeout();
-        } else {
-          debouncedDestroy();
-        }
-      });
-    };
-
-    // * mute video when other media is playing
-    const onAutoplaySound = (enabled: boolean) => {
-      if(videoPlayer) {
-        return;
-      }
-
-      appMediaPlaybackController.applySharedVolume(video);
-    };
-
-    const onPlaybackMediaParams = (params: ReturnType<AppMediaPlaybackController['getPlaybackParams']>) => {
-      if(videoPlayer) {
-        return;
-      }
-
-      appMediaPlaybackController.applySharedVolume(video);
-      video.muted = turnedObserverOn ? params.muted : true;
-      video.playbackRate = params.playbackRate;
-    };
-
-    appMediaPlaybackController.addEventListener('toggleVideoAutoplaySound', onAutoplaySound);
-    appMediaPlaybackController.addEventListener('playbackParams', onPlaybackMediaParams);
-
-    middleware.onClean(() => {
-      observer.unobserve(video, onIntersection);
-      delete container.onMiniVideoMouseMove;
-      appMediaPlaybackController.removeEventListener('toggleVideoAutoplaySound', onAutoplaySound);
-      appMediaPlaybackController.removeEventListener('playbackParams', onPlaybackMediaParams);
-    });
-
-    originalMiddleware.onClean(async() => {
-      await releasePromise;
-      myMiddlewareHelper.destroy();
-    });
-  } : undefined;
 
   return res;
 }

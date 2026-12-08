@@ -32,7 +32,8 @@ import {toastNew} from '@components/toast';
 import {
   canSetMainProfileTabForMediaType,
   getMediaTypeForProfileTab,
-  getProfileTabForMediaType
+  getProfileTabForMediaType,
+  isMessageOfSharedMediaTab
 } from '@components/sharedMediaProfileTab';
 import type {AppEditBotTab, AppEditChatTab, AppEditContactTab, AppEditTopicTab} from '@components/solidJsTabs/tabs';
 import {hotReloadGuard} from '@lib/solidjs/hotReloadGuardProvider';
@@ -264,13 +265,14 @@ const SharedMedia: Component = () => {
       history.unshift(...toInsert);
 
       if(
-        (mediaTab.type === 'saved' ? tab.peerId === threadId : tab.peerId === peerId) &&
-        tab.searchSuper.usedFromHistory[inputFilter] !== -1 &&
-        tab.threadId === threadId
+        isMessageOfSharedMediaTab(mediaTab.type, tab, peerId, threadId) &&
+        tab.searchSuper.usedFromHistory[inputFilter] !== -1
       ) {
         tab.searchSuper.usedFromHistory[inputFilter] += filtered.length;
         tab.searchSuper.performSearchResult({messages: filtered, mediaTab, append: false}).then((length) => {
-          tab.searchSuper.setCounter(mediaTab.type, tab.searchSuper.counters[mediaTab.type] + length);
+          // * a count not known yet is left to the next load, which takes the server's
+          const counter = tab.searchSuper.counters[mediaTab.type];
+          if(counter !== undefined) tab.searchSuper.setCounter(mediaTab.type, counter + length);
         });
       }
     }
@@ -305,9 +307,7 @@ const SharedMedia: Component = () => {
         const history = historyStorage[inputFilter];
         if(!history) continue;
 
-        const isGood = mediaTab.type === 'saved' ?
-          tab.peerId === threadId :
-          tab.peerId === peerId && tab.threadId === threadId;
+        const isGood = isMessageOfSharedMediaTab(mediaTab.type, tab, peerId, threadId);
 
         const idx = history.findIndex((m) => m.mid === mid);
         if(idx !== -1) {
@@ -558,6 +558,7 @@ const SharedMedia: Component = () => {
   const c: [SearchSuperMediaTab['type'], LangPackKey][] = [
     ['savedDialogs', 'SavedDialogsTabCount'],
     ['stories', 'StoriesCount'],
+    ['botPreviews', 'BotPreviews.SubtitleCount'],
     ['gifts', 'StarGiftsCount'],
     ['members', 'Members'],
     ['media', 'MediaFiles'],
@@ -566,6 +567,7 @@ const SharedMedia: Component = () => {
     ['links', 'Links'],
     ['music', 'MusicFiles'],
     ['voice', 'Voice'],
+    ['gifs', 'GIFs'],
     ['groups', 'CommonGroups'],
     ['similar', 'SimilarChannelsCount']
   ];
@@ -726,6 +728,9 @@ const SharedMedia: Component = () => {
       name: 'Stories',
       type: 'stories'
     }, {
+      name: 'ProfileBotPreviewTab',
+      type: 'botPreviews'
+    }, {
       name: 'SharedMedia.Gifts',
       type: 'gifts'
     }, {
@@ -756,6 +761,10 @@ const SharedMedia: Component = () => {
       name: 'SharedVoiceTab2',
       type: 'voice'
     }, {
+      inputFilter: 'inputMessagesFilterGif',
+      name: 'SharedGIFsTab2',
+      type: 'gifs'
+    }, {
       name: 'ChatList.Filter.Groups',
       type: 'groups'
     }, {
@@ -785,7 +794,9 @@ const SharedMedia: Component = () => {
         return;
       }
 
-      subtitles.get(type).compareAndUpdate({key: item[1], args: [length]});
+      // * a bot's similar peers are bots
+      const key: LangPackKey = type === 'similar' && tab.peerId.isUser() ? 'SimilarBotsCount' : item[1];
+      subtitles.get(type).compareAndUpdate({key, args: [length]});
     },
     onMediaCountersChange: (counters) => {
       mediaCounters = counters;

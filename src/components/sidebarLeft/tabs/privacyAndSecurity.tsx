@@ -13,10 +13,11 @@ import getPrivacyRulesDetails from '@appManagers/utils/privacy/getPrivacyRulesDe
 import PrivacyType from '@appManagers/utils/privacy/privacyType';
 import confirmationPopup, {PopupConfirmationOptions} from '@components/confirmationPopup';
 import noop from '@helpers/noop';
+import createOptimisticSave from '@helpers/createOptimisticSave';
 import {toastNew} from '@components/toast';
 import apiManagerProxy from '@lib/apiManagerProxy';
 import Icon from '@components/icon';
-import {joinDeepPath} from '@helpers/object/setDeepProperty';
+import {PASSCODE_ENABLED_KEY} from '@lib/commonStateStorage';
 import createAgeVerification from '@components/popups/ageVerification';
 import {clearSensitiveSpoilers} from '@components/wrappers/mediaSpoiler';
 import useContentSettings from '@stores/contentSettings';
@@ -25,6 +26,7 @@ import {wrapEmailPattern} from '@components/emailVerification';
 import IS_WEB_AUTHN_SUPPORTED from '@environment/webAuthn';
 import showPasskeyPopup from '@components/popups/passkey';
 import {findExistingOrCreateCustomOption} from '@components/sidebarLeft/tabs/autoDeleteMessages/options';
+import InactivityPeriodRow, {ACCOUNT_TTL_OPTIONS} from '@components/sidebarLeft/tabs/inactivityPeriodRow';
 import {useSuperTab} from '@components/solidJsTabs/superTabProvider';
 import {usePromiseCollector} from '@components/solidJsTabs/promiseCollector';
 import type {AppPrivacyAndSecurityTab} from '@components/solidJsTabs/tabs';
@@ -32,6 +34,7 @@ import Row from '@components/rowTsx';
 import {renderComponent} from '@helpers/solid/renderComponent';
 import type {AppPrivacyLastSeenTab} from '@components/solidJsTabs/tabs';
 import {hotReloadGuard} from '@lib/solidjs/hotReloadGuardProvider';
+import toastError from '@components/toastError';
 
 const PrivacyAndSecurity: Component = () => {
   const [tab] = useSuperTab<typeof AppPrivacyAndSecurityTab>();
@@ -50,6 +53,20 @@ const PrivacyAndSecurity: Component = () => {
   const [privacyCaption, setPrivacyCaption] = createSignal<LangPackKey>();
   const [newChatsHidden, setNewChatsHidden] = createSignal(false);
   const [sensitiveHidden, setSensitiveHidden] = createSignal(true);
+  // * undefined while the server has not said: the switch offers nothing until it does (the next open)
+  const topPeersSignal = createSignal<boolean>();
+  // * 0 until `account.getAccountTTL` answers — the screen does not wait for it
+  const accountTTLSignal = createSignal(0);
+
+  // * the manager sends the flips in turn; one refused with none behind it puts back what the server holds
+  const saveTopPeers = createOptimisticSave((enabled: boolean) => {
+    return tab.managers.appUsersManager.toggleTopPeers(enabled);
+  }, (enabled) => {
+    topPeersSignal[1](enabled);
+    toastNew({langPackKey: 'Error.AnError'});
+  }, () => tab.managers.appUsersManager.isTopPeersEnabled());
+  // * the switch has already moved: it showed the other value before
+  const onTopPeersChange = (enabled: boolean) => saveTopPeers(enabled, !enabled);
 
   const onClearClick = () => {
     const options: PopupConfirmationOptions = {
@@ -75,11 +92,12 @@ const PrivacyAndSecurity: Component = () => {
           return;
         }
 
-        toggle();
         toastNew({
           langPackKey: info && payment ? 'PrivacyPaymentsPaymentShippingCleared' : (info ? 'PrivacyPaymentsShippingInfoCleared' : 'PrivacyPaymentsPaymentInfoCleared')
         });
-      });
+      }, (err: ApiError) => {
+        toastError(err, 'clear saved info error');
+      }).finally(toggle);
     }, noop);
   };
 
@@ -89,9 +107,9 @@ const PrivacyAndSecurity: Component = () => {
         langKey: 'Delete',
         callback: () => {
           const toggle = toggleDisability([deleteButton], true);
-          tab.managers.appDraftsManager.clearAllDrafts().then(() => {
-            toggle();
-          });
+          tab.managers.appDraftsManager.clearAllDrafts().catch((err: ApiError) => {
+            toastError(err, 'clear drafts error');
+          }).finally(toggle);
         },
         isDanger: true
       }],
@@ -110,7 +128,16 @@ const PrivacyAndSecurity: Component = () => {
       {
         let blockedPeerIds: PeerId[];
         let passwordState: AccountPassword;
-        let passcodeEnabled: boolean;
+        // * the password as it is now, not as when the tab opened: set, removed or its email cancelled meanwhile (here,
+        // * by a step of these screens, or on another device) - the flow two-step verification opens depends on it
+        // * and none once the tab's account session is over (`MIDDLEWARE`): its state is not the account shown now
+        const refreshPasswordState = async() => {
+          const state = await tab.managers.passwordManager.getState().catch((err: ApiError): AccountPassword => {
+            return err?.type === 'MIDDLEWARE' ? undefined : passwordState;
+          });
+          if(state) applyPasswordState(state);
+          return state;
+        };
         let websites: WebAuthorization[];
         let passkeys: Passkey[];
         let setPasskeys: SetStoreFunction<Passkey[]>;
@@ -171,25 +198,6 @@ const PrivacyAndSecurity: Component = () => {
           });
         };
 
-        const openPasscodeLock = () => {
-          if(passcodeEnabled) {
-            tab.slider.createTab(hotReloadGuard.tabs.AppPasscodeEnterPasswordTab)
-            .open({
-              buttonText: 'PasscodeLock.Next',
-              inputLabel: 'PasscodeLock.EnterYourPasscode',
-              onSubmit: async(passcode, _, {isMyPasscode}) => {
-                const isCorrect = await isMyPasscode(passcode);
-                passcode = '';
-                if(!isCorrect) throw {};
-
-                tab.slider.createTab(hotReloadGuard.tabs.AppPasscodeLockTab).open();
-              }
-            })
-          } else {
-            tab.slider.createTab(hotReloadGuard.tabs.AppPasscodeLockTab).open();
-          }
-        };
-
         renderComponent({
           element: sessionsContent,
           Component: () => (
@@ -230,26 +238,21 @@ const PrivacyAndSecurity: Component = () => {
                 <Row.Title>{i18n('AutoDeleteMessages')}</Row.Title>
                 <Row.Subtitle>{autoDeleteSubtitle()}</Row.Subtitle>
               </Row>
-              <Row clickable={() => !passcodeFrozen() && openPasscodeLock()}>
+              <Row clickable={() => !passcodeFrozen() && hotReloadGuard.tabs.AppPasscodeLockTab.openChecked(tab.slider)}>
                 <Row.Icon icon="key_filled" />
                 <Row.Title>{i18n('PasscodeLock.Item.Title')}</Row.Title>
                 <Row.Subtitle>{passcodeSubtitle()}</Row.Subtitle>
               </Row>
               <Row clickable={() => {
                 if(twoFactorFrozen()) return;
-                if(passwordState.pFlags.has_password) {
-                  tab.slider.createTab(hotReloadGuard.tabs.AppTwoStepVerificationEnterPasswordTab).open({state: passwordState});
-                } else if(passwordState.email_unconfirmed_pattern) {
-                  tab.managers.passwordManager.resendPasswordEmail();
-                  tab.slider.createTab(hotReloadGuard.tabs.AppTwoStepVerificationEmailConfirmationTab).open({
-                    state: passwordState,
-                    email: wrapEmailPattern(passwordState.email_unconfirmed_pattern),
-                    length: 6,
-                    isFirst: true
-                  });
-                } else {
-                  tab.slider.createTab(hotReloadGuard.tabs.AppTwoStepVerificationTab).open({state: passwordState});
-                }
+                // * until the state is read again: a second press meanwhile would open the flow twice
+                setTwoFactorFrozen(true);
+                refreshPasswordState().then((state) => {
+                  // * Privacy was left, or another of its screens opened, while the state was read: it opens nothing after all
+                  const history = tab.slider.getHistory();
+                  if(!state || history[history.length - 1] !== tab) return;
+                  hotReloadGuard.tabs.AppTwoStepVerificationTab.openChecked(tab.slider, state);
+                });
               }}>
                 <Row.Icon icon="two_factor_auth_filled" />
                 <Row.Title>{i18n('TwoStepVerification')}</Row.Title>
@@ -315,7 +318,7 @@ const PrivacyAndSecurity: Component = () => {
 
         updateBlocked();
 
-        tab.managers.passwordManager.getState().then((state) => {
+        const applyPasswordState = (state: AccountPassword) => {
           passwordState = state;
           setTwoFactorSubtitle(i18n(state.pFlags.has_password ? 'PrivacyAndSecurity.Item.On' : 'PrivacyAndSecurity.Item.Off'));
           setTwoFactorFrozen(false);
@@ -327,10 +330,11 @@ const PrivacyAndSecurity: Component = () => {
           }
 
           // console.log('password state', state);
-        });
+        };
+
+        tab.managers.passwordManager.getState().then(applyPasswordState);
 
         const setPasscodeEnabledState = (enabled?: boolean) => {
-          passcodeEnabled = enabled;
           setPasscodeSubtitle(i18n(enabled ? 'PrivacyAndSecurity.Item.On' : 'PrivacyAndSecurity.Item.Off'));
         };
         tab.managers.appStateManager.getState().then((state) => {
@@ -338,7 +342,7 @@ const PrivacyAndSecurity: Component = () => {
           setPasscodeFrozen(false);
         });
         tab.listenerSetter.add(rootScope)('settings_updated', ({key, value}) => {
-          if(key === joinDeepPath('settings', 'passcode', 'enabled'))
+          if(key === PASSCODE_ENABLED_KEY)
             setPasscodeEnabledState(value);
         });
 
@@ -496,7 +500,11 @@ const PrivacyAndSecurity: Component = () => {
           tab.managers.appPrivacyManager.getPrivacy(key as InputPrivacyKey['_']).then((rules) => {
             const details = getPrivacyRulesDetails(rules);
             let langKey = map[details.type];
-            if(details.type === PrivacyType.Nobody && details.allowMiniApps) {
+            if(details.type === PrivacyType.Nobody && details.allowPremium) {
+              langKey = 'PrivacyPremium';
+            } else if(details.type === PrivacyType.Contacts && details.allowPremium) {
+              langKey = 'Privacy.ContactsAndPremium';
+            } else if(details.type === PrivacyType.Nobody && details.allowMiniApps) {
               langKey = 'PrivacyMiniApps';
             } else if(details.type === PrivacyType.Everybody && details.disallowMiniApps) {
               langKey = 'PrivacyNoMiniApps';
@@ -544,12 +552,8 @@ const PrivacyAndSecurity: Component = () => {
         tab.eventListener.addEventListener('destroy', async() => {
           destroyed = true;
           if(enabled === undefined || enabled === archiveAndMuteSignal[0]()) return;
-          return tab.managers.appPrivacyManager.setGlobalPrivacySettings({
-            _: 'globalPrivacySettings',
-            pFlags: {
-              ...(await p.globalPrivacy).pFlags,
-              archive_and_mute_new_noncontact_peers: archiveAndMuteSignal[0]() || undefined
-            }
+          return tab.managers.appPrivacyManager.setGlobalPrivacyFlags({
+            archive_and_mute_new_noncontact_peers: archiveAndMuteSignal[0]() || undefined
           });
         }, {once: true});
 
@@ -630,6 +634,10 @@ const PrivacyAndSecurity: Component = () => {
         }
       }
 
+      // * read off the people list the search keeps warm, so the switch opens in its place
+      promises.push(tab.managers.appUsersManager.isTopPeersEnabled().then(topPeersSignal[1], noop));
+      tab.managers.appAccountManager.getAccountTTL().then(accountTTLSignal[1], noop);
+
       await Promise.all(promises);
     };
 
@@ -676,6 +684,28 @@ const PrivacyAndSecurity: Component = () => {
           icon="delete"
           text="PrivacyDeleteCloudDrafts"
           onClick={onDeleteClick}
+        />
+      </Section>
+      <Section name="Contacts" caption="SuggestContactsInfo">
+        <Row>
+          <Row.CheckboxFieldToggle>
+            <CheckboxFieldTsx
+              signal={topPeersSignal}
+              toggle
+              disabled={topPeersSignal[0]() === undefined}
+              onChange={onTopPeersChange}
+            />
+          </Row.CheckboxFieldToggle>
+          <Row.Title>{i18n('SuggestContacts')}</Row.Title>
+        </Row>
+      </Section>
+      <Section name="DeleteAccountTitle" caption="DeleteAccountHelp">
+        <InactivityPeriodRow
+          title="DeleteAccountIfAwayFor2"
+          options={ACCOUNT_TTL_OPTIONS}
+          days={accountTTLSignal}
+          save={(days) => tab.managers.appAccountManager.setAccountTTL(days)}
+          reload={() => tab.managers.appAccountManager.getAccountTTL()}
         />
       </Section>
     </>

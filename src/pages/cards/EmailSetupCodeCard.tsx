@@ -6,7 +6,8 @@ import {toastNew} from '@components/toast';
 import AuthCard from '@/pages/AuthCard';
 import {CardSpec, useAuthFlow} from '@/pages/authFlow';
 import {continueLogin} from '@/pages/continueLogin';
-import {isPhoneLoginExpired} from '@/pages/sentCode';
+import {preloadTrackingMonkey} from '@components/monkeys/tracking';
+import {restartLoginIfExpired} from '@/pages/sentCode';
 
 if(import.meta.hot) import.meta.hot.accept();
 
@@ -41,15 +42,11 @@ export default function EmailSetupCodeCard(props: {spec: Spec}) {
     <AuthCard inputWrapper={false}>
       <EnterCodeStep
         variant="card"
+        managers={managers}
         purpose={{_: 'emailVerifyPurposeLoginSetup', phone_number, phone_code_hash}}
         sentCode={sentCode}
         onExpired={backToEmail}
-        onError={(err) => {
-          if(!isPhoneLoginExpired(err)) return false;
-          toastNew({langPackKey: 'PHONE_CODE_EXPIRED'});
-          navigate({name: 'signIn'});
-          return true;
-        }}
+        onError={(err) => restartLoginIfExpired(err, navigate)}
         onSuccess={async(result) => {
           if(result._ !== 'account.emailVerifiedLogin') {
             // only a login-setup purpose is verified here, so anything else means
@@ -59,6 +56,8 @@ export default function EmailSetupCodeCard(props: {spec: Spec}) {
             return;
           }
 
+          // * the code card opens with its sticker drawn (SignInCard)
+          await preloadTrackingMonkey();
           await continueLogin(result.sent_code, {
             managers,
             navigate,

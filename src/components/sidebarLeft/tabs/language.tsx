@@ -14,6 +14,7 @@ import {useAppSettings} from '@stores/appSettings';
 import {useSuperTab} from '@components/solidJsTabs/superTabProvider';
 import {usePromiseCollector} from '@components/solidJsTabs/promiseCollector';
 import {hotReloadGuard} from '@lib/solidjs/hotReloadGuardProvider';
+import getDoNotTranslateLanguages from '@helpers/getDoNotTranslateLanguages';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Section 1 — translation toggles + "Do not translate" picker
@@ -23,14 +24,7 @@ const TranslateSection = () => {
   const [appSettings, setAppSettings] = useAppSettings();
   const isPremium = usePremium();
 
-  const doNotTranslate = createMemo(() => {
-    const arr = appSettings.translations.doNotTranslate;
-    if(!arr.length) {
-      return [I18n.langCodeNormalized()];
-    }
-
-    return arr;
-  });
+  const doNotTranslate = createMemo(() => getDoNotTranslateLanguages(appSettings.translations.doNotTranslate));
 
   return (
     <Section
@@ -70,7 +64,8 @@ const TranslateSection = () => {
         </RowTsx.CheckboxFieldToggle>
         <RowTsx.Title>{i18n('ShowTranslateChatButton')}</RowTsx.Title>
       </RowTsx>
-      {appSettings.translations.enabled && (<RowTsx
+      {/* the list the Translate button reads too (tdesktop shows it while either is on) */}
+      {(appSettings.translations.showInMenu || appSettings.translations.enabled) && (<RowTsx
         clickable={async() => {
           const languages = await pickLanguage(true, doNotTranslate());
           setAppSettings('translations', 'doNotTranslate', languages);
@@ -92,7 +87,7 @@ const TranslateSection = () => {
 // Section 2 — language radio list. The fetch is collected into the tab's
 // promise collector so opening waits for the list (avoids showing an empty
 // section that suddenly fills with 50+ rows). On repeat opens
-// `invokeApiCacheable` returns synchronously from cache, so no real wait.
+// `appLangPackManager.getLanguages` answers from its cache, so no real wait.
 // ─────────────────────────────────────────────────────────────────────────────
 
 const LanguageListSection = () => {
@@ -103,9 +98,7 @@ const LanguageListSection = () => {
   let webLangCodes: string[] = [];
 
   promiseCollector.collect((async() => {
-    const langs1 = await rootScope.managers.apiManager.invokeApiCacheable('langpack.getLanguages', {
-      lang_pack: 'web'
-    });
+    const langs1 = await rootScope.managers.appLangPackManager.getLanguages('web');
     // macos langpack disabled in legacy tab — kept the structure for parity
     const langs2: LangPackLanguage[] = [];
 
@@ -117,13 +110,16 @@ const LanguageListSection = () => {
       return true;
     }));
 
-    const langPack = await I18n.getCacheLangPackAndApply();
-    if(!rendered.has(langPack.lang_code)) {
-      console.error('no language row', langPack);
+    // * the language asked for last, its pack maybe still on its way: the list shows it, and leaves it the one asked
+    // * for - reading the kept pack (getCacheLangPackAndApply) would ask for the kept language again, and the pick
+    // * would be dropped as its pack came
+    const langCode = I18n.getLastRequestedLangCode();
+    if(!rendered.has(langCode)) {
+      console.error('no language row', langCode);
       return;
     }
 
-    setSelectedLanguage(langPack.lang_code);
+    setSelectedLanguage(langCode);
   })());
 
   return (

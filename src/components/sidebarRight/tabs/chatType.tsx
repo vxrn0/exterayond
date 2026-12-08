@@ -28,6 +28,7 @@ import {useHotReloadGuard} from '@lib/solidjs/hotReloadGuard';
 import {type AppChatTypeTab} from '@components/solidJsTabs/tabs';
 import anchorCallback from '@helpers/dom/anchorCallback';
 import {hotReloadGuard} from '@lib/solidjs/hotReloadGuardProvider';
+import toastError from '@components/toastError';
 
 const ChatType: Component = () => {
   const [tab] = useSuperTab<typeof AppChatTypeTab>();
@@ -111,9 +112,10 @@ const ChatType: Component = () => {
             const toggle = toggleDisability([btnRevoke], true);
 
             tab.managers.appProfileManager.getChatInviteLink(chatId, true).then((link) => {
-              toggle();
               inviteLinkSignal[1](link);
-            });
+            }, (err: ApiError) => {
+              toastError(err, 'revoke link error');
+            }).finally(toggle);
           }
         }],
         titleLangKey: 'RevokeLink',
@@ -170,6 +172,9 @@ const ChatType: Component = () => {
     const {setUsername, element: p} = purchaseUsernameCaption();
 
     const originalValue = placeholder + (getPeerEditableUsername(chat as Chat.channel) || '');
+    // * the type the chat has is known before the switches that depend on it (approval of a public group) load
+    const originalPrivacy = originalValue !== placeholder || getPeerActiveUsernames(chat as Chat.channel).length ? 'public' : 'private';
+    privacySignal[1](originalPrivacy);
 
     inputWrapper.append(linkInputField.container);
 
@@ -409,7 +414,7 @@ const ChatType: Component = () => {
       tab.scrollable.append(section);
     }
 
-    onPrivacyChange(originalValue !== placeholder || getPeerActiveUsernames(chat as Chat.channel).length ? 'public' : 'private');
+    onPrivacyChange(originalPrivacy);
     linkInputField.setOriginalValue(originalValue, true);
   })());
 
