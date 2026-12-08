@@ -11,6 +11,7 @@ import {MessageEntity} from '@layer';
 import combineSameEntities from '@lib/richTextProcessor/combineSameEntities';
 import findConflictingEntity from '@lib/richTextProcessor/findConflictingEntity';
 import mergeEntities from '@lib/richTextProcessor/mergeEntities';
+import trimRichText from '@lib/richTextProcessor/trimRichText';
 
 export default function parseMarkdown(raw: string, currentEntities: MessageEntity[] = [], noTrim?: boolean) {
   /* if(!markdownTestRegExp.test(text)) {
@@ -51,7 +52,7 @@ export default function parseMarkdown(raw: string, currentEntities: MessageEntit
     const possibleNextRawOffset = matchIndex + matchValueAfterWhitespace.length;
     const beforeMatch = matchIndexAfterWhitespace > 0 && raw.slice(0, matchIndexAfterWhitespace);
     beforeMatch && newTextParts.push(beforeMatch);
-    const text = match[3] || match[8] || match[11] || match[13];
+    const text = match[3] || match[8] || match[11];
     // rawOffset -= text.length;
     // text = text.replace(/^\s+|\s+$/g, '');
     // rawOffset += text.length;
@@ -133,21 +134,8 @@ export default function parseMarkdown(raw: string, currentEntities: MessageEntit
 
         rawOffset -= symbol.length * 2 + (isSOH ? 2 : 0);
       }
-    } else if(match[11]) { // custom mention
-      entity = {
-        _: 'messageEntityMentionName',
-        user_id: match[10].toUserId(),
-        offset: matchIndex,
-        length: text.length
-      };
-
-      if(pushEntity(entity)) {
-        newTextParts.push(text);
-
-        rawOffset -= matchValueAfterWhitespace.length - text.length;
-      }
-    } else if(match[12]) { // text url
-      const url = match[14];
+    } else if(match[10]) { // text url
+      const url = match[12];
       entity = {
         _: 'messageEntityTextUrl',
         url: url,
@@ -160,7 +148,7 @@ export default function parseMarkdown(raw: string, currentEntities: MessageEntit
       if(pushEntity(entity, adjustOffset, adjustLength)) {
         newTextParts.push(text);
 
-        rawOffset -= match[12].length - text.length;
+        rawOffset -= match[10].length - text.length;
       }
     }
 
@@ -196,29 +184,11 @@ export default function parseMarkdown(raw: string, currentEntities: MessageEntit
   currentEntities = mergeEntities(currentEntities, entities);
   combineSameEntities(currentEntities);
 
-  let length = newText.length;
   if(!noTrim) {
-    // trim left
-    newText = newText.replace(/^\s*/, '');
-
-    let diff = length - newText.length;
-    if(diff) {
-      currentEntities.forEach((entity) => {
-        entity.offset = Math.max(0, entity.offset - diff);
-      });
-    }
-
-    // trim right
-    newText = newText.replace(/\s*$/, '');
-    diff = length - newText.length;
-    length = newText.length;
-    if(diff) {
-      currentEntities.forEach((entity) => {
-        if((entity.offset + entity.length) > length) {
-          entity.length = length - entity.offset;
-        }
-      });
-    }
+    // * the formatting keeps the part of the text still there, and what was over nothing but the whitespace goes:
+    // * shifted by hand, one off a leading space landed on the letter after it, and one of a trailing space ended
+    // * at the end with no length or less than none, which the server refuses the message for
+    ({text: newText, entities: currentEntities} = trimRichText(newText, currentEntities));
   }
 
   return [newText, currentEntities] as const;
