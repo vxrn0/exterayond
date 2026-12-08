@@ -1,6 +1,5 @@
 import ButtonMenu, {ButtonMenuItemOptionsVerifiable} from '@components/buttonMenu';
 import filterAsync from '@helpers/array/filterAsync';
-import callbackify from '@helpers/callbackify';
 import contextMenuController from '@helpers/contextMenuController';
 import ListenerSetter from '@helpers/listenerSetter';
 import {getMiddleware, Middleware} from '@helpers/middleware';
@@ -10,6 +9,7 @@ import {attachClickEvent} from '@helpers/dom/clickEvent';
 import {logger} from '@lib/logger';
 import {getOverlayRoot} from '@helpers/appWindow';
 import ensureButtonSemantics from '@helpers/dom/ensureButtonSemantics';
+import verifyMenuItem from '@helpers/verifyMenuItem';
 
 const log = logger('createContextMenu');
 
@@ -69,6 +69,8 @@ export default function createContextMenu<T extends ButtonMenuItemOptionsVerifia
   let element: HTMLElement;
   let destroyed = false;
   let openGeneration = 0;
+  // * the menu last put up is up while it is active
+  const isOpen = () => !!element?.classList.contains('active');
 
   const open = (e: ContextMenuEvent) => {
     if(destroyed) return;
@@ -77,16 +79,15 @@ export default function createContextMenu<T extends ButtonMenuItemOptionsVerifia
       return;
     }
 
-    let _element = element;
+    let _element: HTMLElement;
     const generation = ++openGeneration;
     // Duck-type instead of `instanceof MouseEvent`: the event from a Document PiP window is a
     // pip-realm MouseEvent, which is NOT `instanceof` the main realm's MouseEvent (cross-realm
     // instanceof is always false) — so the native context menu wasn't being suppressed in the pip.
     if('preventDefault' in e) (e as any).preventDefault();
-    if(_element && _element.classList.contains('active')) {
+    if(isOpen()) {
       if(!reopenOnTrigger) return false;
       contextMenuController.close();
-      _element = undefined;
     }
     if('cancelBubble' in e) (e as any).cancelBubble = true;
 
@@ -162,7 +163,7 @@ export default function createContextMenu<T extends ButtonMenuItemOptionsVerifia
     if(destroyed) return;
     destroyed = true;
     ++openGeneration;
-    if(element?.classList.contains('active')) {
+    if(isOpen()) {
       contextMenuController.close();
     }
     attachListenerSetter.removeAll();
@@ -173,16 +174,14 @@ export default function createContextMenu<T extends ButtonMenuItemOptionsVerifia
   const close = () => {
     if(destroyed) return;
     ++openGeneration;
-    if(element?.classList.contains('active')) {
+    if(isOpen()) {
       contextMenuController.close();
     }
   };
 
   const init = async(isCurrent: () => boolean): Promise<ContextMenuInstance | undefined> => {
     buttons.forEach((button) => button.element = undefined);
-    const f = filterButtons || ((buttons: T[]) => filterAsync(buttons, (button) => {
-      return button?.verify ? callbackify(button.verify(), (result) => result ?? false) : true;
-    }));
+    const f = filterButtons || ((buttons: T[]) => filterAsync(buttons, verifyMenuItem));
 
     const filteredButtons = await f(buttons);
     if(!isCurrent() || !filteredButtons.length) {
@@ -262,6 +261,9 @@ export default function createContextMenu<T extends ButtonMenuItemOptionsVerifia
   return {
     get element() {
       return element;
+    },
+    get isOpen() {
+      return isOpen();
     },
     close,
     destroy,
