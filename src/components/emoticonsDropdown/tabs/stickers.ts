@@ -10,10 +10,7 @@ import rootScope, {BroadcastEvents} from '@lib/rootScope';
 import {putPreloader} from '@components/putPreloader';
 import showStickersPopup from '@components/popups/stickers';
 import findAndSplice from '@helpers/array/findAndSplice';
-import {attachClickEvent, simulateClickEvent} from '@helpers/dom/clickEvent';
-import noop from '@helpers/noop';
-import ButtonIcon from '@components/buttonIcon';
-import confirmationPopup from '@components/confirmationPopup';
+import {simulateClickEvent} from '@helpers/dom/clickEvent';
 import VisibilityIntersector, {OnVisibilityChangeItem} from '@components/visibilityIntersector';
 import findUpAsChild from '@helpers/dom/findUpAsChild';
 import forEachReverse from '@helpers/array/forEachReverse';
@@ -34,43 +31,87 @@ import {
 } from '@components/emoticonsDropdown/groupSetSection';
 import Icon from '@components/icon';
 import {getStickerSetInputById} from '@lib/appManagers/utils/stickers/getStickerSetInput';
+import getStickerSetType from '@lib/appManagers/utils/stickers/getStickerSetType';
 import {bindManagersToSession} from '@lib/accounts/bindManagersToAccount';
+import createStickersSearch, {StickersSearch} from '@components/emoticonsDropdown/stickersSearch';
+import appendClearRecentButton from '@components/emoticonsDropdown/clearRecentButton';
+import placeCategoryItems, {takeCategoryItem} from '@components/emoticonsDropdown/placeCategoryItems';
 
 type StickersTabItem = {element: HTMLElement, document: Document.document};
-export default class StickersTab extends EmoticonsTabC<StickersTabCategory<StickersTabItem>, Document.document[]> {
+// * `query` is a typed search's: the server is searched for it as well, unlike for a group
+type StickersSearchResult = {stickers: MyDocument[], query?: string};
+export default class StickersTab extends EmoticonsTabC<StickersTabCategory<StickersTabItem>, StickersSearchResult> {
   private stickerRenderer: SuperStickerRenderer;
   private groupSetController: GroupSetController;
   private groupSetHidden: boolean;
+  // * the server's search for the query on the screen: one typed on leaves it at once
+  private stickersSearch: StickersSearch;
 
   constructor(managers: ReadingManagers) {
     super({
       managers,
-      searchFetcher: async(value) => {
-        if(!value) return [];
-        return this.managers.appStickersManager.searchStickers(value);
+      searchFetcher: (value) => {
+        // * a cleared query is answered at once, which ends the search before it (and the first call
+        // comes from within super(), before `this` may be read)
+        if(!value) return {stickers: []};
+        // * neither the wait before its first page nor its later pages go on for a query left behind,
+        // whatever the new one's own lookup takes
+        this.stickersSearch?.destroy();
+        this.stickersSearch = undefined;
+        return this.managers.appStickersManager.searchStickers(value).then((stickers) => ({stickers, query: value}));
       },
-      groupFetcher: async(group) => {
-        if(!group) return [];
+      groupFetcher: (group) => {
+        if(!group) return {stickers: []};
 
-        if(group._ === 'emojiGroupPremium') {
-          return this.managers.appStickersManager.getPremiumStickers();
-        }
-
-        return this.managers.appStickersManager.getStickersByEmoticon({emoticon: group.emoticons, includeServerStickers: true});
+        const promise = group._ === 'emojiGroupPremium' ?
+          this.managers.appStickersManager.getPremiumStickers() :
+          this.managers.appStickersManager.getStickersByEmoticon({emoticon: group.emoticons, includeServerStickers: true});
+        return promise.then((stickers) => ({stickers}));
       },
-      processSearchResult: async({data: stickers, searching, grouping}) => {
-        if(!stickers || (!searching && !grouping)) {
+      processSearchResult: async({data, searching, grouping}) => {
+        if(!data || (!searching && !grouping)) {
           return;
         }
 
-        if(!stickers.length) {
+        // * the user's own stickers come first, the server's after them, page by page
+        const search = data.query && createStickersSearch(bindManagersToSession(this.managers), data.query, data.stickers);
+        this.stickersSearch = search || undefined;
+        const category = this.createCategory({styles: EmoticonsTabStyles.Stickers});
+        let cleaned = false, onCleaned: () => void;
+        onCleanup(() => {
+          cleaned = true;
+          onCleaned?.();
+          search?.destroy();
+          if(this.stickersSearch === search) {
+            this.stickersSearch = undefined;
+          }
+          category.middlewareHelper.destroy();
+          this.clearCategoryItems(category, true);
+        });
+
+        const stickers = search ? await search.first(data.stickers) : data.stickers;
+        if(cleaned) {
+          return;
+        }
+
+        // * a query typed on meanwhile ended this search before the server answered: what is on the
+        // screen stays until that query's results replace it
+        if(search && this.stickersSearch !== search) {
+          return new Promise<HTMLElement>((resolve) => onCleaned = () => resolve(undefined));
+        }
+
+        const notFound = () => {
           const span = i18n('NoStickersFound');
           span.classList.add('emoticons-not-found');
           return span;
+        };
+
+        // * a server page that did not come is no answer: it is asked for again below
+        if(!stickers.length && !search?.failed()) {
+          return notFound();
         }
 
         const container = this.categoriesContainer.cloneNode(false) as HTMLElement;
-        const category = this.createCategory({styles: EmoticonsTabStyles.Stickers});
         const promise = StickersTab.categoryAppendStickers(
           this,
           this.stickerRenderer,
@@ -80,12 +121,29 @@ export default class StickersTab extends EmoticonsTabC<StickersTabCategory<Stick
         );
         container.append(category.elements.container);
 
-        let cleaned = false;
-        onCleanup(() => {
-          cleaned = true;
-          category.middlewareHelper.destroy();
-          this.clearCategoryItems(category, true);
-        });
+        if(search) {
+          const sentinel = document.createElement('div');
+          container.append(sentinel);
+          search.paginate(sentinel, this.scrollable.container, (stickers) => {
+            if(cleaned) {
+              return;
+            }
+
+            return StickersTab.categoryAppendStickers(
+              this,
+              this.stickerRenderer,
+              category.items.length + stickers.length,
+              category,
+              stickers,
+              true
+            );
+          }, () => {
+            // * the first page came only on a retry, and with nothing in it
+            if(!cleaned && !category.items.length) {
+              container.replaceChildren(notFound());
+            }
+          });
+        }
 
         await promise;
 
@@ -298,8 +356,13 @@ export default class StickersTab extends EmoticonsTabC<StickersTabCategory<Stick
       });
 
       this.toggleLocalCategory(category, !!stickers.length);
-      forEachReverse(stickers, (doc, idx) => {
-        this.unshiftSticker(category, doc, true, idx);
+      placeCategoryItems({
+        items: category.items,
+        container: category.elements.items,
+        documents: stickers,
+        make: (doc) => StickersTab.makeStickerItem(this.stickerRenderer, category, doc),
+        // the DOM move blanks a transferred placeholder canvas - re-present
+        onPlaced: (item) => lottieLoader.nudgePresentWithin(item.element)
       });
       this.spliceExceed(category);
       category.elements.container.classList.remove('hide');
@@ -321,19 +384,12 @@ export default class StickersTab extends EmoticonsTabC<StickersTabCategory<Stick
     });
     recentCategory.limit = 20;
 
-    const clearButton = ButtonIcon('close', {noRipple: true});
-    recentCategory.elements.title.append(clearButton);
-    attachClickEvent(clearButton, () => {
-      const managers = bindManagersToSession(this.managers);
-      confirmationPopup({
-        titleLangKey: 'ClearRecentStickersAlertTitle',
-        descriptionLangKey: 'ClearRecentStickersAlertMessage',
-        button: {
-          langKey: 'Clear'
-        }
-      }).then(() => {
-        managers.appStickersManager.clearRecentStickers();
-      }, noop);
+    appendClearRecentButton({
+      category: recentCategory,
+      managers: this.managers,
+      titleLangKey: 'ClearRecentStickersAlertTitle',
+      descriptionLangKey: 'ClearRecentStickersAlertMessage',
+      clear: (managers) => managers.appStickersManager.clearRecentStickers()
     });
 
     const promises = [
@@ -371,7 +427,8 @@ export default class StickersTab extends EmoticonsTabC<StickersTabCategory<Stick
       this.repositionGroupSet();
 
       this.listenerSetter.add(rootScope)('stickers_installed', (set) => {
-        if(!this.categories[set.id]) {
+        // * a pack of custom emoji (the emoji tab's) or of masks is not among the stickers
+        if(!this.categories[set.id] && getStickerSetType(set) === 'stickers') {
           StickersTab.renderStickerSet(this, this.stickerRenderer, set, true);
           this.repositionGroupSet();
           // installing the group's own set gives it a category of its own — the group one
@@ -434,23 +491,26 @@ export default class StickersTab extends EmoticonsTabC<StickersTabCategory<Stick
       });
     }));
 
-    const onStickersUpdated = ({type, stickers}: BroadcastEvents['stickers_updated']) => {
+    // * each list on its own: one held back shows the last of its kind (a sticker un-faved while the panel was open
+    // would come back as it hides)
+    const onListUpdated = (type: BroadcastEvents['stickers_updated']['type']) => this.postponedLatestEvent((stickers: MyDocument[]) => {
       const category = this.categories[type === 'faved' ? 'faved' : 'recent'];
       if(category) {
         onCategoryStickers(category, stickers);
       }
-    };
+    });
+    const onStickersUpdated = {faved: onListUpdated('faved'), recent: onListUpdated('recent')};
 
-    const onStickersUpdatedPostponed = this.postponedEvent(onStickersUpdated);
     this.listenerSetter.add(rootScope)('stickers_updated', (data) => {
       const category = this.categories[data.type === 'faved' ? 'faved' : 'recent'];
       const {limit} = category || {};
       const length = limit ? Math.min(limit, data.stickers.length) : data.stickers.length;
       // a list that got shorter means something was taken out of it — clearing the recent
-      // stickers, un-faving one — and the user has to see that happen; a list of the same
-      // length is the reorder that follows using a sticker, which waits for the panel to hide
+      // stickers, un-faving one — and the user has to see that happen, as a change of theirs
+      // that the server did not take going back; a list of the same length is the reorder that
+      // follows using a sticker, which waits for the panel to hide
       const shrunk = category && length < category.items.length;
-      (shrunk ? onStickersUpdated : onStickersUpdatedPostponed)(data);
+      onStickersUpdated[data.type](data.stickers, !(shrunk || data.reverted));
     });
 
     this.listenerSetter.add(rootScope)('app_config', () => {
@@ -494,30 +554,28 @@ export default class StickersTab extends EmoticonsTabC<StickersTabCategory<Stick
     }
   }
 
-  public unshiftSticker(category: StickersTabCategory<StickersTabItem>, doc: MyDocument, batch?: boolean, idx?: number) {
-    if(idx !== undefined) {
-      const i = category.items[idx];
-      if(i && i.document.id === doc.id) {
-        return;
-      }
-    }
+  private static makeStickerItem(
+    stickerRenderer: SuperStickerRenderer,
+    category: StickersTabCategory<StickersTabItem>,
+    document: MyDocument
+  ): StickersTabItem {
+    return {
+      element: stickerRenderer.renderSticker(document, undefined, undefined, category.middlewareHelper.get()),
+      document
+    };
+  }
 
-    let item = findAndSplice(category.items, (item) => item.document.id === doc.id);
-    if(!item) {
-      item = {
-        element: this.stickerRenderer.renderSticker(doc, undefined, undefined, category.middlewareHelper.get()),
-        document: doc
-      };
-    }
-
+  public unshiftSticker(category: StickersTabCategory<StickersTabItem>, doc: MyDocument) {
+    const item = takeCategoryItem(
+      category.items,
+      doc,
+      (doc) => StickersTab.makeStickerItem(this.stickerRenderer, category, doc)
+    );
     category.items.unshift(item);
     category.elements.items.prepend(item.element);
     // the DOM move blanks a transferred placeholder canvas - re-present
     lottieLoader.nudgePresentWithin(item.element);
-
-    if(!batch) {
-      this.spliceExceed(category);
-    }
+    this.spliceExceed(category);
   }
 
   public unshiftRecentSticker(doc: MyDocument) {
@@ -551,12 +609,17 @@ export default class StickersTab extends EmoticonsTabC<StickersTabCategory<Stick
     super.destroy();
   }
 
+  /**
+   * `mount` puts the stickers in whether or not the category is observed as visible: a search's results,
+   * which are not observed, take their later pages that way
+   */
   public static categoryAppendStickers(
     tab: EmoticonsTabC<any>,
     stickerRenderer: SuperStickerRenderer,
     count: number,
     category: StickersTabCategory<StickersTabItem>,
-    promise: MaybePromise<MyDocument[]>
+    promise: MaybePromise<MyDocument[]>,
+    mount?: boolean
   ) {
     const {container} = category.elements;
 
@@ -567,16 +630,16 @@ export default class StickersTab extends EmoticonsTabC<StickersTabCategory<Stick
       promise,
       apiManagerProxy.isPremiumFeaturesHidden()
     ]).then(([documents, isPremiumFeaturesHidden]) => {
-      const isVisible = tab.isCategoryVisible(category);
+      const isVisible = mount || tab.isCategoryVisible(category);
 
       const elements = documents.map((document) => {
         if(isPremiumFeaturesHidden && getStickerEffectThumb(document)) {
           return;
         }
 
-        const element = stickerRenderer.renderSticker(document, undefined, undefined, category.middlewareHelper.get());
-        category.items.push({document, element});
-        return element;
+        const item = StickersTab.makeStickerItem(stickerRenderer, category, document);
+        category.items.push(item);
+        return item.element;
       }).filter(Boolean);
 
       if(isVisible) {

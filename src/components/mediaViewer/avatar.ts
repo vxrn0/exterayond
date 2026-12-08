@@ -10,6 +10,8 @@ import overlayAvatarVideoOnMover from '@components/mediaViewer/avatarVideo';
 import {i18n} from '@lib/langPack';
 import {hotReloadGuard} from '@lib/solidjs/hotReloadGuardProvider';
 import {bindManagersToSession} from '@lib/accounts/bindManagersToAccount';
+import {getPeerProfilePhotoActions, reportProfilePhoto, setMainProfilePhoto} from '@components/mediaViewer/profilePhotoActions';
+import noop from '@helpers/noop';
 
 type AppMediaViewerAvatarTargetType = {element: HTMLElement, photoId: Photo.photo['id'], photo?: Photo.photo};
 export default class AppMediaViewerAvatar extends AppMediaViewerBase<'', 'delete', AppMediaViewerAvatarTargetType> {
@@ -18,6 +20,7 @@ export default class AppMediaViewerAvatar extends AppMediaViewerBase<'', 'delete
   private canDeletePromise: Promise<boolean>;
   private videoAvatarCleanup?: () => void;
   private fallbackPhotoId?: Photo.photo['id'];
+  private photoActions: ReturnType<typeof getPeerProfilePhotoActions>;
 
   constructor(peerId: PeerId, fallbackPhotoId?: Photo.photo['id']) {
     super(new AvatarListLoader({peerId, managers: rootScope.managers, fallbackPhotoId}), ['delete']);
@@ -37,17 +40,30 @@ export default class AppMediaViewerAvatar extends AppMediaViewerBase<'', 'delete
     this.buttons.delete.classList.add('hide');
     attachClickEvent(this.buttons.delete, this.onDeleteClick);
 
+    const btnMenuSetMain: ButtonMenuItemOptionsVerifiable = {
+      icon: 'user',
+      text: 'SetAsMain',
+      onClick: this.onSetMainClick,
+      verify: () => !!this.photoActions?.canSetMain
+    };
+    const btnMenuReport: ButtonMenuItemOptionsVerifiable = {
+      icon: 'flag',
+      text: 'ReportChat',
+      onClick: this.onReportClick,
+      verify: () => !!this.photoActions?.canReport
+    };
+
     this.setBtnMenuToggle([{
       icon: 'download',
       text: 'MediaViewer.Context.Download',
       onClick: this.onDownloadClick
-    }, this.btnMenuDelete = {
+    }, btnMenuSetMain, btnMenuReport, this.btnMenuDelete = {
       icon: 'delete',
       className: 'danger',
       text: 'Delete',
       onClick: this.onDeleteClick,
       verify: () => this.getCanDelete()
-    }]);
+    }], [btnMenuSetMain, btnMenuReport]);
 
     // * constructing html end
 
@@ -121,6 +137,20 @@ export default class AppMediaViewerAvatar extends AppMediaViewerBase<'', 'delete
     this.close();
   };
 
+  // * the slide their menu was opened on (`getMenuTarget`)
+  onSetMainClick = async() => {
+    const target = this.getMenuTarget();
+    if(!target) return;
+    if(await setMainProfilePhoto(this.managers, this.peerId, target.photoId) && this.target === target) {
+      this.close();
+    }
+  };
+
+  onReportClick = () => {
+    const target = this.getMenuTarget();
+    if(target) reportProfilePhoto(this.peerId, target.photoId);
+  };
+
   public async openMedia({
     photoId,
     photo: cachedPhoto,
@@ -138,13 +168,31 @@ export default class AppMediaViewerAvatar extends AppMediaViewerBase<'', 'delete
   }) {
     if(this.setMoverPromise) return this.setMoverPromise;
 
-    const [photo, canDelete] = await Promise.all([
+    // * the step holds the viewer from its start till its move does: one asked meanwhile is refused before the list is
+    // * paged (the arrows page only with no move under way), or the list and the slide part, and Delete and Set as
+    // * Main act on a photo that is not shown. Let go of for the move itself, which the base refuses while held
+    const fetching = Promise.all([
       cachedPhoto || this.managers.appPhotosManager.getPhoto(photoId),
       this.getCanDelete()
     ]);
+    const release = this.holdWhile(fetching);
+    let photo: Photo.photo, canDelete: boolean;
+    try {
+      [photo, canDelete] = await fetching;
+    } finally {
+      release();
+    }
 
     if(this.isAskedTooLate()) return;
     this.buttons.delete.classList.toggle('hide', !canDelete);
+    this.photoActions = getPeerProfilePhotoActions({
+      peerId: this.peerId,
+      photoId: photo.id,
+      // * a chat's photo goes away, as it changes, by the right to change its info
+      canChangeInfo: canDelete,
+      fallbackPhotoId: this.fallbackPhotoId
+    });
+    this.updateMoreMenu();
 
     const ret = super._openMedia({
       media: photo,
@@ -161,6 +209,13 @@ export default class AppMediaViewerAvatar extends AppMediaViewerBase<'', 'delete
       prevTargets,
       nextTargets
     });
+    // * the base sets its move's own hold only once it has waited a while (the slide's thumbnail): held till then too
+    if(!this.setMoverPromise) {
+      const settled = Promise.resolve(ret);
+      const releaseMove = this.holdWhile(settled);
+      settled.then(releaseMove, releaseMove);
+    }
+
     this.target.photoId = photo.id;
     this.target.photo = photo;
 
@@ -177,6 +232,17 @@ export default class AppMediaViewerAvatar extends AppMediaViewerBase<'', 'delete
     }
 
     return ret;
+  }
+
+  /**
+   * Holds the viewer as a move does (`setMoverPromise`, which the arrows wait on) while `promise` is on its way: what it
+   * returns lets go of it, unless something else has taken it since (a close, the base's own move)
+   */
+  private holdWhile(promise: Promise<unknown>) {
+    const hold = this.setMoverPromise = promise.then(noop, noop);
+    return () => {
+      if(this.setMoverPromise === hold) this.setMoverPromise = null;
+    };
   }
 
   protected setAuthorInfo(fromId: PeerId | string, timestamp: number) {

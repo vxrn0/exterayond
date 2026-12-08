@@ -3,12 +3,17 @@ import {StarGiftCollection} from '@layer';
 import {batch, onMount} from 'solid-js';
 import {MyStarGift} from '@appManagers/appGiftsManager';
 import rootScope from '@lib/rootScope';
+import noop from '@helpers/noop';
+import type {AppManagers} from '@lib/managers';
 import createListenerSetter from '@helpers/solid/createListenerSetter';
 import {updateStarGift} from '@appManagers/utils/gifts/updateStarGift';
 import {inputStarGiftEquals} from '@appManagers/utils/gifts/inputStarGiftEquals';
 import untrackActions from '@helpers/solid/untrackActions';
 import setBooleanFlag from '@helpers/object/setBooleanFlag';
 import {getCanManagePeerGifts} from '@components/stargifts/canManageGifts';
+import putInOrder from '@helpers/array/putInOrder';
+import createOptimisticSave from '@helpers/createOptimisticSave';
+import {bindManagersToSession} from '@lib/accounts/bindManagersToAccount';
 
 export const ALL_COLLECTIONS_ID = -1
 
@@ -30,12 +35,18 @@ export interface StarGiftsProfileStore extends Required<StarGiftsFilters> {
   loaded: boolean
   canManageGifts: boolean
   hasCollections: boolean
+  /** whether a message comes for each new gift: a channel's, for who can manage them, else `undefined` */
+  chatNotificationsEnabled: boolean | undefined
 }
 
 export interface StarGiftsProfileActions {
   loadNext: (reload?: boolean) => Promise<void>
   setFilters: (filters: StarGiftsFilters) => void
   deleteCollection: (collectionId: number) => void
+  /** `ids`: every collection's, in the order they are to be shown; at once and saved, as `toggleChatNotifications` */
+  reorderCollections: (ids: number[]) => void
+  /** at once, put back as the server last took it if refused with no newer change behind (`onSaveFailed`) */
+  toggleChatNotifications: (enabled: boolean) => void
   handleSwipe: (xDiff: number, setCollectionOverride?: (collectionId: number) => void) => boolean
   updateCollection: (collection: StarGiftCollection, options?: {
     switch: boolean
@@ -48,6 +59,10 @@ export function createProfileGiftsStore(props: {
   peerId: PeerId
   initialFilters?: StarGiftsFilters
   onCountChange?: (count: number) => void
+  /** a change shown at once was refused, and is put back */
+  onSaveFailed?: () => void
+  // a screen's own, bound to its account session; the tab's by default
+  managers?: AppManagers
 }): [StarGiftsProfileStore, StarGiftsProfileActions] {
   const initialState: StarGiftsProfileStore = {
     collections: undefined,
@@ -55,6 +70,7 @@ export function createProfileGiftsStore(props: {
     loading: false,
     loaded: false,
     canManageGifts: props.peerId === rootScope.myId,
+    chatNotificationsEnabled: undefined,
 
     chosenCollection: ALL_COLLECTIONS_ID,
     sort: 'date',
@@ -74,19 +90,54 @@ export function createProfileGiftsStore(props: {
   let currentOffset = '';
   let nextReqId = 0
   let fetchedCanManageGifts = false;
+  // * a page the manager was asked for before a toggle may have been answered before it: the toggle has the last
+  // * word (one asked for after waits there for the toggles on their way)
+  let notificationsRevision = 0;
+
+  // * the manager sends each setting's writes in turn, whichever store asked, and reads it after them; a refusal
+  // * with no newer change behind it puts back what the server holds then
+  const managers = props.managers ?? bindManagersToSession(rootScope.managers);
+  const getCollectionId = (collection: StarGiftCollection) => collection.collection_id;
+  const saveCollectionsOrder = createOptimisticSave((ids: number[]) => {
+    return managers.appGiftsManager.reorderCollections(props.peerId, ids);
+  }, (ids) => {
+    // * not known either: left as dragged
+    if(ids) {
+      setStore('collections', putInOrder(unwrap(store.collections), ids, getCollectionId));
+    }
+
+    props.onSaveFailed?.();
+  }, async() => {
+    return (await managers.appGiftsManager.getCollections(props.peerId))?.map(getCollectionId);
+  });
+  const saveNotifications = createOptimisticSave((enabled: boolean) => {
+    return managers.appGiftsManager.toggleChatGiftNotifications(props.peerId, enabled);
+  }, (enabled) => {
+    // * `undefined`, not known: the checkbox goes until a page says it
+    setStore('chatNotificationsEnabled', enabled);
+    props.onSaveFailed?.();
+  }, () => managers.appGiftsManager.getChatGiftNotifications(props.peerId));
 
   const fetchCanManageGifts = () => getCanManagePeerGifts(props.peerId);
 
   const collectionCache = new Map<number, {items: MyStarGift[], offset: string, loaded: boolean}>();
 
+  // * a refresh that failed: the page that asks again replaces the list too, rather than adding to what it was to replace
+  let retryAsReload = false
+  // * whether the page on its way makes the list (its first page, a refresh) rather than adding to it
+  let loadingFirstPage = false
   async function loadNext(reload = false) {
     if(!reload && (store.loading || store.loaded)) return
+    reload ||= retryAsReload
+    retryAsReload = false
+    loadingFirstPage = reload || !currentOffset
     setStore('loading', true);
 
     const id = ++nextReqId
+    const notificationsRevisionAtStart = notificationsRevision
     const collectionId = store.chosenCollection === ALL_COLLECTIONS_ID ? undefined : store.chosenCollection
     const [res, canManageGifts] = await Promise.all([
-      rootScope.managers.appGiftsManager.getProfileGifts({
+      managers.appGiftsManager.getProfileGifts({
         peerId: props.peerId,
         offset: currentOffset,
         sort: store.sort,
@@ -101,7 +152,14 @@ export function createProfileGiftsStore(props: {
         limit: 99 // divisible by 3 to avoid grid jumping
       }),
       fetchedCanManageGifts ? Promise.resolve(store.canManageGifts) : fetchCanManageGifts()
-    ]);
+    ]).catch((err) => {
+      // * a page that failed is asked for again by the next scroll, not waited for for good
+      if(id === nextReqId) {
+        retryAsReload = reload
+        setStore('loading', false)
+      }
+      throw err
+    });
 
     if(id !== nextReqId) return;
     currentOffset = res.next;
@@ -116,6 +174,9 @@ export function createProfileGiftsStore(props: {
       setStore('loading', false)
       if(res.collections) {
         setStore('collections', res.collections)
+      }
+      if(res.chatNotificationsEnabled !== undefined && notificationsRevisionAtStart === notificationsRevision) {
+        setStore('chatNotificationsEnabled', res.chatNotificationsEnabled)
       }
     })
     if(
@@ -156,11 +217,17 @@ export function createProfileGiftsStore(props: {
 
       if(switchingCollection) {
         // save current collection state
-        collectionCache.set(store.chosenCollection, {
-          items: unwrap(store.items),
-          offset: currentOffset,
-          loaded: store.loaded
-        })
+        if(store.loading && loadingFirstPage) {
+          // * the page on its way that would make its list is dropped once another collection shows: coming back asks
+          // * for it anew (a next page dropped is asked for again by the next scroll, from the pages kept)
+          collectionCache.delete(store.chosenCollection)
+        } else {
+          collectionCache.set(store.chosenCollection, {
+            items: unwrap(store.items),
+            offset: currentOffset,
+            loaded: store.loaded
+          })
+        }
       }
 
       setStore(filters)
@@ -168,6 +235,9 @@ export function createProfileGiftsStore(props: {
       if(switchingCollection) {
         const cached = collectionCache.get(store.chosenCollection)
         if(cached) {
+          // * a page still on its way is the other collection's: it must not land in this one
+          ++nextReqId
+          retryAsReload = false
           currentOffset = cached.offset
           batch(() => {
             setStore('items', cached.items)
@@ -194,6 +264,17 @@ export function createProfileGiftsStore(props: {
       if(deletingChosenCollection) {
         reload()
       }
+    },
+    reorderCollections: (ids) => {
+      const collections = unwrap(store.collections);
+      setStore('collections', putInOrder(collections, ids, getCollectionId))
+      saveCollectionsOrder(ids, collections.map(getCollectionId))
+    },
+    toggleChatNotifications: (enabled) => {
+      const shown = store.chatNotificationsEnabled;
+      setStore('chatNotificationsEnabled', enabled)
+      ++notificationsRevision;
+      saveNotifications(enabled, shown)
     },
     updateCollection: (collection, options) => {
       collectionCache.delete(collection.collection_id)
@@ -265,6 +346,7 @@ export function createProfileGiftsStore(props: {
       collectionCache.clear()
 
       const items = unwrap(store.items).slice();
+      const unpinned: MyStarGift[] = [];
       for(let i = 0; i < items.length; i++) {
         const item = items[i];
         const shouldBePinned = event.gifts.some((it) => inputStarGiftEquals(item, it))
@@ -273,6 +355,7 @@ export function createProfileGiftsStore(props: {
         if(shouldBePinned !== wasPinned) {
           items[i] = {...item} // force re-render
           setBooleanFlag(items[i].saved.pFlags, 'pinned_to_top', shouldBePinned)
+          if(wasPinned) unpinned.push(items[i]);
         }
       }
 
@@ -284,8 +367,25 @@ export function createProfileGiftsStore(props: {
           const idxB = event.gifts.findIndex((it) => inputStarGiftEquals(b, it))
           return idxA - idxB
         };
-        return b.saved.date - a.saved.date;
+        // * the rest as the server sorted them, by date or by value, which a stable sort keeps
+        return 0;
       })
+
+      // * an unpinned one goes past the pinned ones and the gifts newer than it, as tdesktop's markUnpinned puts it - all
+      // * of them out first, so one is not placed by another still to go. Past the end of what is loaded of a list that
+      // * has more, it is at that end
+      for(const gift of unpinned) {
+        items.splice(items.indexOf(gift), 1);
+      }
+      for(const gift of unpinned) {
+        let to = 0;
+        while(to < items.length && (items[to].saved.pFlags.pinned_to_top || items[to].saved.date > gift.saved.date)) {
+          ++to;
+        }
+
+        items.splice(to, 0, gift);
+      }
+
       setStore('items', items);
     })
 
@@ -296,7 +396,7 @@ export function createProfileGiftsStore(props: {
       // refetch list. wait a bit so that the server can process it.
       setTimeout(() => {
         currentOffset = ''
-        loadNext(true)
+        loadNext(true).catch(noop) // * the next scroll asks again
       }, 500)
     })
   })

@@ -13,6 +13,7 @@ import {StoriesProvider, useStories} from '@components/stories/store';
 import {toastNew} from '@components/toast';
 import wrapPeerTitle from '@components/wrappers/peerTitle';
 import removeStoriesFromRecent from '@components/stories/removeFromRecent';
+import {createStoriesNotifyMuteButtons} from '@components/stories/notifyMute';
 import {ChatType} from '@components/chat/chatType';
 import {subscribeOn} from '@helpers/solid/subscribeOn';
 import {useCollapsable} from '@hooks/useCollapsable';
@@ -367,15 +368,6 @@ function _StoriesList(props: {
   );
 
   onMount(() => {
-    const toggleMute = async(mute: boolean) => {
-      rootScope.managers.appNotificationsManager.toggleStoriesMute(peer.peerId, mute);
-
-      toastNew({
-        langPackKey: mute ? 'NotificationsStoryMutedHint' : 'NotificationsStoryUnmutedHint',
-        langPackArguments: [await wrapPeerTitle({peerId: peer.peerId})]
-      });
-    };
-
     const toggleHidden = async(hidden: boolean) => {
       rootScope.managers.appStoriesManager.toggleStoriesHidden(peer.peerId, hidden);
 
@@ -385,7 +377,14 @@ function _StoriesList(props: {
       });
     };
 
-    let peer: PeerStories, isSelf: boolean, removal: 'hide' | 'remove';
+    let peer: PeerStories, isSelf: boolean, isBroadcast: boolean, removal: 'hide' | 'remove';
+    const openChat = () => {
+      hotReloadGuard.appImManager.setInnerPeer({
+        peerId: peer.peerId,
+        type: ChatType.Chat
+      });
+    };
+
     createContextMenu({
       buttons: [{
         icon: 'stories',
@@ -404,38 +403,28 @@ function _StoriesList(props: {
       }, {
         icon: 'message',
         text: 'SendMessage',
-        onClick: () => {
-          hotReloadGuard.appImManager.setInnerPeer({
-            peerId: peer.peerId,
-            type: ChatType.Chat
-          });
-        },
+        onClick: openChat,
+        verify: () => !isSelf && peer.peerId.isUser()
+      }, {
+        icon: 'user',
+        text: 'VoiceChat.OpenProfile',
+        onClick: () => hotReloadGuard.showPeerProfilePopup({peerId: peer.peerId}),
         verify: () => !isSelf && peer.peerId.isUser()
       }, {
         icon: 'channel',
         text: 'OpenChannel2',
-        onClick: () => {
-          hotReloadGuard.appImManager.setInnerPeer({
-            peerId: peer.peerId,
-            type: ChatType.Chat
-          });
-        },
-        verify: () => !peer.peerId.isUser()
+        onClick: openChat,
+        verify: () => isBroadcast
       }, {
-        icon: 'mute',
-        text: 'NotificationsStoryMute2',
-        onClick: () => toggleMute(true),
-        verify: () => !isSelf && rootScope.managers.appNotificationsManager.isPeerStoriesMuted(peer.peerId).then((isMuted) => !isMuted),
-        multiline: true
-      }, {
-        icon: 'unmute',
-        text: 'NotificationsStoryUnmute2',
-        onClick: () => toggleMute(false),
-        verify: () => !isSelf && rootScope.managers.appNotificationsManager.isPeerStoriesMuted(peer.peerId),
-        multiline: true
-      }, {
+        icon: 'newgroup',
+        text: 'OpenGroup2',
+        onClick: openChat,
+        verify: () => !peer.peerId.isUser() && !isBroadcast
+      }, ...createStoriesNotifyMuteButtons(() => peer.peerId, () => !isSelf), {
         icon: 'eyecross',
         text: 'Stories.StealthMode.View',
+        // * another user's stories only, as iOS and Android have it
+        verify: () => !isSelf && peer.peerId.isUser(),
         onClick: () => {
           const {peerId} = peer;
           showStoriesStealthModePopup({
@@ -473,7 +462,10 @@ function _StoriesList(props: {
       onOpen: async(e, target) => {
         peer = itemsTarget.get(target as HTMLDivElement);
         isSelf = peer.peerId === rootScope.myId;
-        removal = await rootScope.managers.appStoriesManager.getPeerStoriesRemoval(peer.peerId);
+        [removal, isBroadcast] = await Promise.all([
+          rootScope.managers.appStoriesManager.getPeerStoriesRemoval(peer.peerId),
+          rootScope.managers.appPeersManager.isBroadcast(peer.peerId)
+        ]);
       },
       onClose: () => {
         peer = undefined;

@@ -24,6 +24,9 @@ import {attachClickEvent, simulateClickEvent} from '@helpers/dom/clickEvent';
 import overlayCounter from '@helpers/overlayCounter';
 import {getAppWindow, getOverlayRoot} from '@helpers/appWindow';
 import noop from '@helpers/noop';
+import liteMode from '@helpers/liteMode';
+import Modes from '@config/modes';
+import {KEYBOARD_DURATION} from '@components/chat/keyboardTiming';
 import {FocusDirection, ScrollOptions} from '@helpers/fastSmoothScroll';
 import BezierEasing from '@vendor/bezierEasing';
 import RichInputHandler from '@helpers/dom/richInputHandler';
@@ -31,7 +34,8 @@ import {getCaretPosF} from '@helpers/dom/getCaretPosNew';
 import ListenerSetter from '@helpers/listenerSetter';
 import {ChatRights} from '@appManagers/appChatsManager';
 import {toastNew} from '@components/toast';
-import ChatInput, {POSTING_NOT_ALLOWED_MAP} from '@components/chat/input';
+import type ChatInput from '@components/chat/input';
+import {POSTING_NOT_ALLOWED_MAP} from '@components/chat/postingNotAllowedMap';
 import safeAssign from '@helpers/object/safeAssign';
 import Tabs from '@components/tabs';
 import StickersTabCategory from '@components/emoticonsDropdown/category';
@@ -125,6 +129,13 @@ export class EmoticonsDropdown extends DropdownHover {
 
   public animationGroup: AnimationItemGroup;
 
+  private destroyed: boolean;
+
+  // * under the field it goes down with it (`ChatInput.onEmoticonsClose`), laid out until it is gone
+  protected getCloseDelay(delay: number) {
+    return this.element.classList.contains('is-under') && liteMode.isAvailable('motion') ? KEYBOARD_DURATION : delay;
+  }
+
   constructor(options: {
     customParentElement?: HTMLElement | (() => HTMLElement),
     // customAnchorElement?: HTMLElement,
@@ -153,6 +164,7 @@ export class EmoticonsDropdown extends DropdownHover {
     };
 
     this.addEventListener('open', async() => {
+      this.element.inert = false;
       if(IS_TOUCH_SUPPORTED) {
         // this.chatInput.saveScroll();
         if(blurActiveElement()) {
@@ -207,6 +219,8 @@ export class EmoticonsDropdown extends DropdownHover {
     });
 
     this.addEventListener('close', () => {
+      // * nothing in it is reached by Tab as it goes (a press neither: _emojiDropdown.scss)
+      if(Modes.a11y) this.element.inert = true;
       this.lazyLoadQueue.lock();
 
       // нужно залочить группу и выключить стикеры
@@ -738,15 +752,32 @@ export class EmoticonsDropdown extends DropdownHover {
   }
 
   public destroy() {
+    if(this.destroyed) {
+      return;
+    }
+
+    this.destroyed = true;
     this.cleanup();
     this.listenerSetter.removeAll();
     this.tabsToRender.forEach((tab) => (tab as EmojiTab).destroy?.());
     this.element.remove();
   }
 
+  /** gone once it has hidden itself (`closed`): taken away as it starts hiding, it would vanish in a frame */
   public hideAndDestroy() {
-    return this.toggle(false).then(() => {
-      return this.destroy();
+    if(!this.isDisplayed()) {
+      this.destroy();
+      return Promise.resolve();
+    }
+
+    return new Promise<void>((resolve) => {
+      // * nothing in it is chosen, focused or read out any more as it hides
+      this.element.inert = true;
+      this.addEventListener('closed', () => {
+        this.destroy();
+        resolve();
+      }, {once: true});
+      this.toggle(false);
     });
   }
 }
