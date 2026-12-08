@@ -1,7 +1,9 @@
-import {shouldPreserveKeyboardFocus} from '@helpers/dom/isKeyboardControl';
+import {keepsKeyFromComposer, shouldPreserveKeyboardFocus} from '@helpers/dom/isKeyboardControl';
 import isTargetAnInput from '@helpers/dom/isTargetAnInput';
+import {isWebPageUrl} from '@lib/richTextProcessor/matchUrlProtocol';
 import type {GroupCallId, MyGroupCall} from '@appManagers/appGroupCallsManager';
 import type {ApiLimitType} from '@appManagers/apiManagerMethods';
+import type {UserTyping} from '@appManagers/appProfileManager';
 import type GroupCallInstance from '@lib/calls/groupCallInstance';
 import type CallInstance from '@lib/calls/callInstance';
 import animationIntersector from '@components/animationIntersector';
@@ -11,7 +13,7 @@ import appSidebarRight from '@components/sidebarRight';
 import mediaSizes, {ScreenSize} from '@helpers/mediaSizes';
 import {bindActiveWindowListener, getAppWindow, getOverlayRoot} from '@helpers/appWindow';
 import {logger, LogTypes} from '@lib/logger';
-import rootScope from '@lib/rootScope';
+import rootScope, {BroadcastEvents} from '@lib/rootScope';
 import Chat, {ChatSearchKeys} from '@components/chat/chat';
 import {ChatType} from '@components/chat/chatType';
 import showNewMediaPopup, {canSendNewMedia, getCurrentNewMediaPopup} from '@components/popups/newMedia';
@@ -31,7 +33,9 @@ import PeerTitle from '@components/peerTitle';
 import {PopupPeerCheckboxOptions} from '@components/popups/peer';
 import blurActiveElement from '@helpers/dom/blurActiveElement';
 import cancelEvent from '@helpers/dom/cancelEvent';
-import {holdLinkPlate} from '@helpers/dom/linkPress';
+import keepLeftToRight from '@helpers/dom/keepLeftToRight';
+import {setLinkHandler} from '@helpers/addAnchorListener';
+import openTextLinkMenu from '@helpers/dom/openTextLinkMenu';
 import disableTransition from '@helpers/dom/disableTransition';
 import type {TextHighlightMatch} from '@helpers/dom/textHighlight';
 import clearMediaElementSource from '@helpers/dom/clearMediaElementSource';
@@ -47,8 +51,9 @@ import IMAGE_MIME_TYPES_SUPPORTED from '@environment/imageMimeTypesSupport';
 import {NULL_PEER_ID, STARS_CURRENCY} from '@appManagers/constants';
 import telegramMeWebManager from '@lib/telegramMeWebManager';
 import {formatDate, ONE_DAY} from '@helpers/date';
-import createTopbarCall, {TopbarCallController} from '@components/topbarCall';
+import createTopbarCall, {showOngoingCall, TopbarCallController} from '@components/topbarCall';
 import confirmationPopup from '@components/confirmationPopup';
+import requestPhone, {type RequestPhoneOptions} from '@components/requestPhone';
 import IS_GROUP_CALL_SUPPORTED from '@environment/groupCallSupport';
 import IS_CONFERENCE_CALL_SUPPORTED from '@environment/conferenceCallSupport';
 import IS_CALL_SUPPORTED from '@environment/callSupport';
@@ -59,20 +64,20 @@ import getVisibleRect from '@helpers/dom/getVisibleRect';
 import {simulateClickEvent} from '@helpers/dom/clickEvent';
 import {attachSkipToContent, setLandmarkLabels} from '@helpers/dom/appLandmarks';
 import showCallPopup from '@components/call';
-import copy from '@helpers/object/copy';
 import numberThousandSplitter from '@helpers/number/numberThousandSplitter';
 import appChatBackground, {AppChatBackground} from '@components/chat/bubbles/chatBackground';
 import {IS_CHROMIUM, IS_FIREFOX} from '@environment/userAgent';
 import compareVersion from '@helpers/compareVersion';
 import {AppManagers, ReadingManagers, TabManagers} from '@lib/managers';
 import uiNotificationsManager from '@lib/uiNotificationsManager';
+import isNotificationOfOpenChat from '@lib/notifications/isNotificationOfOpenChat';
 import appMediaPlaybackController from '@components/appMediaPlaybackController';
 import wrapEmojiText from '@lib/richTextProcessor/wrapEmojiText';
 import wrapRichText, {ENTITY_ELEMENT_MAP} from '@lib/richTextProcessor/wrapRichText';
 import wrapUrl from '@lib/richTextProcessor/wrapUrl';
 import getUserStatusString from '@components/wrappers/getUserStatusString';
 import getChatMembersString from '@components/wrappers/getChatMembersString';
-import {SETTINGS_INIT} from '@config/state';
+import {DEFAULT_BACKGROUND_SLUG} from '@config/app';
 import CacheStorageController from '@lib/files/cacheStorage';
 import themeController from '@helpers/themeController';
 import {pinObjectURL} from '@helpers/objectUrl';
@@ -82,9 +87,10 @@ import idleController from '@helpers/idleController';
 import EventListenerBase from '@helpers/eventListenerBase';
 import {AckedResult} from '@lib/superMessagePort';
 import callTransitionCoordinator from '@lib/calls/callTransitionCoordinator';
-import {CallAccount, captureCallAccount} from '@lib/calls/callAccount';
+import {CallAccount, captureCallAccount, showCallAccount} from '@lib/calls/callAccount';
 import {bindManagersToSession} from '@lib/accounts/bindManagersToAccount';
 import groupCallsController from '@lib/calls/groupCallsController';
+import {chooseGroupCallJoinAs, confirmGroupCallJoin} from '@components/groupCall/joinAs';
 import showConferenceJoinPopup from '@components/call/conferenceJoinPopup';
 import conferenceInvitesController from '@lib/calls/conferenceInvitesController';
 import GROUP_CALL_STATE from '@lib/calls/groupCallState';
@@ -93,12 +99,14 @@ import {preloadNoiseSuppression} from '@lib/calls/noiseSuppression/noiseSuppress
 import {exterayondSettings} from '@stores/exterayondSettings';
 import {confirmExternalAnchorClick} from '@helpers/addAnchorListener';
 import {preloadLinkCleaner, stripAnchorTracking} from '@lib/linkCleaner';
+import preloadCallAssets from '@lib/calls/helpers/preloadCallAssets';
 import getConferenceInviteErrorLangKey from '@lib/calls/conferenceInviteError';
 import {groupCallToInput} from '@lib/calls/helpers/groupCallUpdates';
 import sameInputGroupCall from '@lib/calls/helpers/sameInputGroupCall';
 import getFilesFromEvent from '@helpers/files/getFilesFromEvent';
 import getFileMimeType from '@helpers/files/getFileMimeType';
 import apiManagerProxy from '@lib/apiManagerProxy';
+import toastCopyRestricted from '@components/chat/toastCopyRestricted';
 import getChatMigratedTo from '@appManagers/utils/peers/getChatMigratedTo';
 import paymentsWrapCurrencyAmount from '@helpers/paymentsWrapCurrencyAmount';
 import findUpClassName from '@helpers/dom/findUpClassName';
@@ -110,12 +118,14 @@ import {makeMediaSize, MediaSize} from '@helpers/mediaSize';
 import {MiddleEllipsisElement} from '@components/middleEllipsis';
 import parseUriParams from '@helpers/string/parseUriParams';
 import getMessageThreadId from '@appManagers/utils/messages/getMessageThreadId';
+import isLocalMessage from '@appManagers/utils/messages/isLocalMessage';
 import findUpTag from '@helpers/dom/findUpTag';
 import showForwardPopup from '@components/popups/forward';
 import {AppBackgroundTab} from '@components/sidebarLeft/tabs/background';
 import partition from '@helpers/array/partition';
 import indexOfAndSplice from '@helpers/array/indexOfAndSplice';
 import liteMode, {LiteModeKey} from '@helpers/liteMode';
+import applyAnimationLevelClasses from '@helpers/dom/applyAnimationLevelClasses';
 import LottiePlayer from '@lib/lottie/lottiePlayer';
 import showGiftPremiumPopup from '@components/popups/giftPremium';
 import internalLinkProcessor from '@lib/internalLinkProcessor';
@@ -135,6 +145,7 @@ import safePlay from '@helpers/dom/safePlay';
 import getPeerId from '@appManagers/utils/peers/getPeerId';
 import {RequestWebViewOptions} from '@appManagers/appAttachMenuBotsManager';
 import showWebAppPopup from '@components/popups/webApp';
+import {getWebAppCacheKey} from '@components/webApp';
 import {setMyPeerColor, setPeerColors} from '@appManagers/utils/peers/getPeerColorById';
 import {PENDING_PAID_REACTIONS, savedReactionTags} from '@components/chat/reactions';
 import {setAppState, useAppState} from '@stores/appState';
@@ -148,14 +159,17 @@ import {
 import useProfileColors from '@hooks/useProfileColors';
 import {wrapSlowModeLeftDuration} from '@components/wrappers/wrapDuration';
 import {splitFullMid} from '@components/chat/bubbles';
+import type {FullMid} from '@appManagers/utils/messages/fullMid';
 import getSelectedNodes from '@helpers/dom/getSelectedNodes';
 import showChatToast from '@components/chat/chatToast';
 import anchorCallback from '@helpers/dom/anchorCallback';
 import showPremiumPopup from '@components/popups/premium';
 import safeWindowOpen from '@helpers/dom/safeWindowOpen';
-import {openWebAppInAppBrowser, openGameInAppBrowser} from '@components/browser';
+import {createUrlButtonAnchor} from '@components/wrappers/urlButtonAnchor';
+import {openWebAppInAppBrowser, openGameInAppBrowser, isInAppBrowserShown, launchWebAppOnce} from '@components/browser';
+import {getFullScreenElement} from '@helpers/dom/fullScreen';
 import {createProxiedManagersForAccount} from '@lib/getProxiedManagers';
-import {getAccountSession, getCurrentAccount, getManagersSession, isSessionLeaving} from '@lib/accounts/getCurrentAccount';
+import {getAccountSession, getCurrentAccount, getManagersSession, isSessionLeaving, type AccountSession} from '@lib/accounts/getCurrentAccount';
 import type {ActiveAccountNumber} from '@lib/accounts/types';
 import ChatBackgroundStore from '@lib/chatBackgroundStore';
 import useLockScreenShortcut from '@appManagers/utils/useLockScreenShortcut';
@@ -169,12 +183,11 @@ import {canUploadAsWhenEditing} from '@components/chat/utils';
 import getPeerActiveUsernames from '@appManagers/utils/peers/getPeerActiveUsernames';
 import {usePeer} from '@stores/peers';
 import {createEffect, createRoot, on, untrack} from 'solid-js';
-import {ButtonMenuItemOptions, ButtonMenuSync} from '@components/buttonMenu';
-import contextMenuController from '@helpers/contextMenuController';
-import positionMenu from '@helpers/positionMenu';
+import {ButtonMenuItemOptions} from '@components/buttonMenu';
 import {copyTextToClipboard} from '@helpers/clipboard';
 import showDatePickerPopup from '@components/popups/datePicker';
 import noop from '@helpers/noop';
+import {getDialogElementChat} from '@components/dialogElement';
 import {registerHotReloadGuard} from '@lib/solidjs/hotReloadGuardProvider';
 
 export type ChatSavedPosition = {
@@ -186,6 +199,12 @@ export type ChatSavedPosition = {
    */
   mids?: number[],
   top?: number,
+  /**
+   * The bubble at the top of the screen - by its message's peer as well: a group's history before its upgrade has
+   * its old one - and how far below the screen's top it stood: the chat goes back to it, rendering what fills the
+   * screen around it first, and the rest of `mids` after that frame
+   */
+  anchor?: {fullMid: FullMid, top: number},
   /**
    * Last-displayed pinned plate state. Captured on exit, restored on
    * re-entry so the plate paints atomically with bubbles without the
@@ -298,6 +317,13 @@ function getStatusWording(nodes: Iterable<Node>) {
   return keys.join();
 }
 
+// * another side's taps on a big emoji are played back as tdesktop plays them (`EmojiInteractions`): one at least
+// * 200 ms after the one before (kMinDelay), within the couple of seconds a report of them covers (kMaxDelay); the full
+// * screen effects of one emoji, three at a time
+const EMOJI_INTERACTION_MIN_INTERVAL = 200;
+const EMOJI_INTERACTION_MAX_DELAY = 2000;
+const EMOJI_INTERACTION_MAX_EFFECTS = 3;
+
 export class AppImManager extends EventListenerBase<{
   chat_changing: (details: {from: Chat, to: Chat}) => void,
   peer_changed: (chat: Chat) => void,
@@ -321,6 +347,8 @@ export class AppImManager extends EventListenerBase<{
 
   public chats: Chat[] = [];
   private prevTab: HTMLElement;
+  // * what covers a chat left under another one once it has faded out: only its latest counts
+  private chatsCovering = new WeakMap<HTMLElement, () => boolean>();
   private chatsSelectTabDebounced: () => void;
 
   private joinChatFlowsByQueryId = new Map<string, JoinChatFlow>();
@@ -380,19 +408,9 @@ export class AppImManager extends EventListenerBase<{
 
     appMediaPlaybackController.construct(managers);
 
+    window.addEventListener('beforeunload', this.onBeforeUnload);
+
     this.log = logger('IM', LogTypes.Log | LogTypes.Warn | LogTypes.Debug | LogTypes.Error);
-
-    // Pre-cache the bundled wallpaper svg for every base entry — multiple base themes
-    // can reference the same `pattern` slug, so we dedupe via the cache itself.
-    SETTINGS_INIT.themes.forEach((theme) => {
-      theme.settings?.forEach(({wallpaper}) => {
-        const slug = (wallpaper as WallPaper.wallPaper)?.slug;
-        if(!slug) return;
-
-        const url = 'assets/img/' + slug + '.svg' + (IS_FIREFOX ? '?1' : '');
-        ChatBackgroundStore.setBackgroundUrlToCache({slug, url});
-      });
-    });
 
     this.selectTab(APP_TABS.CHATLIST);
 
@@ -504,6 +522,9 @@ export class AppImManager extends EventListenerBase<{
       this.applyCurrentTheme({noSetTheme: true});
     }
 
+    // * what an earlier version left of chats' wallpapers where the passcode does not reach
+    ChatBackgroundStore.deleteWallPapersNotOfAppThemes().catch(noop);
+
     // * fix simultaneous opened both sidebars, can happen when floating sidebar is opened with left sidebar
     mediaSizes.addEventListener('changeScreen', (from, to) => {
       if(document.body.classList.contains(LEFT_COLUMN_ACTIVE_CLASSNAME) &&
@@ -563,40 +584,7 @@ export class AppImManager extends EventListenerBase<{
       }
     });
 
-    rootScope.addEventListener('peer_typings', ({peerId, typings}) => {
-      const chat = this.chat;
-      if(
-        !chat ||
-        chat.peerId !== peerId ||
-        overlayCounter.isOverlayActive || (
-          mediaSizes.activeScreen === ScreenSize.mobile &&
-          this.tabId !== APP_TABS.CHAT
-        )
-      ) {
-        return;
-      }
-
-      const typing = typings.find((typing) => typing.action._ === 'sendMessageEmojiInteraction');
-      if(typing?.action?._ === 'sendMessageEmojiInteraction') {
-        const action = typing.action;
-        const bubble = chat.bubbles.getBubble(peerId, typing.action.msg_id);
-        if(bubble && bubble.classList.contains('emoji-big') && getVisibleRect(bubble, chat.bubbles.scrollable.container)) {
-          const stickerWrapper: HTMLElement = bubble.querySelector('.media-sticker-wrapper:not(.bubble-hover-reaction-sticker):not(.reaction-sticker)');
-
-          const data: SendMessageEmojiInteractionData = JSON.parse(action.interaction.data);
-          data.a.forEach((a) => {
-            setTimeout(() => {
-              simulateClickEvent(stickerWrapper);
-            }, a.t * 1000);
-          });
-
-          this.managers.appMessagesManager.setTyping(peerId, {
-            _: 'sendMessageEmojiInteractionSeen',
-            emoticon: action.emoticon
-          });
-        }
-      }
-    });
+    rootScope.addEventListener('peer_typings', (event) => this.onPeerTypings(event));
 
     rootScope.addEventListener('message_error', ({peerId, error}) => {
       if(error.type.includes('SLOWMODE_WAIT')) {
@@ -731,7 +719,7 @@ export class AppImManager extends EventListenerBase<{
       });
     };
 
-    (window as any).onFormattedDateClick = async(element: HTMLAnchorElement, e: MouseEvent) => {
+    setLinkHandler('onFormattedDateClick', async(element: HTMLAnchorElement, e: MouseEvent) => {
       cancelEvent(e);
 
       const bubble = findUpClassName(element, 'bubble') as HTMLDivElement;
@@ -741,7 +729,7 @@ export class AppImManager extends EventListenerBase<{
 
       const {mid, peerId} = bubble.dataset;
       const message = apiManagerProxy.getMessageByPeer(peerId.toPeerId(), +mid);
-      const canForward = await this.managers.appMessagesManager.canForward(message);
+      const canForward = !isLocalMessage(message) && await this.managers.appMessagesManager.canForward(message);
       const entity = ENTITY_ELEMENT_MAP.get(element);
       const timestamp = (entity as MessageEntity.messageEntityFormattedDate).date;
       const date = new Date(timestamp * 1000);
@@ -789,20 +777,8 @@ export class AppImManager extends EventListenerBase<{
         }
       }];
 
-      const menu = ButtonMenuSync({buttons: buttons.filter(Boolean)});
-      menu.classList.add('contextmenu');
-
-      getOverlayRoot().append(menu);
-      positionMenu(e, menu);
-      // the date lights its plate while its menu is open
-      const releaseLinkPlate = holdLinkPlate(element);
-      contextMenuController.openBtnMenu(menu, () => {
-        releaseLinkPlate?.();
-        setTimeout(() => {
-          menu.remove();
-        }, 300);
-      });
-    };
+      openTextLinkMenu({link: element, event: e, buttons: buttons.filter(Boolean)});
+    });
 
     // Hover-to-play stickers — follow the active window so it still works in a Document PiP window
     // (the mousemove fires on the PiP document, not the tab's).
@@ -862,11 +838,10 @@ export class AppImManager extends EventListenerBase<{
         const isForum = await managers.appPeersManager.isForum(options.message.peerId);
         const threadId = getMessageThreadId(options.message, {isForum});
 
-        if(
-          this.chat.peerId === options.message.peerId &&
-          this.chat.threadId === threadId &&
-          !idleController.isIdle
-        ) {
+        if(isNotificationOfOpenChat(
+          {accountNumber, peerId: options.message.peerId, threadId},
+          {accountNumber: getCurrentAccount(), peerId: this.chat.peerId, threadId: this.chat.threadId, idle: idleController.isIdle}
+        )) {
           return;
         }
       }
@@ -1138,13 +1113,40 @@ export class AppImManager extends EventListenerBase<{
     });
   }
 
-  public async pushBotIdAsConfirmed(botId: BotId) {
+  public async pushBotIdAsConfirmed(botId: BotId, key: 'confirmedWebViews' | 'confirmedGames' = 'confirmedWebViews') {
     const [appState, setAppState] = useAppState();
-    if(appState.confirmedWebViews.includes(botId)) {
+    if(appState[key].includes(botId)) {
       return;
     }
 
-    await setAppState('confirmedWebViews', [...appState.confirmedWebViews, botId]);
+    await setAppState(key, [...appState[key], botId]);
+  }
+
+  /**
+   * A game's page learns who opens it, so the first game of a bot asks whether the bot may pass the user's name and
+   * id to its pages: once per bot, and not for a verified one (tdesktop's and Android's question before a game)
+   */
+  private async confirmBotGame(botId: BotId, session: AccountSession) {
+    const [appState] = useAppState();
+    if(appState.confirmedGames.includes(botId) || apiManagerProxy.getUser(botId)?.pFlags.verified) {
+      return;
+    }
+
+    // * asked, and the answer kept, for the account the game was pressed on only
+    const peerId = botId.toPeerId();
+    const [title, name] = await Promise.all([wrapPeerTitle({peerId}), wrapPeerTitle({peerId})]);
+    if(isSessionLeaving(session)) throw undefined;
+    await confirmationPopup({
+      title,
+      descriptionLangKey: 'BotPermissionGameAlert',
+      descriptionLangArgs: [name],
+      button: {
+        langKey: 'Allow'
+      },
+      peerId
+    });
+    if(isSessionLeaving(session)) throw undefined;
+    await this.pushBotIdAsConfirmed(botId, 'confirmedGames');
   }
 
   public async confirmBotWebView(options: {
@@ -1196,14 +1198,7 @@ export class AppImManager extends EventListenerBase<{
     }
 
     if(attachMenuBot.pFlags.inactive) {
-      // const haveWriteAccess = await this.requestBotAttachPermission(botId, attachMenuBot.pFlags.request_write_access);
-      await this.confirmBotWebViewInner({botId, showDisclaimer: true});
-      await this.pushBotIdAsConfirmed(botId);
-      const haveWriteAccess = true;
-
-      await managers.appAttachMenuBotsManager.toggleBotInAttachMenu(botId, true, haveWriteAccess);
-      // installed
-      delete attachMenuBot.pFlags.inactive;
+      await this.acceptAttachMenuBotDisclaimer(managers, attachMenuBot);
 
       toastNew({
         langPackKey: attachMenuBot.pFlags.show_in_attach_menu && attachMenuBot.pFlags.show_in_side_menu ?
@@ -1230,6 +1225,27 @@ export class AppImManager extends EventListenerBase<{
     }
 
     return attachMenuBot;
+  }
+
+  // * a bot not in the menu is added with them; one in the menu already that still asks for them
+  // * (side_menu_disclaimer_needed) is asked them here, as Android's side menu does: toggleBotInAttachMenu has nothing to
+  // * add, so it would ask nothing
+  private acceptAttachMenuBotTerms(managers: AppManagers, attachMenuBot: AttachMenuBot) {
+    return attachMenuBot.pFlags.inactive ?
+      this.toggleBotInAttachMenu(attachMenuBot.bot_id, true, attachMenuBot) :
+      this.acceptAttachMenuBotDisclaimer(managers, attachMenuBot);
+  }
+
+  /**
+   * The terms of mini apps agreed to for a bot of the attachment or side menu, and the server told as the bot is added:
+   * with the right to write to the user, as tdesktop (AllowedToWrite) and Android add it after the terms
+   */
+  private async acceptAttachMenuBotDisclaimer(managers: AppManagers, attachMenuBot: AttachMenuBot) {
+    const botId = attachMenuBot.bot_id;
+    await this.confirmBotWebView({botId, showDisclaimer: true});
+    await managers.appAttachMenuBotsManager.toggleBotInAttachMenu(botId, true, true);
+    delete attachMenuBot.pFlags.inactive;
+    delete attachMenuBot.pFlags.side_menu_disclaimer_needed;
   }
 
   // the guard-bot disclaimer names both the chat and the bot, and is shown on every join attempt
@@ -1271,6 +1287,49 @@ export class AppImManager extends EventListenerBase<{
     delete options.onClose; // to avoid passing it to the worker
     delete options.joinChat;
 
+    const cacheKey = getWebAppCacheKey(options, joinChat?.queryId);
+    const inPopup = !IS_WEB_APP_BROWSER_SUPPORTED || options.forcePopup;
+    const launch = (release: () => void) => this.launchWebApp(managers, options, {cacheKey, onClose, joinChat, release, inPopup});
+    // * an app in a popup of its own (age verification, a browser without the in-app one) is its caller's, as each one
+    // * is told how it closed: only a page of the in-app browser is the one launch of its app
+    if(inPopup) {
+      return launch(noop);
+    }
+
+    // * the side menu's, with its terms still to ask (side_menu_disclaimer_needed), asks them though the app is open or
+    // * opening from elsewhere, as tdesktop's instance of the side menu's source does; agreed to, it is the app's launch
+    // * as any other: the one on its way, or the page open
+    const attachMenuBot = options.attachMenuBot;
+    if(options.fromSideMenu && attachMenuBot?.pFlags?.side_menu_disclaimer_needed) {
+      return launchWebAppOnce(`${cacheKey} terms`, async() => {
+        await this.acceptAttachMenuBotTerms(managers, attachMenuBot);
+        return launchWebAppOnce(cacheKey, launch);
+      });
+    }
+
+    let launched = false;
+    const opened = launchWebAppOnce(cacheKey, (release) => {
+      launched = true;
+      return launch(release);
+    });
+    // * the app open or on its way already is not asked for again, though a launch tells the server the write access
+    // * the user has just allowed (a named app's question, write_allowed): the bot is allowed so
+    if(!launched && options.writeAllowed) {
+      managers.appBotsManager.allowSendMessage(options.botId).catch(noop);
+    }
+
+    return opened;
+  }
+
+  // * the mini app asked about (its terms, or whether to open it), its link asked for, and opened
+  private async launchWebApp(managers: AppManagers, options: Partial<RequestWebViewOptions>, {cacheKey, onClose, joinChat, release, inPopup}: {
+    cacheKey: string,
+    onClose: () => void,
+    joinChat: Parameters<AppImManager['openWebApp']>[0]['joinChat'],
+    release: () => void,
+    // * opened in a popup of its own, not in the in-app browser
+    inPopup: boolean
+  }) {
     if(
       !joinChat &&
       !options.attachMenuBot/*  &&
@@ -1303,7 +1362,7 @@ export class AppImManager extends EventListenerBase<{
         }
 
         if(needDisclaimer) {
-          await this.toggleBotInAttachMenu(options.botId, true, attachMenuBot);
+          await this.acceptAttachMenuBotTerms(managers, attachMenuBot);
         } else {
           await this.confirmBotWebView({
             botId: options.botId
@@ -1317,16 +1376,6 @@ export class AppImManager extends EventListenerBase<{
     }
 
     try {
-      const cacheKeyArr = [options.botId, options.startParam];
-      if(options.fromBotMenu || options.fromSideMenu || options.main) {
-        cacheKeyArr.push('main');
-      }
-      if(joinChat) {
-        cacheKeyArr.push('join', joinChat.queryId);
-      }
-
-      const cacheKey = cacheKeyArr.join('-');
-
       const webViewResultUrl = joinChat ?
         await managers.appChatInvitesManager.requestChatJoinWebView(joinChat.queryId, options.themeParams) :
         await managers.appAttachMenuBotsManager.requestWebView(options as RequestWebViewOptions);
@@ -1359,13 +1408,14 @@ export class AppImManager extends EventListenerBase<{
         attachMenuBot: options.attachMenuBot,
         cacheKey,
         onClose: webAppOnClose,
+        onClosing: release,
         joinChat: joinChatQueryIds ? {queryIds: joinChatQueryIds} : undefined
       };
       if(joinChat) {
         joinChat.flow.isWebAppOpen = true;
       }
 
-      if(!IS_WEB_APP_BROWSER_SUPPORTED || options.forcePopup) {
+      if(inPopup) {
         showWebAppPopup(webAppOptions);
       } else {
         await openWebAppInAppBrowser(webAppOptions);
@@ -1453,8 +1503,10 @@ export class AppImManager extends EventListenerBase<{
       return;
     }
 
+    const managers = bindManagersToSession(this.managers);
+    const session = getManagersSession(managers);
     try {
-      const callbackAnswer = await this.managers.appInlineBotsManager.callbackButtonClick(
+      const callbackAnswer = await managers.appInlineBotsManager.callbackButtonClick(
         message.peerId,
         message.mid,
         undefined,
@@ -1463,11 +1515,25 @@ export class AppImManager extends EventListenerBase<{
       if(!callbackAnswer?.url) {
         return;
       }
+
+      // * before the page loads: nothing of it reaches the bot's site until the user agrees
+      await this.confirmBotGame((message.viaBotId || message.fromId).toUserId(), session);
+      if(isSessionLeaving(session)) {
+        return;
+      }
+
       openGameInAppBrowser({
         game,
         message,
         url: callbackAnswer.url
       });
+
+      // * the chat sees that a game is being played, as tdesktop shows it (api_bot.cpp) - a channel's
+      // * readers excepted
+      const {peerId} = message;
+      if(!(await managers.appPeersManager.isBroadcast(peerId))) {
+        managers.appMessagesManager.setTyping(peerId, {_: 'sendMessageGamePlayAction'});
+      }
     } catch(err) {}
   }
 
@@ -1481,12 +1547,38 @@ export class AppImManager extends EventListenerBase<{
 
     // ! the url comes off a keyboard button, i.e. off the wire, so it opens through the same helper
     // ! as every other url in the client — protocol filter and lookalike-host confirmation included
-    const onUrlAuthResultAccepted = (urlAuthResult: UrlAuthResult.urlAuthResultAccepted) => {
-      safeWindowOpen(urlAuthResult.url);
+    // * the link the login gave, else the button's own; a login that gave none has nothing to open (tdesktop, Android).
+    // * Says whether it opened one
+    const openUrlAuthResult = (urlAuthResult?: UrlAuthResult) => {
+      const link = urlAuthResult?._ === 'urlAuthResultAccepted' ? urlAuthResult.url : url;
+      if(link) safeWindowOpen(link);
+      return !!link;
+    };
+    // * a request the server refused opens the link all the same, as tdesktop does (but for an account left meanwhile)
+    const onRefused = (open: () => void) => (err: ApiError) => {
+      if(err?.type !== 'MIDDLEWARE') {
+        open();
+      }
+    };
+    const onUrlAuthError = onRefused(() => openUrlAuthResult());
+    // * no login to offer (the server's default, or its refusal): the button is a link whose address the user has not
+    // * seen, and opens as a link button does - asked about first, unless the server vouches for its host
+    // * (tdesktop's HiddenUrlClickHandler::Open in url_auth_box.cpp). Clicked in the main window's document, where its
+    // * onclick finds the app's link handlers and Electron's external opener listens (even with the client in Document
+    // * PiP, which has neither), and marked as asked about its login already, which the question's copy of it keeps: a
+    // * url_auth domain's link does not go round again (tdesktop's skipBotAutoLogin)
+    const openHiddenUrl = () => {
+      const anchor = createUrlButtonAnchor(url);
+      anchor.dataset.urlAuthAsked = '';
+      anchor.classList.add('hide');
+      document.body.append(anchor);
+      anchor.click();
+      anchor.remove();
     };
 
     const onUrlAuthResult = async(urlAuthResult: UrlAuthResult): Promise<void> => {
       const managers = bindManagersToSession(this.managers);
+      const session = getManagersSession(managers);
       if(urlAuthResult._ === 'urlAuthResultRequest') {
         const b = document.createElement('b');
         b.append(urlAuthResult.domain);
@@ -1538,19 +1630,28 @@ export class AppImManager extends EventListenerBase<{
           return;
         }
 
-        const result = await managers.appSeamlessLoginManager.acceptUrlAuth(
+        // * the link opens whatever the answer, as tdesktop's UrlAuthBox does: a refusal, or the question asked again,
+        // * opens it as it is
+        return managers.appSeamlessLoginManager.acceptUrlAuth(
           url,
           peerId,
           mid,
           buttonId,
           allowMessagesChecked
-        );
-
-        return onUrlAuthResult(result);
+        ).then((acceptedResult) => {
+          // * a login the server took, with no link to go on to: the user is told it went through (Android's
+          // * OAuthSheet, tdesktop's url_auth_box) - on the account that logged in, not over the one a switch is bringing in
+          const opened = openUrlAuthResult(acceptedResult);
+          if(!opened && acceptedResult._ === 'urlAuthResultAccepted' && !isSessionLeaving(session)) {
+            const domain = b.cloneNode(true) as HTMLElement;
+            keepLeftToRight(domain);
+            toastNew({langPackKey: 'BotAuthLoggedInSuccess', langPackArguments: [domain]});
+          }
+        }, onUrlAuthError);
       } else if(urlAuthResult._ === 'urlAuthResultAccepted') {
-        onUrlAuthResultAccepted(urlAuthResult);
+        openUrlAuthResult(urlAuthResult);
       } else {
-        safeWindowOpen(url);
+        openHiddenUrl();
       }
     };
 
@@ -1561,7 +1662,7 @@ export class AppImManager extends EventListenerBase<{
       buttonId
     ).then((urlAuthResult) => {
       onUrlAuthResult(urlAuthResult);
-    });
+    }, onRefused(openHiddenUrl));
   }
 
   private handleAutologinDomains() {
@@ -1571,7 +1672,8 @@ export class AppImManager extends EventListenerBase<{
     // * the autologin token and the domains are the account's own
     const loadConfigs = () => {
       appConfig = config = undefined;
-      this.managers.apiManager.getAppConfig().then((_appConfig) => appConfig = _appConfig);
+      // * through the tab's cached copy, which the widgets' switch reads synchronously (isWidgetRenderingEnabled)
+      Promise.resolve(apiManagerProxy.getAppConfig()).then((_appConfig) => appConfig = _appConfig);
       this.managers.apiManager.getConfig().then((_config) => config = _config);
     };
     loadConfigs();
@@ -1591,7 +1693,7 @@ export class AppImManager extends EventListenerBase<{
         return;
       }
 
-      if(appConfig.url_auth_domains?.includes(url.hostname)) {
+      if(appConfig.url_auth_domains?.includes(url.hostname) && element.dataset.urlAuthAsked === undefined) {
         this.handleUrlAuth({url: element.href});
         cancelEvent();
         return;
@@ -1603,7 +1705,7 @@ export class AppImManager extends EventListenerBase<{
       }
 
       const originalUrl = element.dataset.originalUrl ??= element.href;
-      if(appConfig.autologin_domains.includes(url.hostname) && (url.protocol === 'https:' || url.protocol === 'http:')) {
+      if(appConfig.autologin_domains.includes(url.hostname) && isWebPageUrl(url)) {
         // the token signs the user in, so it never travels in plaintext: an http link goes out as https,
         // the way tdesktop and tdlib upgrade it, and no other scheme gets the token at all
         url.protocol = 'https:';
@@ -1784,13 +1886,13 @@ export class AppImManager extends EventListenerBase<{
   }
 
   private attachKeydownListener() {
-    const IGNORE_KEYS = new Set(['Meta', 'Control']);
     const onKeyDown = async(e: KeyboardEvent) => {
       const managers = bindManagersToSession(this.managers);
       const key = e.key;
       const isSelectionCollapsed = document.getSelection().isCollapsed;
       if(
-        (Modes.a11y ? shouldPreserveKeyboardFocus(e) : IGNORE_KEYS.has(key)) ||
+        keepsKeyFromComposer(e) ||
+        (Modes.a11y && shouldPreserveKeyboardFocus(e)) ||
         overlayCounter.isOverlayActive ||
         !e.isTrusted // * ignore synthetic events
       ) return;
@@ -1812,6 +1914,11 @@ export class AppImManager extends EventListenerBase<{
 
       const chat = this.chat;
       if(Modes.a11y && targetIsInput && target !== chat?.input?.messageInput) return;
+      // * the theme picker stands in for the composer while it is up: no key reaches the draft it hides. Nor while
+      // * something may stand over the chat: the in-app browser (a Mini App), or what is in full screen
+      const fullScreen = getFullScreenElement();
+      const composerTakesKeys = !chat?.themeChooser && !isInAppBrowserShown() &&
+        !(fullScreen && !fullScreen.contains(chat?.input?.messageInput));
 
       // Hand keyboard focus to the bubbles scroll container so the browser scrolls it natively.
       // (overflow:auto + outline:none → focus is invisible.)
@@ -1825,8 +1932,6 @@ export class AppImManager extends EventListenerBase<{
       if(this.isShiftLockShortcut && e.shiftKey) return;
 
       if((key.startsWith('Arrow') || (e.shiftKey && key === 'Shift')) && !isSelectionCollapsed) {
-        return;
-      } else if(e.code === 'KeyC' && (e.ctrlKey || e.metaKey) && !targetIsInput) {
         return;
       } else if(
         (key === 'PageUp' || key === 'PageDown') &&
@@ -1848,7 +1953,7 @@ export class AppImManager extends EventListenerBase<{
           }
         });
         return;
-      } else if((key === 'ArrowUp' || key === 'ArrowDown') && this.chat?.type !== ChatType.Scheduled && this.chat?.type !== ChatType.Welcome) {
+      } else if((key === 'ArrowUp' || key === 'ArrowDown') && composerTakesKeys && this.chat?.type !== ChatType.Scheduled && this.chat?.type !== ChatType.Welcome) {
         // In chats/channels where the user can't post (read-only broadcasts, restricted groups,
         // unjoined chats), there's no message to edit, so let ArrowUp/Down scroll the chat instead.
         if(chat?.input && !chat.input.canSendPlain()) {
@@ -1867,7 +1972,7 @@ export class AppImManager extends EventListenerBase<{
 
           const up = key === 'ArrowUp';
           const {replyToMsgId} = this.chat.input;
-          const {peerId, threadId} = this.chat;
+          const {peerId, threadId, monoforumThreadId} = this.chat;
           if((!forReply && !up) || (forReply && !up && !replyToMsgId)) {
             return;
           }
@@ -1885,6 +1990,7 @@ export class AppImManager extends EventListenerBase<{
           managers.appMessagesManager.getFirstMessageToEdit({
             peerId,
             threadId,
+            monoforumThreadId,
             forReply,
             mid: forReply ? replyToMsgId : undefined,
             up
@@ -1929,9 +2035,10 @@ export class AppImManager extends EventListenerBase<{
         target !== chat.input.messageInput &&
         !targetIsInput &&
         !IS_TOUCH_SUPPORTED &&
-        (!mediaSizes.isMobile || this.tabId === APP_TABS.CHAT) &&
+        this.isChatColumnShown() &&
         !chat.selection.isSelecting &&
         !chat.input.recording &&
+        composerTakesKeys &&
         chat.input.messageInput.isContentEditable
       ) {
         chat.input.passEventToInput(e);
@@ -1956,6 +2063,11 @@ export class AppImManager extends EventListenerBase<{
           element = node.parentElement;
         }
 
+        // a widget's text sits in its shadow root (one it lets be selected): the bubble is around the root's host
+        for(let root = element?.getRootNode(); root instanceof ShadowRoot; root = element.getRootNode()) {
+          element = root.host as HTMLElement;
+        }
+
         if(!findUpClassName(element, 'no-forwards')) {
           return false;
         }
@@ -1971,18 +2083,7 @@ export class AppImManager extends EventListenerBase<{
 
       if(foundRestrictedNode) {
         e.preventDefault();
-
-        let langPackKey: LangPackKey;
-        if(peerId.isUser()) {
-          langPackKey = 'CopyRestricted.User';
-        } else {
-          const chat = apiManagerProxy.getChat(peerId.toChatId());
-          langPackKey = (chat as MTChat.channel).pFlags.broadcast ?
-            'CopyRestricted.Channel' :
-            'CopyRestricted.Group';
-        }
-
-        toastNew({langPackKey});
+        toastCopyRestricted(peerId);
       }
     });
   }
@@ -2057,13 +2158,15 @@ export class AppImManager extends EventListenerBase<{
         const postId = params.post !== undefined ? +params.post : undefined;
         const messageId = postId || (params.message !== undefined ? +params.message : undefined);
         const threadId = params.thread !== undefined ? +params.thread : undefined;
+        const commentId = params.comment !== undefined ? +params.comment : undefined;
 
         switch(p[0]) {
           case '@': {
             this.openUsername({
               userName: p,
               lastMsgId: messageId,
-              threadId
+              threadId,
+              commentId
             });
             break;
           }
@@ -2087,6 +2190,7 @@ export class AppImManager extends EventListenerBase<{
                   peer: community,
                   lastMsgId: messageId,
                   threadId,
+                  commentId,
                   call: params.call
                 });
               })
@@ -2114,6 +2218,7 @@ export class AppImManager extends EventListenerBase<{
                 peer,
                 lastMsgId: messageId,
                 threadId,
+                commentId,
                 call: params.call
               });
             });
@@ -2237,17 +2342,18 @@ export class AppImManager extends EventListenerBase<{
       await callsController.ringRequestedCall(options.call);
     }
 
-    if(threadId) {
-      return this.openThread({
-        ...(options as any as Parameters<AppImManager['openThread']>[0]),
-        peerId
-      });
-    } else if(commentId) {
+    // * a comment wins over a thread, as in tdesktop: `?comment=` names the post's own thread
+    if(commentId && lastMsgId) {
       return this.openComment({
         peerId,
         msgId: lastMsgId,
         commentId,
         wholeAlbum: options.wholeAlbum
+      });
+    } else if(threadId) {
+      return this.openThread({
+        ...(options as any as Parameters<AppImManager['openThread']>[0]),
+        peerId
       });
     }
 
@@ -2310,25 +2416,44 @@ export class AppImManager extends EventListenerBase<{
   /**
    * Opens comment directly from original channel
    */
-  public openComment(options: {
+  public async openComment(options: {
     peerId: PeerId,
     msgId: number,
     commentId: number
   } & Pick<ChatSetPeerOptions, 'wholeAlbum'>) {
-    return this.managers.appMessagesManager.getDiscussionMessage(options.peerId, options.msgId).then((message) => {
-      if(!message) return;
-      return this.openThread({
-        peerId: message.peerId,
-        lastMsgId: options.commentId,
-        threadId: message.mid,
-        wholeAlbum: options.wholeAlbum
-      });
+    const managers = bindManagersToSession(this.managers);
+    let message: Awaited<ReturnType<typeof managers.appMessagesManager.getDiscussionMessage>>;
+    try {
+      message = await managers.appMessagesManager.getDiscussionMessage(options.peerId, options.msgId);
+    } catch(err) {
+      if(isSessionLeaving(getManagersSession(managers))) return;
+      // * tdesktop's showRepliesForMessage says why the comments did not open
+      const type = (err as ApiError)?.type;
+      if(type === 'CHANNEL_PRIVATE' || type === 'USER_BANNED_IN_CHANNEL') {
+        toastNew({langPackKey: 'Community.GroupNotAccessible'});
+      } else if(type === 'MSG_ID_INVALID') {
+        toastNew({langPackKey: 'MessageNotFound'});
+      }
+      return;
+    }
+
+    if(isSessionLeaving(getManagersSession(managers))) return;
+    if(!message) {
+      toastNew({langPackKey: 'MessageNotFound'});
+      return;
+    }
+
+    return this.openThread({
+      peerId: message.peerId,
+      lastMsgId: options.commentId,
+      threadId: message.mid,
+      wholeAlbum: options.wholeAlbum
     });
   }
 
   public callUser(userId: UserId, type: CallType): Promise<void> {
     // Loads while the confirmations and the call request go on.
-    preloadNoiseSuppression();
+    preloadCallAssets();
     // * the account the call is placed from: the tab can switch to another while this waits its turn
     const account = captureCallAccount(this.managers);
     return this.callTransitions.run(async() => {
@@ -2389,11 +2514,20 @@ export class AppImManager extends EventListenerBase<{
     });
   }
 
-  private discardCurrentCall(toPeerId: PeerId, toType: 'Live' | 'Voice' | 'Call' | 'Conference', ignoreGroupCall?: GroupCallInstance, ignoreCall?: CallInstance, ignoreLive?: RtmpCallInstance): Promise<void> {
-    if(groupCallsController.groupCall && groupCallsController.groupCall !== ignoreGroupCall) return this.discardGroupCallConfirmation(toPeerId, toType);
-    else if(callsController.currentCall && callsController.currentCall !== ignoreCall) return this.discardCallConfirmation(toPeerId, toType);
-    else if(rtmpCallsController.currentCall && rtmpCallsController.currentCall !== ignoreLive) return this.discardLiveConfirmation(toPeerId, toType);
-    else return Promise.resolve();
+  private async discardCurrentCall(...args: Parameters<AppImManager['confirmLeavingCurrentCall']>): Promise<void> {
+    const leave = await this.confirmLeavingCurrentCall(...args);
+    await leave?.();
+  }
+
+  /**
+   * Whether to leave the call the user is in for another: asked, and nothing left yet. Resolves to what leaves it,
+   * or to nothing when there is no call to leave; rejects with CallSwitchCancelledError when declined.
+   */
+  private confirmLeavingCurrentCall(toPeerId: PeerId, toType: 'Live' | 'Voice' | 'Call' | 'Conference', ignoreGroupCall?: GroupCallInstance, ignoreCall?: CallInstance, ignoreLive?: RtmpCallInstance): Promise<(() => Promise<void>) | undefined> {
+    if(groupCallsController.groupCall && groupCallsController.groupCall !== ignoreGroupCall) return this.confirmLeavingGroupCall(toPeerId, toType);
+    else if(callsController.currentCall && callsController.currentCall !== ignoreCall) return this.confirmLeavingCall(toPeerId, toType);
+    else if(rtmpCallsController.currentCall && rtmpCallsController.currentCall !== ignoreLive) return this.confirmLeavingLive(toPeerId, toType);
+    else return Promise.resolve(undefined);
   }
 
   private async discardAnyCallConfirmation(fromPeerId: PeerId, toPeerId: PeerId, fromType: Parameters<AppImManager['discardCurrentCall']>[1], toType: Parameters<AppImManager['discardCurrentCall']>[1]) {
@@ -2426,71 +2560,65 @@ export class AppImManager extends EventListenerBase<{
     return false;
   }
 
-  private async discardGroupCallConfirmation(toPeerId: PeerId, toType: Parameters<AppImManager['discardCurrentCall']>[1]) {
+  private async confirmLeavingGroupCall(toPeerId: PeerId, toType: Parameters<AppImManager['discardCurrentCall']>[1]) {
     const currentCall = groupCallsController.groupCall;
-    if(currentCall) {
-      // A GroupCallInstance carrying an e2e worker is a TdE2E conference — it has
-      // no backing chat (chatId is NULL_PEER_ID), so render it as `Conference`
-      // (its strings omit the peer) instead of an empty `video chat in ""`.
-      // Legacy SFU voice chats keep `Voice`.
-      const fromType = currentCall.e2e ? 'Conference' : 'Voice';
-      await this.discardAnyCallConfirmation(currentCall.chatId.toPeerId(true), toPeerId, fromType, toType);
+    // A GroupCallInstance carrying an e2e worker is a TdE2E conference — it has
+    // no backing chat (chatId is NULL_PEER_ID), so render it as `Conference`
+    // (its strings omit the peer) instead of an empty `video chat in ""`.
+    // Legacy SFU voice chats keep `Voice`.
+    const fromType = currentCall.e2e ? 'Conference' : 'Voice';
+    await this.discardAnyCallConfirmation(currentCall.chatId.toPeerId(true), toPeerId, fromType, toType);
 
+    return async() => {
       if(groupCallsController.groupCall === currentCall) {
         await currentCall.hangUp();
       }
-    }
+    };
   }
 
-  private async discardCallConfirmation(toPeerId: PeerId, toType: Parameters<AppImManager['discardCurrentCall']>[1]) {
+  private async confirmLeavingCall(toPeerId: PeerId, toType: Parameters<AppImManager['discardCurrentCall']>[1]) {
     const currentCall = callsController.currentCall;
-    if(currentCall) {
-      await this.discardAnyCallConfirmation(currentCall.interlocutorUserId.toPeerId(false), toPeerId, 'Call', toType);
+    await this.discardAnyCallConfirmation(currentCall.interlocutorUserId.toPeerId(false), toPeerId, 'Call', toType);
 
+    return async() => {
       if(!currentCall.isClosing) {
         await currentCall.hangUp('phoneCallDiscardReasonDisconnect');
       }
-    }
+    };
   }
 
-  private async discardLiveConfirmation(toPeerId: PeerId, toType: Parameters<AppImManager['discardCurrentCall']>[1]) {
+  private async confirmLeavingLive(toPeerId: PeerId, toType: Parameters<AppImManager['discardCurrentCall']>[1]) {
     const currentCall = rtmpCallsController.currentCall;
-    if(currentCall) {
-      await this.discardAnyCallConfirmation(currentCall.chatId.toPeerId(true), toPeerId, 'Live', toType);
+    await this.discardAnyCallConfirmation(currentCall.chatId.toPeerId(true), toPeerId, 'Live', toType);
 
+    return async() => {
       if(rtmpCallsController.currentCall === currentCall) {
         await rtmpCallsController.leaveCall();
       }
+    };
+  }
+
+  /**
+   * Who to be in the chat's video chat, then the call we are in left for it. Who to be is asked before the current
+   * call is left: dismissing the question leaves it be, and gives `undefined`.
+   */
+  private async chooseJoinAsAndLeaveCurrentCall(options: Parameters<typeof chooseGroupCallJoinAs>[0]) {
+    const joinAs = await chooseGroupCallJoinAs(options);
+    if(joinAs !== undefined) {
+      await this.discardCurrentCall(options.peerId, 'Voice');
     }
+
+    return joinAs;
   }
 
   public joinGroupCall(peerId: PeerId, groupCallId?: GroupCallId): Promise<void> {
-    preloadNoiseSuppression();
+    preloadCallAssets();
     // * the account the call is joined on: the tab can switch to another while this waits its turn
     const account = captureCallAccount(this.managers);
     const {managers} = account;
     return this.callTransitions.run(async() => {
       const chatId = peerId.toChatId();
       const hasRights = await managers.appChatsManager.hasRights(chatId, 'manage_call');
-      const next = async() => {
-        const chatFull = await managers.appProfileManager.getChatFull(chatId);
-        if(chatFull._ === 'communityFull') {
-          return;
-        }
-        let call: MyGroupCall;
-        if(!chatFull.call) {
-          if(!hasRights) {
-            return;
-          }
-
-          call = await managers.appGroupCallsManager.createGroupCall(chatId);
-        } else {
-          call = chatFull.call as InputGroupCall.inputGroupCall;
-        }
-
-        await groupCallsController.joinGroupCall(chatId, call.id, true, false, undefined, account);
-      };
-
       if(groupCallId) {
         const groupCall = await managers.appGroupCallsManager.getGroupCallFull(groupCallId);
         if(groupCall._ === 'groupCallDiscarded') {
@@ -2511,8 +2639,31 @@ export class AppImManager extends EventListenerBase<{
         }
       }
 
-      await this.discardCurrentCall(peerId, 'Voice');
-      await next();
+      // * the chat as it is now: none when it has neither a call to join nor the right to start one
+      const getTargetChatFull = async() => {
+        const chatFull = await managers.appProfileManager.getChatFull(chatId);
+        return chatFull._ === 'communityFull' || (!chatFull.call && !hasRights) ? undefined : chatFull;
+      };
+
+      let chatFull = await getTargetChatFull();
+      if(!chatFull) {
+        return;
+      }
+
+      const joinAs = await this.chooseJoinAsAndLeaveCurrentCall({account, peerId, hasCall: !!chatFull.call});
+      if(joinAs === undefined) {
+        return;
+      }
+
+      // * the call may have ended or been replaced while the questions were open
+      chatFull = await getTargetChatFull();
+      if(!chatFull) {
+        return;
+      }
+
+      const call: MyGroupCall = (chatFull.call as InputGroupCall.inputGroupCall) ||
+        await managers.appGroupCallsManager.createGroupCall(chatId);
+      await groupCallsController.joinGroupCall(chatId, call.id, true, false, undefined, account, joinAs);
     });
   }
 
@@ -2526,7 +2677,7 @@ export class AppImManager extends EventListenerBase<{
    * link/anchor sites stay dumb.
    */
   public joinConference(input: InputGroupCall, options?: JoinConferenceOptions): Promise<void> {
-    preloadNoiseSuppression();
+    preloadCallAssets();
     // * the account it is joined on: the tab can switch to another while this waits its turn
     options = {...options, account: options?.account ?? captureCallAccount(this.managers)};
     return this.callTransitions.run(() => this.joinConferenceInternal(input, options));
@@ -2542,7 +2693,7 @@ export class AppImManager extends EventListenerBase<{
    * only be in the way.
    */
   public createConference(options?: CreateConferenceOptions): Promise<void> {
-    preloadNoiseSuppression();
+    preloadCallAssets();
     // * the account it is started on: the tab can switch to another while this waits its turn
     const account = captureCallAccount(this.managers);
     return this.callTransitions.run(() => this.createConferenceInternal(account, options));
@@ -2725,23 +2876,113 @@ export class AppImManager extends EventListenerBase<{
     const account = captureCallAccount(this.managers);
     return this.callTransitions.run(async() => {
       await this.discardCurrentCall(peerId, 'Live');
+      await this.watchLiveStream(peerId, account);
+    });
+  }
 
-      try {
-        await rtmpCallsController.joinCall(peerId.toChatId(), account);
-      } catch(err) {
-        console.error(err);
-        toastNew({
-          langPackKey: 'Error.AnError'
+  // * `callId`: the stream asked for, when only that one will do (see rtmpCallsController.joinCall)
+  private async watchLiveStream(peerId: PeerId, account: CallAccount, callId?: GroupCallId) {
+    try {
+      await rtmpCallsController.joinCall(peerId.toChatId(), account, callId);
+    } catch(err) {
+      console.error(err);
+      toastNew({
+        langPackKey: 'Error.AnError'
+      });
+      return;
+    }
+
+    try {
+      await openRtmpCallViewer(peerId);
+    } catch(err) {
+      this.log.error('opening RTMP viewer failed', err);
+      toastNew({langPackKey: 'Error.AnError'});
+    }
+  }
+
+  /**
+   * The chat's video chat or live stream a link points at — t.me/<chat>?videochat (?voicechat, ?livestream), or
+   * tg://voicechat?chat_id=…&id=… from anywhere but the chat's own service message (tdesktop
+   * SessionNavigation::joinVoiceChatFromLink → Instance::startOrJoinGroupCall with JoinConfirm::Always): only the
+   * call running there, the one the link names when it names one, never a new one, and only once the user said so.
+   * The call the user is in already is only shown. In another call, the one question is whether to leave it
+   * (Instance::confirmLeaveCurrent); otherwise it is who to be, when there is a choice, or else whether to join at
+   * all, naming the call by its title. A live stream is watched and any other call joined, whatever the link called
+   * it; `inviteHash`, a speaker invite (?voicechat=<hash>), goes with the join.
+   */
+  public joinCallFromLink(peerId: PeerId, groupCallId?: GroupCallId, inviteHash?: string): Promise<void> {
+    // * the account the call is joined on: the tab can switch to another while this waits its turn
+    const account = captureCallAccount(this.managers);
+    return this.callTransitions.run(async() => {
+      const chatId = peerId.toChatId();
+      const call = await account.managers.appGroupCallsManager.getRunningGroupCall(chatId, groupCallId).catch((err): undefined => {
+        // * a chat that cannot be had is one with no call to join
+        this.log.warn('the call of a link', err);
+        return undefined;
+      });
+      if(!call) {
+        toastNew({langPackKey: 'VoiceChat.LinkInvalid'});
+        return;
+      }
+
+      // * the call the user is in already, on this account: shown, nothing asked (tdesktop
+      // * Instance::activateCurrentCall), and its speaker invite used when an admin keeps us muted there
+      const isThisCall = (instance: Pick<CallAccount, 'accountNumber'> & {chatId: ChatId}, id: GroupCallId) => {
+        return instance.accountNumber === account.accountNumber && instance.chatId === chatId && String(id) === String(call.id);
+      };
+
+      const groupCall = groupCallsController.groupCall;
+      if(groupCall && groupCallsController.isCurrentGroupCall(groupCall) && isThisCall(groupCall, groupCall.id)) {
+        showOngoingCall(groupCall);
+        await groupCallsController.rejoinWithInviteHash(groupCall, inviteHash).catch((err) => {
+          this.log.error('rejoin with the invite of a link', err);
         });
         return;
       }
 
-      try {
-        await openRtmpCallViewer(peerId);
-      } catch(err) {
-        this.log.error('opening RTMP viewer failed', err);
-        toastNew({langPackKey: 'Error.AnError'});
+      // * a stream has no one to speak: tdesktop makes no speaker invite for one
+      const liveCall = rtmpCallsController.currentCall;
+      if(liveCall && isThisCall(liveCall, liveCall.call.id)) {
+        showOngoingCall(liveCall);
+        return;
       }
+
+      const isLive = !!call.pFlags.rtmp_stream;
+      if(!isLive && !IS_GROUP_CALL_SUPPORTED) {
+        return;
+      }
+
+      // * in another call, leaving it is what is asked, and joining this one is then asked no more; every
+      // * question is the joining account's: the tab goes back to it first
+      await showCallAccount(account.accountNumber);
+      let leaveCurrentCall: () => Promise<void>;
+      try {
+        leaveCurrentCall = await this.confirmLeavingCurrentCall(peerId, isLive ? 'Live' : 'Voice');
+      } catch(err) {
+        if(err instanceof CallSwitchCancelledError) return;
+        throw err;
+      }
+
+      const confirm = !leaveCurrentCall;
+      if(isLive) {
+        if(confirm && !(await confirmGroupCallJoin(account, peerId, call.title))) {
+          return;
+        }
+
+        await leaveCurrentCall?.();
+        await this.watchLiveStream(peerId, account, call.id);
+        return;
+      }
+
+      preloadCallAssets();
+      // * who to be is asked before the call we are in is left: dismissing the question leaves it be
+      const joinAs = await chooseGroupCallJoinAs({account, peerId, hasCall: true, confirm, callTitle: call.title});
+      if(joinAs === undefined) {
+        return;
+      }
+
+      await leaveCurrentCall?.();
+      await groupCallsController.joinGroupCall(chatId, call.id, true, false, undefined, account, joinAs, inviteHash);
     });
   }
 
@@ -2750,8 +2991,9 @@ export class AppImManager extends EventListenerBase<{
     const themeSettings = themeController.getThemeSettings(theme);
 
     const slug = (themeSettings?.wallpaper as WallPaper.wallPaper)?.slug;
-    if(slug) {
-      const defaultTheme = SETTINGS_INIT.themes.find((t) => t.name === theme.name);
+    // * the default pattern comes with the app (the chat background draws it from assets/) and is never in the
+    // * cache, so there is nothing to look up for it
+    if(slug && slug !== DEFAULT_BACKGROUND_SLUG) {
       return Promise.resolve(ChatBackgroundStore.getBackground({
         slug,
         managers: this.managers,
@@ -2759,8 +3001,11 @@ export class AppImManager extends EventListenerBase<{
       })).then(() => {
         return this.setBackground(broadcastEvent, skipAnimation);
       }, () => {
-        theme.settings = copy(defaultTheme.settings);
-        return this.setCurrentBackground(true);
+        // * the wallpaper cannot be had now (the cache, the server): the background is put on as it can be, once - the
+        // * chat background keeps the one it has when it cannot load its own. Nothing is written to the theme (the
+        // * settings store's own node: writing to it directly does nothing, and a fall back that called this again
+        // * looked the same wallpaper up without end), so what was chosen stays and is asked for again next time
+        return this.setBackground(true, undefined);
       });
     }
 
@@ -2799,6 +3044,7 @@ export class AppImManager extends EventListenerBase<{
       const position: ChatSavedPosition = {
         mids: chatBubbles.getRenderedHistory('desc', true, false).map((fullMid) => splitFullMid(fullMid).mid),
         top: chatBubbles.scrollable.scrollPosition,
+        anchor: chatBubbles.getScrollAnchor(),
         pinnedMessages
       };
       chatPositions[key] = position;
@@ -2855,12 +3101,22 @@ export class AppImManager extends EventListenerBase<{
     );
   }
 
-  // * every level up to the current one, so `@include animation-level(1)` holds at full too
+  // * leaving the page ends a call and stops what is playing, so the browser asks first - unless the app leaves it
+  // * itself (a log out, a restart), which is not to be stayed on
+  private onBeforeUnload = (e: BeforeUnloadEvent) => {
+    if(appNavigationController.leaving) {
+      return;
+    }
+
+    const media = appMediaPlaybackController.getPlayingMedia();
+    if(callsController.wouldUnloadEndCall() || (media && !media.paused)) {
+      e.preventDefault();
+      e.returnValue = ''; // * Chrome before 119 asks only when it is set
+    }
+  };
+
   private setAnimationLevel = () => {
-    const animationLevel = liteMode.getAnimationLevel();
-    document.body.classList.toggle('animation-level-0', animationLevel === 0);
-    document.body.classList.toggle('animation-level-1', animationLevel >= 1);
-    document.body.classList.toggle('animation-level-2', animationLevel === 2);
+    applyAnimationLevelClasses(liteMode.getAnimationLevel());
   };
 
   private setSettings = () => {
@@ -2922,19 +3178,34 @@ export class AppImManager extends EventListenerBase<{
       disableTransition([tab, this.prevTab].filter(Boolean));
     }
 
+    this.uncoverChat(tab);
     if(this.prevTab) {
       this.prevTab.classList.remove('active');
       this.chatsSelectTabDebounced();
 
-      // ! нужно переделать на animation, так как при лаге анимация будет длиться не 250мс
-      if(liteMode.isAvailable('animations') && animate !== false) {
-        dispatchHeavyAnimationEvent(pause(250 + 150), 250 + 150);
+      // * for as long as the chats cross: that is over well before the time a fixed pause held, and what waits for it -
+      // * the first page of a chat opened from the server among it - waits no longer. That time stays the most it holds
+      const animated = liteMode.isAvailable('animations') && animate !== false;
+      if(animated) {
+        let onEnd: (e: TransitionEvent) => void;
+        const crossed = new Promise<void>((resolve) => {
+          onEnd = (e) => e.target === tab && e.propertyName === 'opacity' && resolve();
+          tab.addEventListener('transitionend', onEnd);
+          tab.addEventListener('transitioncancel', onEnd);
+        });
+
+        dispatchHeavyAnimationEvent(Promise.race([crossed, pause(250 + 150)]).then(() => {
+          tab.removeEventListener('transitionend', onEnd);
+          tab.removeEventListener('transitioncancel', onEnd);
+        }));
       }
+
+      this.coverChatWhenFaded(this.prevTab, animated);
 
       const prevIdx = whichChild(this.prevTab);
       const idx = whichChild(tab);
       if(idx > prevIdx) {
-        const found = appNavigationController.findItem((item) => item.context === chat);
+        const found = appNavigationController.findItemByContext(chat);
         appNavigationController.spliceItems(
           found ? found.index : appNavigationController.getNextIndex(),
           0,
@@ -2951,6 +3222,63 @@ export class AppImManager extends EventListenerBase<{
 
     tab.classList.add('active');
     this.prevTab = tab;
+  }
+
+  /**
+   * The chat left under the one opened over it keeps its layout, for its scroll to be where it was when it is gone
+   * back to, but once it has faded out nothing of it is styled or drawn any more (`.chat.is-covered`): its CSS
+   * animations - a channel's paid-reaction sparkles - were restyled in every frame the page made.
+   * Its own fade has to be over, not the crossing: one turned back midway is cancelled and runs anew
+   */
+  private coverChatWhenFaded(tab: HTMLElement, animated: boolean) {
+    // * true once there is nothing more to wait for
+    const cover = (): boolean => {
+      if(this.chatsCovering.get(tab) !== cover) {
+        return true;
+      }
+
+      // * a one-off read, once per chat left
+      if(animated && getComputedStyle(tab).opacity !== '0') {
+        return false;
+      }
+
+      this.chatsCovering.delete(tab);
+      tab.classList.add('is-covered');
+      return true;
+    };
+
+    this.chatsCovering.set(tab, cover);
+    if(!animated) {
+      cover();
+      return;
+    }
+
+    const onEnd = (e: TransitionEvent) => {
+      if(e.target === tab && e.propertyName === 'opacity' && cover()) {
+        off();
+      }
+    };
+
+    // * for a fade that ends with no event of it (no transition ran at all): one still running is waited for
+    const timeout = window.setTimeout(() => {
+      if(cover()) {
+        off();
+      }
+    }, 1000);
+
+    const off = () => {
+      clearTimeout(timeout);
+      tab.removeEventListener('transitionend', onEnd);
+      tab.removeEventListener('transitioncancel', onEnd);
+    };
+
+    tab.addEventListener('transitionend', onEnd);
+    tab.addEventListener('transitioncancel', onEnd);
+  }
+
+  private uncoverChat(tab: HTMLElement) {
+    this.chatsCovering.delete(tab);
+    tab.classList.remove('is-covered');
   }
 
   private init() {
@@ -3198,9 +3526,8 @@ export class AppImManager extends EventListenerBase<{
         if(isSessionLeaving(session)) {
           clearLastDialogElement();
         } else {
-          this.setPeer({
-            peerId: lastDialogElement.dataset.peerId.toPeerId()
-          }).then(() => {
+          // * the chat a click on the row opens
+          this.setPeer(getDialogElementChat(lastDialogElement)).then(() => {
             this.onDocumentPaste(e, undefined, files);
             clearLastDialogElement();
           });
@@ -3406,13 +3733,20 @@ export class AppImManager extends EventListenerBase<{
 
     if(prevTabId !== undefined && id > prevTabId) {
       if(id < APP_TABS.PROFILE || !appNavigationController.findItemByType('im')) {
-        appNavigationController.pushItem({
-          type: 'im',
-          onPop: (canAnimate) => {
-            // this.selectTab(prevTabId, !isSafari);
-            this.setPeer({}, canAnimate);
+        // * under what the chat shown has put up already (its theme picker, a bot's keyboard): the chat comes in once
+        // * its background is ready, which can be well after, and Escape is theirs first - as `chatsSelectTab` has it
+        const found = this.chat && appNavigationController.findItemByContext(this.chat);
+        appNavigationController.spliceItems(
+          found ? found.index : appNavigationController.getNextIndex(),
+          0,
+          {
+            type: 'im',
+            onPop: (canAnimate) => {
+              // this.selectTab(prevTabId, !isSafari);
+              this.setPeer({}, canAnimate);
+            }
           }
-        });
+        );
       }
     }
 
@@ -3434,7 +3768,12 @@ export class AppImManager extends EventListenerBase<{
     // On mobile these columns slide outside the viewport but stay mounted.
     // Match their keyboard/AT visibility to the selected screen, including PiP.
     appSidebarLeft.sidebarEl.inert = mediaSizes.isMobile && this.tabId !== APP_TABS.CHATLIST;
-    this.columnEl.inert = mediaSizes.isMobile && this.tabId !== APP_TABS.CHAT;
+    this.columnEl.inert = !this.isChatColumnShown();
+  }
+
+  /** On a phone one column is on screen at a time: the chats' only while their tab is selected */
+  public isChatColumnShown() {
+    return !mediaSizes.isMobile || this.tabId === APP_TABS.CHAT;
   }
 
   public updateStatus() {
@@ -3638,6 +3977,16 @@ export class AppImManager extends EventListenerBase<{
     const chat = this.chat;
     const chatIndex = this.chats.indexOf(chat);
     const isSamePeer = this.isSamePeer(chat, options as any);
+    // * a link's message to write (`?text=`, a business chat link with its formatting) for the chat already open goes
+    // * into its draft, which the open input takes: that input is not built again (an opening chat's takes the text as it
+    // * is built, `updateMessageInput`), and the chat may not even be set again - an empty one has no message to land
+    // * on, a narrow window only brings it back into view. The one place it is written for a chat that is open - a
+    // * private one only, as an opening chat's input takes it (tdesktop sets a link's draft for users only): a group's
+    // * field keeps what is typed in it
+    if(isSamePeer && options.text && peerId.isUser()) {
+      managers.appDraftsManager.setDraft(peerId, options.threadId, options.text, options.entities);
+    }
+
     if(!peerId) {
       if(options.isDeleting) {
         await this.selectTab(APP_TABS.CHATLIST, animate);
@@ -3776,6 +4125,9 @@ export class AppImManager extends EventListenerBase<{
     el.classList.add(c);
     el.dataset.action = action._;
     switch(action._) {
+      // * choosing what to share is shown with the dots of typing, the way tdesktop and Android do
+      case 'sendMessageChooseContactAction':
+      case 'sendMessageGeoLocationAction':
       case 'sendMessageTypingAction': {
       // default: {
         c += '-text';
@@ -3838,10 +4190,6 @@ export class AppImManager extends EventListenerBase<{
     }
 
     const isUser = peerId.isUser();
-    if(isUser && await managers.appUsersManager.isBot(peerId)) {
-      // log('a bot');
-      return;
-    }
 
     // * a peer that hasn't reached the mirror yet has no title to render and would be
     // * named "Deleted", so it doesn't get counted either — a private chat never names anyone
@@ -3870,7 +4218,9 @@ export class AppImManager extends EventListenerBase<{
         'sendMessageRecordRoundAction': 'Peer.Activity.User.RecordingVideo',
         'sendMessageGamePlayAction': 'Peer.Activity.User.PlayingGame',
         'sendMessageChooseStickerAction': 'Peer.Activity.User.ChoosingSticker',
-        'sendMessageEmojiInteractionSeen': 'Peer.Activity.User.EnjoyingAnimations'
+        'sendMessageEmojiInteractionSeen': 'Peer.Activity.User.EnjoyingAnimations',
+        'sendMessageChooseContactAction': 'SelectingContact',
+        'sendMessageGeoLocationAction': 'SelectingLocation'
       },
       chat: {
         'sendMessageTypingAction': 'Peer.Activity.Chat.TypingText',
@@ -3884,7 +4234,9 @@ export class AppImManager extends EventListenerBase<{
         'sendMessageRecordRoundAction': 'Peer.Activity.Chat.RecordingVideo',
         'sendMessageGamePlayAction': 'Peer.Activity.Chat.PlayingGame',
         'sendMessageChooseStickerAction': 'Peer.Activity.Chat.ChoosingSticker',
-        'sendMessageEmojiInteractionSeen': 'Peer.Activity.Chat.EnjoyingAnimations'
+        'sendMessageEmojiInteractionSeen': 'Peer.Activity.Chat.EnjoyingAnimations',
+        'sendMessageChooseContactAction': 'IsSelectingContact',
+        'sendMessageGeoLocationAction': 'IsSelectingLocation'
       },
       multi: {
         'sendMessageTypingAction': 'Peer.Activity.Chat.Multi.TypingText1',
@@ -3897,7 +4249,10 @@ export class AppImManager extends EventListenerBase<{
         'sendMessageRecordAudioAction': 'Peer.Activity.Chat.Multi.RecordingAudio1',
         'sendMessageRecordRoundAction': 'Peer.Activity.Chat.Multi.RecordingVideo1',
         'sendMessageGamePlayAction': 'Peer.Activity.Chat.Multi.PlayingGame1',
-        'sendMessageChooseStickerAction': 'Peer.Activity.Chat.Multi.ChoosingSticker1'
+        'sendMessageChooseStickerAction': 'Peer.Activity.Chat.Multi.ChoosingSticker1',
+        // * several people choosing what to share read as typing, as on Android
+        'sendMessageChooseContactAction': 'Peer.Activity.Chat.Multi.TypingText1',
+        'sendMessageGeoLocationAction': 'Peer.Activity.Chat.Multi.TypingText1'
       },
       pair: {
         'sendMessageTypingAction': 'Peer.Activity.Chat.Pair.TypingText',
@@ -3910,7 +4265,9 @@ export class AppImManager extends EventListenerBase<{
         'sendMessageRecordAudioAction': 'Peer.Activity.Chat.Pair.RecordingAudio',
         'sendMessageRecordRoundAction': 'Peer.Activity.Chat.Pair.RecordingVideo',
         'sendMessageGamePlayAction': 'Peer.Activity.Chat.Pair.PlayingGame',
-        'sendMessageChooseStickerAction': 'Peer.Activity.Chat.Pair.ChoosingSticker'
+        'sendMessageChooseStickerAction': 'Peer.Activity.Chat.Pair.ChoosingSticker',
+        'sendMessageChooseContactAction': 'Peer.Activity.Chat.Pair.TypingText',
+        'sendMessageGeoLocationAction': 'Peer.Activity.Chat.Pair.TypingText'
       }
     };
 
@@ -4043,9 +4400,9 @@ export class AppImManager extends EventListenerBase<{
 
     const subtitle = getUserStatusString(user);
 
-    if(!user.pFlags.bot && !user.pFlags.support) {
+    if(!user.pFlags.support) {
       let typingEl = await this.getPeerTyping(userId.toPeerId());
-      if(!typingEl && user.status?._ === 'userStatusOnline') {
+      if(!typingEl && !user.pFlags.bot && user.status?._ === 'userStatusOnline') {
         typingEl = document.createElement('span');
         typingEl.classList.add('online');
         typingEl.append(subtitle);
@@ -4165,17 +4522,8 @@ export class AppImManager extends EventListenerBase<{
     });
   }
 
-  public requestPhone(options: {peerId: PeerId, threadId?: number}) {
-    const managers = bindManagersToSession(this.managers);
-    return confirmationPopup({
-      titleLangKey: 'ShareYouPhoneNumberTitle',
-      button: {
-        langKey: 'OK'
-      },
-      descriptionLangKey: 'AreYouSureShareMyContactInfoBot'
-    }).then(() => {
-      return managers.appMessagesManager.sendContact({...options, contactPeerId: rootScope.myId});
-    });
+  public requestPhone(options: RequestPhoneOptions) {
+    return requestPhone({...options, managers: bindManagersToSession(this.managers)});
   }
 
   /** A bot keyboard asked where we are: confirm, then answer its message with the current position. */
@@ -4223,6 +4571,70 @@ export class AppImManager extends EventListenerBase<{
     const peerId = user.id.toPeerId(false);
     managers.appMessagesManager.sendText({peerId, text: '/gift'});
     this.setInnerPeer({peerId});
+  }
+
+  /**
+   * The other side of the open chat taps a big emoji of it: the taps play here too, and the other side is told the
+   * user is watching - only where the user is: the window has their attention (tdesktop plays them in an active
+   * window), nothing covers the chat, the message is in sight.
+   */
+  public onPeerTypings({peerId, typings}: BroadcastEvents['peer_typings']) {
+    const chat = this.chat;
+    if(
+      !chat ||
+      chat.peerId !== peerId ||
+      idleController.isIdle ||
+      overlayCounter.isOverlayActive || (
+        mediaSizes.activeScreen === ScreenSize.mobile &&
+        this.tabId !== APP_TABS.CHAT
+      )
+    ) {
+      return;
+    }
+
+    const action = typings.find(
+      (typing): typing is UserTyping & {action: SendMessageAction.sendMessageEmojiInteraction} => {
+        return typing.action._ === 'sendMessageEmojiInteraction';
+      }
+    )?.action;
+    if(!action) {
+      return;
+    }
+
+    const bubble = chat.bubbles.getBubble(peerId, action.msg_id);
+    if(!bubble?.classList.contains('emoji-big') || !getVisibleRect(bubble, chat.bubbles.scrollable.container)) {
+      return;
+    }
+
+    const stickerWrapper: HTMLElement = bubble.querySelector('.media-sticker-wrapper:not(.bubble-hover-reaction-sticker):not(.reaction-sticker)');
+
+    let data: SendMessageEmojiInteractionData;
+    try {
+      data = JSON.parse(action.interaction.data);
+    } catch{}
+
+    let lastDelay = -Infinity;
+    for(const {t} of Array.isArray(data?.a) ? data.a : []) {
+      const delay = Math.round(t * 1000);
+      if(!(delay >= 0 && delay <= EMOJI_INTERACTION_MAX_DELAY && delay - lastDelay >= EMOJI_INTERACTION_MIN_INTERVAL)) {
+        continue;
+      }
+
+      lastDelay = delay;
+      setTimeout(() => {
+        simulateClickEvent(stickerWrapper);
+      }, delay);
+    }
+
+    // * told once something plays, as tdesktop tells it when the first tap starts
+    if(lastDelay < 0) {
+      return;
+    }
+
+    this.managers.appMessagesManager.setTyping(peerId, {
+      _: 'sendMessageEmojiInteractionSeen',
+      emoticon: action.emoticon
+    });
   }
 
   public onEmojiStickerClick = async({event, container, managers, peerId, middleware}: {
@@ -4288,13 +4700,18 @@ export class AppImManager extends EventListenerBase<{
     }
 
     const activeAnimations: Set<{}> = (container as any).activeAnimations ??= new Set();
-    if(activeAnimations.size >= 3) {
+    if(activeAnimations.size >= EMOJI_INTERACTION_MAX_EFFECTS) {
       return true;
     }
 
     const doc = await managers.appStickersManager.getAnimatedEmojiSticker(emoji, true);
     if(!doc) {
       return false;
+    }
+
+    // * counted again: the presses that came while this one waited for the sticker may have started theirs
+    if(activeAnimations.size >= EMOJI_INTERACTION_MAX_EFFECTS) {
+      return true;
     }
 
     const data: SendMessageEmojiInteractionData = (container as any).emojiData ??= {

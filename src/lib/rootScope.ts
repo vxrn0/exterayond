@@ -6,12 +6,14 @@ import type {UserTyping} from '@appManagers/appProfileManager';
 import type {MyDraftMessage} from '@appManagers/appDraftsManager';
 import type {ConnectionStatusChange} from '@lib/mtproto/connectionStatus';
 import type {GroupCallId} from '@appManagers/appGroupCallsManager';
+import type {GroupCallPendingInvitesSnapshot} from '@lib/calls/pendingInvites';
 import type {TabManagers} from '@lib/managers';
 import type {GlobalNotifySettingsKey, StateSettings} from '@config/state';
 import type {Progress} from '@lib/appDownloadManager';
 import type {CallId} from '@appManagers/appCallsManager';
 import type {MyDocument} from '@appManagers/appDocsManager';
 import type StoriesCacheType from '@appManagers/utils/stories/cacheType';
+import type {StickerSetType} from '@appManagers/utils/stickers/getStickerSetType';
 import type {StoriesListPosition} from '@appManagers/appStoriesManager';
 import type {ArgumentTypes} from '@types';
 import type {RtmpCallInstance} from '@lib/calls/rtmpCallsController';
@@ -22,11 +24,17 @@ import type {MyPromoData} from '@appManagers/appPromoManager';
 import type {UnconfirmedAuthorization} from '@appManagers/appAccountManager';
 import type {ActiveAccountNumber} from '@lib/accounts/types';
 import type {BotConnectionReview} from '@appManagers/appBusinessManager';
+import type {NotifyException} from '@appManagers/appNotificationsManager';
 import type {StreamedMessageDraft, StreamedMessageDraftRemovalReason} from '@appManagers/utils/messages/streamedMessageDrafts';
+import type {WalletSentTransfer, WalletStatus, WalletTonConnectRequestAction} from '@appManagers/appWalletManager';
+import type {TonConnectSession} from '@layer';
 import {NULL_PEER_ID, UserAuth} from '@appManagers/constants';
 import EventListenerBase, {EventListenerListeners} from '@helpers/eventListenerBase';
 import {MOUNT_CLASS_TO} from '@config/debug';
 import MTProtoMessagePort from '@lib/mainWorker/mainMessagePort';
+
+// * the stars that payments which went through held back, by reservation (stores/stars)
+export type FulfilledReservedStars = {[reservationId: string]: number};
 
 export type BroadcastEvents = {
   'chat_full_update': ChatId,
@@ -54,6 +62,8 @@ export type BroadcastEvents = {
   'peer_block': {peerId: PeerId, blocked?: boolean, blockedMyStoriesFrom?: boolean},
   'peer_title_edit': {peerId: PeerId, threadId?: number},
   'peer_deleted': PeerId, // left chat, deleted user dialog, left channel
+  'widget_storage_delete': {accountNumber: ActiveAccountNumber, peerId?: PeerId, maxId?: number, mids?: number[]}, // widgets' storage of the account is gone: of messages (of a chat, or by private chats' and basic groups' ids), a chat's with its history (up to a server id), or all of it ("Clear cache")
+  'widget_storage_remap': {accountNumber: ActiveAccountNumber, peerId: PeerId, tempId: number, mid: number}, // a widget message of the account was sent: what its widget kept goes under the server's id
   'peer_full_update': PeerId,
   'peer_settings': {peerId: PeerId, settings: PeerSettings},
   'chat_automation_update': ConnectedBot.connectedBot | undefined,
@@ -125,6 +135,7 @@ export type BroadcastEvents = {
   'story_album_created': {peerId: PeerId, albumId: number, albums: StoryAlbum[]},
   'story_album_updated': {peerId: PeerId, albumId: number, addStories?: StoryItem.storyItem[], deleteStories?: number[], albums: StoryAlbum[]},
   'story_album_deleted': {peerId: PeerId, albumId: number, albums: StoryAlbum[]},
+  'story_albums_updated': {peerId: PeerId, albums: StoryAlbum[]},
 
   'replies_updated': Message.message,
   'replies_short_update': Message.message,
@@ -138,12 +149,14 @@ export type BroadcastEvents = {
 
   'stickers_installed': StickerSet.stickerSet,
   'stickers_deleted': StickerSet.stickerSet,
-  'stickers_updated': {type: 'recent' | 'faved', stickers: MyDocument[]},
+  // * `reverted`: a change of the user's own that the server did not take, put back
+  'stickers_updated': {type: 'recent' | 'faved', stickers: MyDocument[], reverted?: boolean},
   'stickers_top': Long,
-  'stickers_order': {type: 'masks' | 'emojis' | 'stickers', order: Long[]},
+  'stickers_order': {type: StickerSetType, order: Long[]},
   'sticker_updated': {type: 'recent' | 'faved', document: MyDocument, faved: boolean, limitReached?: boolean},
 
-  'gifs_updated': MyDocument[],
+  // * `reverted`: a change of the user's own that the server did not take, put back
+  'gifs_updated': {gifs: MyDocument[], reverted?: boolean},
   'gif_updated': {document: MyDocument, saved: boolean, limitReached?: boolean},
 
   'state_cleared': void,
@@ -152,6 +165,9 @@ export type BroadcastEvents = {
 
   'contacts_update': UserId,
   'avatar_update': {peerId: PeerId, threadId?: number},
+  // * the peer's photos changed while its main one did not (`avatar_update` says when it did): one of them was
+  // * deleted (a chat's with its message), the public one set or removed
+  'peer_photos_update': {peerId: PeerId},
   'poll_update': {poll: Poll, results: PollResults},
   'poll_vote_restriction': {pollId: Poll['id'], state?: import('@appManagers/utils/polls/pollVoteRestriction').PollVoteRestrictionState},
   'invalidate_participants': ChatId,
@@ -159,7 +175,10 @@ export type BroadcastEvents = {
   'webpage_updated': {id: WebPage.webPage['id'], msgs: {peerId: PeerId, mid: number, isScheduled: boolean}[]},
 
   'connection_status_change': ConnectionStatusChange,
-  'settings_updated': {key: string, value: any, settings: StateSettings},
+  // * the server's clock less this device's, in seconds, once it changes
+  'server_time_offset': number,
+  // * `writtenElsewhere`: as another thread of the site wrote it, with what follows from it
+  'settings_updated': {key: string, value: any, settings: StateSettings, writtenElsewhere?: boolean},
   /** exteraless Preferences changed (`@stores/exterayondSettings`); imperative count owners re-read the store */
   'exterayond_settings_updated': {key: string, value: boolean | number | string},
   /**
@@ -191,6 +210,8 @@ export type BroadcastEvents = {
 
   'notify_settings': Update.updateNotifySettings,
   'notify_peer_type_settings': {key: GlobalNotifySettingsKey, settings: PeerNotifySettings},
+  'notify_exceptions': {key: GlobalNotifySettingsKey, exceptions: NotifyException[]},
+  'notify_settings_reset': void,
 
   'notification_reset': string,
   'notification_cancel': `msg_${ActiveAccountNumber}_${PeerId}_${number}` |
@@ -223,6 +244,8 @@ export type BroadcastEvents = {
 
   'group_call_update': GroupCall,
   'group_call_participant': {groupCallId: GroupCallId, participant: GroupCallParticipant},
+  // * who a call has invited and is not in it yet, all of them, after every change (lib/calls/pendingInvites.ts)
+  'group_call_pending_invites': GroupCallPendingInvitesSnapshot,
   // 'group_call_video_track_added': {instance: GroupCallInstance}
 
   'call_update': PhoneCall,
@@ -235,7 +258,8 @@ export type BroadcastEvents = {
 
   'service_notification': Update.updateServiceNotification,
 
-  'logging_out': {accountNumber?: ActiveAccountNumber, migrateTo?: ActiveAccountNumber},
+  // * `slotsStay`: the account had left its slot already (Web A put another one there), and no slot moved
+  'logging_out': {accountNumber?: ActiveAccountNumber, migrateTo?: ActiveAccountNumber, slotsStay?: boolean},
 
   'payment_sent': {peerId: PeerId, mid: number, receiptMessage: Message.messageService},
 
@@ -244,11 +268,21 @@ export type BroadcastEvents = {
 
   'premium_toggle': boolean,
   'premium_toggle_private': {isNew: boolean, isPremium: boolean},
+  // * a Premium account's Do Not Hide Ads, once the server took it
+  'sponsored_messages_toggle': boolean,
 
   'saved_tags': {savedPeerId: PeerId, tags: SavedReactionTag[]},
   'saved_tags_clear': void,
 
-  'stars_balance': {balance: Long, fulfilledReservedStars?: number, ton: boolean},
+  'stars_balance': {balance: Long, fulfilledReservedStars?: FulfilledReservedStars, ton: boolean},
+
+  'wallet_status': WalletStatus,
+  'wallet_transfer_sent': WalletSentTransfer,
+  'wallet_tonconnect_session': TonConnectSession,
+  /** sessions the server wants the wallet to close: the dApp went away */
+  'wallet_tonconnect_pending_disconnect': string[],
+  /** a dApp's request in the service chat, new or answered */
+  'wallet_tonconnect_request': WalletTonConnectRequestAction,
 
   'file_speed_limited': {increaseTimes: number, isUpload: boolean},
 
@@ -259,6 +293,8 @@ export type BroadcastEvents = {
   'account_logged_in': {accountNumber: ActiveAccountNumber, userId: UserId},
   // * tab-local: this tab now shows another signed-in account, its mirrors and state already in place
   'account_switched': {from: ActiveAccountNumber, to: ActiveAccountNumber},
+  // * tab-local: `rootScope.managers` answer from stand-ins now (the popup sandbox's), or from the session again
+  'managers_replaced': void,
 
   'resizing_left_sidebar': void,
   'right_sidebar_toggle': boolean,
@@ -281,7 +317,7 @@ export type BroadcastEvents = {
   'saved_music_update': {peerId: PeerId},
   'star_gift_upgrade': {gift: MyStarGift, savedId?: Long, fromMsgId?: number},
 
-  'insufficent_stars_for_message': {messageCount: number, requestId: number, invokeApiArgs: Parameters<ApiManager['invokeApi']>, reservedStars?: number};
+  'insufficent_stars_for_message': {messageCount: number, requestId: number, invokeApiArgs: Parameters<ApiManager['invokeApi']>, reservedStars?: number, reservationId?: string};
 
   'fulfill_repaid_message': {requestId: number},
 
@@ -290,6 +326,7 @@ export type BroadcastEvents = {
   'monoforum_draft_update': {dialog: MonoforumDialog},
 
   'botforum_pending_topic_created': {peerId: PeerId, tempId: number, newId?: number},
+  'botforum_pending_topic_failed': {peerId: PeerId, tempId: number},
   'promo_data_update': MyPromoData,
   'unconfirmed_authorizations_update': UnconfirmedAuthorization[],
 
