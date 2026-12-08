@@ -6,10 +6,10 @@ import showPickUserPopup from '@components/popups/pickUser';
 import getMediaFromMessage from '@appManagers/utils/messages/getMediaFromMessage';
 import getServerMessageId from '@appManagers/utils/messageId/getServerMessageId';
 import {copyTextToClipboard} from '@helpers/clipboard';
-import {i18n, join} from '@lib/langPack';
+import {FormatterArguments, i18n, join, LangPackKey} from '@lib/langPack';
 import {useAppConfig, useIsFrozen} from '@stores/appState';
 import {exterayondSettings} from '@stores/exterayondSettings';
-import {Message, User} from '@layer';
+import {InputMedia, Message, User} from '@layer';
 import {createMemo, createRoot, Show} from 'solid-js';
 import {createStore} from 'solid-js/store';
 import Animated from '@helpers/solid/animations';
@@ -26,6 +26,8 @@ import {getMiddleware} from '@helpers/middleware';
 import {SEND_WHEN_ONLINE_TIMESTAMP} from '@appManagers/constants';
 import {hotReloadGuard} from '@lib/solidjs/hotReloadGuardProvider';
 import {bindManagersToSession} from '@lib/accounts/bindManagersToAccount';
+import {copyStoryLink} from '@components/stories/share';
+import toHHMMSS from '@helpers/string/toHHMMSS';
 
 async function resolveChatRightsActions(peerIdMids: {[fromPeerId: PeerId]: number[]}): Promise<ChatRights[]> {
   const messagesPromises = Object.keys(peerIdMids).map((peerId) => {
@@ -92,20 +94,46 @@ async function resolveChatRightsActions(peerIdMids: {[fromPeerId: PeerId]: numbe
   return Array.from(actions);
 }
 
+/**
+ * A story shared instead of messages: it goes after the comment, as iOS and tdesktop send it, and
+ * counts as one message.
+ */
+export type ForwardPopupStory = {
+  peerId: PeerId,
+  id: number,
+  /** whether "Copy Link" copies the story's link (`copyStoryLink`) while nobody is picked; without it there is no such button */
+  canCopyLink?: boolean,
+  /** shows where the story went, in place of the toast */
+  onSent?: (text: HTMLElement) => void
+};
+
 export default async function showForwardPopup(
   peerIdMids?: {[fromPeerId: PeerId]: number[]},
   _onSelect?: (peerId: PeerId, threadId?: number) => Promise<void> | void,
   noTopics?: boolean,
-  onClose?: () => void
+  onClose?: () => void,
+  story?: ForwardPopupStory,
+  /** a video's forward starts it at this second for whoever gets it ("Share at 0:42"), as its link does */
+  videoTimestamp?: number,
+  /** a game's "share score": the forwarded game carries the sender's score */
+  withMyScore?: boolean
 ) {
   const managers = bindManagersToSession(rootScope.managers);
-  const chatRightsActions = peerIdMids ? await resolveChatRightsActions(peerIdMids) : [];
+  const chatRightsActions: ChatRights[] = story ? ['send_media'] : peerIdMids ? await resolveChatRightsActions(peerIdMids) : [];
   if(!chatRightsActions.length) {
     chatRightsActions.push('send_plain');
   }
 
-  let canCopyLink = false, messageCount = 0;
-  if(peerIdMids) {
+  let canCopyLink = false, messageCount = 0, storyMedia: InputMedia.inputMediaStory, username: string;
+  if(story) {
+    messageCount = 1;
+    canCopyLink = !!story.canCopyLink;
+    storyMedia = {
+      _: 'inputMediaStory',
+      id: story.id,
+      peer: await managers.appPeersManager.getInputPeerById(story.peerId)
+    };
+  } else if(peerIdMids) {
     for(const fromPeerId in peerIdMids) {
       const mids = peerIdMids[fromPeerId];
       messageCount += mids.length;
@@ -116,6 +144,11 @@ export default async function showForwardPopup(
     const mid = peerIdMids[fromPeerIdStr as any as number][0];
     const firstMessage = await managers.appMessagesManager.getMessageByPeer(fromPeerId, mid) as Message.message;
     canCopyLink = !!firstMessage?.pFlags?.post;
+    if(canCopyLink && videoTimestamp !== undefined) {
+      // * a link with a time is a public channel's only, as tdesktop has it
+      username = await managers.appPeersManager.getPeerUsername(fromPeerId);
+      canCopyLink = !!username;
+    }
   }
 
   const {message_length_max: MAX_MESSAGE_LENGTH} = await managers.apiManager.getConfig();
@@ -168,14 +201,25 @@ export default async function showForwardPopup(
   });
 
   const handleCopyLink = async() => {
+    if(story) {
+      if(await copyStoryLink(managers, story.peerId, story.id)) {
+        handle.hide();
+      }
+
+      return;
+    }
+
     const fromPeerIdStr = Object.keys(peerIdMids)[0];
     const fromPeerId = fromPeerIdStr.toPeerId();
     const mid = peerIdMids[fromPeerIdStr as any as number][0];
-    const username = await rootScope.managers.appPeersManager.getPeerUsername(fromPeerId);
+    username ??= await managers.appPeersManager.getPeerUsername(fromPeerId);
     const msgId = getServerMessageId(mid);
     let url = 'https://t.me/';
     if(username) {
       url += username + '/' + msgId;
+      if(videoTimestamp !== undefined) {
+        url += '?t=' + videoTimestamp;
+      }
     } else {
       url += 'c/' + fromPeerId.toChatId() + '/' + msgId;
     }
@@ -204,21 +248,27 @@ export default async function showForwardPopup(
     let success: boolean;
     if(openChat) {
       await hotReloadGuard.appImManager.setInnerPeer({peerId, threadId, monoforumThreadId});
-      hotReloadGuard.appImManager.chat.input.initMessagesForward(peerIdMids);
+      hotReloadGuard.appImManager.chat.input.initMessagesForward(peerIdMids, videoTimestamp, withMyScore);
     } else {
       const result = await ChatInput.sendMessageWithForward({
         inputField,
         sendingParams: {
           peerId,
           threadId,
+          // * the direct messages thread picked: a shared story has always gone there, a forward is
+          // * left as it was
+          replyToMonoforumPeerId: storyMedia ? monoforumThreadId : undefined,
           silent: silent || undefined,
           scheduleDate: scheduleDate || undefined,
           scheduleRepeatPeriod: scheduleRepeatPeriod || undefined
         },
         forwarding: peerIdMids,
+        forwardParams: {videoTimestamp, withMyScore: withMyScore || undefined},
+        media: storyMedia,
         slowModeParams: {
           peerId,
-          element: btnRef,
+          // * a story picked with one click while "Copy Link" stands in for the field: the hint goes over that
+          element: btnRef?.isConnected ? btnRef : copyLinkRef,
           managers
         }
       });
@@ -310,7 +360,8 @@ export default async function showForwardPopup(
       const isSavedMessagesNoText = chosen.length === 1 &&
         chosen[0].peerId === rootScope.myId &&
         !starsState.store.messageLength;
-      const openChat = chosen.length === 1 && !finalizingThroughButton && !isSavedMessagesNoText;
+      // * a story has no composer to wait in: it goes at once, as it did from a single pick
+      const openChat = !story && chosen.length === 1 && !finalizingThroughButton && !isSavedMessagesNoText;
       for(const item of chosen) {
         const success = await processSingle(
           item,
@@ -323,10 +374,9 @@ export default async function showForwardPopup(
         }
       }
 
+      let langPackKey: LangPackKey, langPackArguments: FormatterArguments;
       if(sentToPeerIds.size === 1 && [...sentToPeerIds.values()][0] === rootScope.myId) {
-        toastNew({
-          langPackKey: messageCount > 1 ? 'FwdMessagesToSavedMessages' : 'FwdMessageToSavedMessages'
-        });
+        langPackKey = story ? 'StorySharedToSavedMessages' : messageCount > 1 ? 'FwdMessagesToSavedMessages' : 'FwdMessageToSavedMessages';
       } else if(sentToPeerIds.size) {
         const peerTitles = sentToPeerIds.size <= 3 ? await Promise.all(Array.from(sentToPeerIds).map((peerId) => {
           return wrapPeerTitle({peerId, dialog: true});
@@ -337,10 +387,14 @@ export default async function showForwardPopup(
           b.append(element);
           return b;
         });
-        toastNew({
-          langPackKey: messageCount === 1 ? 'FwdMessageTo' : 'FwdMessagesTo',
-          langPackArguments: peerTitles.length ? [join(boldPeerTitles)] : [i18n('FwdMessagesToChats', [sentToPeerIds.size])]
-        });
+        langPackKey = story ? 'StorySharedTo' : messageCount === 1 ? 'FwdMessageTo' : 'FwdMessagesTo';
+        langPackArguments = peerTitles.length ? [join(boldPeerTitles)] : [i18n('FwdMessagesToChats', [sentToPeerIds.size])];
+      }
+
+      if(langPackKey && story?.onSent) {
+        story.onSent(i18n(langPackKey, langPackArguments));
+      } else if(langPackKey) {
+        toastNew({langPackKey, langPackArguments});
       }
 
       // * deselect failed
@@ -351,7 +405,7 @@ export default async function showForwardPopup(
     };
   }
 
-  let btnRef: HTMLElement, inputField: InputFieldAnimated;
+  let btnRef: HTMLElement, copyLinkRef: HTMLElement, inputField: InputFieldAnimated;
   handle = showPickUserPopup({
     peerType: ['dialogs', 'contacts'],
     onSelect,
@@ -366,7 +420,12 @@ export default async function showForwardPopup(
     chatRightsActions,
     selfPresence: 'ChatYourSelf',
     useTopics: !noTopics,
-    titleLangKey: 'ShareWith',
+    ...(videoTimestamp !== undefined ? {
+      titleLangKey: 'ShareAtTimeWith',
+      titleLangArgs: [toHHMMSS(videoTimestamp)]
+    } : {
+      titleLangKey: 'ShareWith'
+    }),
     showTopPeers: true,
     ...(useIsFrozen() && {
       getMoreCustom: async() => {
@@ -410,7 +469,7 @@ export default async function showForwardPopup(
                 />
               }
             >
-              <PopupElement.FooterButton callback={handleCopyLink}>
+              <PopupElement.FooterButton ref={(ref) => copyLinkRef = ref} callback={handleCopyLink}>
                 {i18n('CopyLink')}
               </PopupElement.FooterButton>
             </Show>

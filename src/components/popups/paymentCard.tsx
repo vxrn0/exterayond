@@ -2,10 +2,13 @@ import PopupElement, {createPopup} from '@components/popups/indexTsx';
 import cardFormattingPatterns from '@helpers/cards/cardFormattingPatterns';
 import {detectUnifiedCardBrand} from '@helpers/cards/cardBrands';
 import formatInputValueByPattern from '@helpers/cards/formatInputValueByPattern';
+import getSmartGlocalTokenizeUrl from '@helpers/cards/getSmartGlocalTokenizeUrl';
 import {validateAnyIncomplete, validateCardExpiry, validateCardNumber} from '@helpers/cards/validateCard';
 import placeCaretAtEnd from '@helpers/dom/placeCaretAtEnd';
 import {renderImageFromUrlPromise} from '@helpers/dom/renderImageFromUrl';
 import noop from '@helpers/noop';
+import isObject from '@helpers/object/isObject';
+import limitSymbols from '@helpers/string/limitSymbols';
 import {PaymentFormMethod, PaymentsPaymentForm, User} from '@layer';
 import {LangPackKey, _i18n} from '@lib/langPack';
 import confirmationPopup from '@components/confirmationPopup';
@@ -17,7 +20,9 @@ import {PasswordInputHelpers} from '@components/passwordInputField';
 import Section from '@components/section';
 import TelegramWebView from '@components/telegramWebView';
 import {formatPhoneNumber} from '@helpers/formatPhoneNumber';
+import makeError from '@helpers/makeError';
 import PaymentSaveInformationRow from '@components/popups/paymentSaveInformationRow';
+import {toast, toastNew} from '@components/toast';
 
 export type PaymentCardDetails = {
   cardNumber: string;
@@ -221,6 +226,9 @@ import {Component, createSignal, onCleanup, onMount, Show} from 'solid-js';
 import {Dynamic} from 'solid-js/web';
 import rootScope from '@lib/rootScope';
 
+// * longer than any payment method's name
+const PAGE_TITLE_MAX_LENGTH = 64;
+
 const NATIVE_SUPPORTED = (paymentForm: PaymentsPaymentForm.paymentsPaymentForm, method?: PaymentFormMethod) =>
   SUPPORTED_NATIVE_PROVIDERS.has(paymentForm.native_provider as PaymentsNativeProvider) && !method;
 
@@ -229,7 +237,8 @@ export default function showPaymentCardPopup(options: {
   user: User.user,
   savedCard?: PaymentCardDetails,
   method?: PaymentFormMethod,
-  onFinish?: (obj: {token: any, card: PaymentCardDetailsResult}) => void
+  /** `fromPage`: the provider's page answered, at a moment of its own choosing rather than on a press of a button here */
+  onFinish?: (obj: {token: any, card: PaymentCardDetailsResult, fromPage?: boolean}) => void
 }) {
   const {paymentForm, user, savedCard, method} = options;
   const [show, setShow] = createSignal(false);
@@ -239,6 +248,12 @@ export default function showPaymentCardPopup(options: {
   let onPay: () => Promise<void>;
   // Whichever branch below applies defines the body; the popup instantiates it under its own owner.
   let Content: Component;
+  // * the card number, unless the saved card fills it in
+  let focusField: HTMLElement;
+
+  // * an answer that comes to a closed popup — a card tokenized, a provider's page submitting — is not the user's
+  // * choice any more: closing it is how they take it back
+  let closed = false;
 
   let telegramWebView: TelegramWebView;
   if(!isNative) {
@@ -247,10 +262,18 @@ export default function showPaymentCardPopup(options: {
     });
 
     telegramWebView.addEventListener('payment_form_submit', (data) => {
-      const cardOut = {title: data.title, save: false} as any as PaymentCardDetails;
+      // * the page's own JSON: the method is shown by its title on one line, so credentials with no title to
+      // * show for them do not become the method, and a title is never longer than a method's name
+      const title = typeof(data?.title) === 'string' ? limitSymbols(data.title, PAGE_TITLE_MAX_LENGTH) : '';
+      if(closed || !title || !isObject(data.credentials)) {
+        return;
+      }
+
+      const cardOut = {title, save: false} as any as PaymentCardDetails;
       options.onFinish?.({
         token: data.credentials,
-        card: cardOut
+        card: cardOut,
+        fromPage: true
       });
 
       setShow(false);
@@ -479,30 +502,68 @@ export default function showPaymentCardPopup(options: {
         save: savePaymentInformation
       };
 
+      // The provider's answer, or nothing when it could not be reached: the popup stays open either way.
+      const tokenize = async(url: string, init: RequestInit): Promise<any> => {
+        try {
+          const response = await fetch(url, init);
+          return await response.json();
+        } catch(err) {
+          toastNew({langPackKey: 'PaymentConnectionFailed'});
+          throw err;
+        }
+      };
+
       const nativeProvider: PaymentsNativeProvider = paymentForm.native_provider as any;
       let out: PaymentsCredentialsToken;
       if(nativeProvider === 'stripe') {
-        const url = new URL('https://api.stripe.com/v1/tokens');
-        url.search = new URLSearchParams({
-          'card[number]': data.cardNumber,
-          'card[exp_month]': data.expiryMonth,
-          'card[exp_year]': data.expiryYear,
-          'card[cvc]': data.cvc,
-          'card[address_zip]': data.zip,
-          'card[address_country]': data.country,
-          'card[name]': data.cardholderName
-        }).toString();
+        // The card goes in the body: a query string is what servers and proxies on the way log.
+        // A field the provider did not ask for is left out rather than sent as 'undefined'.
+        const body = new URLSearchParams();
+        for(const [key, value] of [
+          ['number', data.cardNumber],
+          ['exp_month', data.expiryMonth],
+          ['exp_year', data.expiryYear],
+          ['cvc', data.cvc],
+          ['address_zip', data.zip],
+          // Stripe takes the country's code, the field shows its name
+          ['address_country', countryInputField?.getSelected().country?.iso2 || data.country],
+          ['name', data.cardholderName]
+        ] as const) {
+          if(value) body.append(`card[${key}]`, value);
+        }
 
-        const response = await fetch(url.toString(), {
+        const json: Partial<{
+          id: string,
+          error: {type: string, code?: string, message?: string}
+        }> = await tokenize('https://api.stripe.com/v1/tokens', {
           method: 'POST',
           credentials: 'same-origin',
           headers: {
             'Content-Type': 'application/x-www-form-urlencoded',
             'Authorization': `Bearer ${nativeParams.publishable_key}`
-          }
+          },
+          body
         });
 
-        out = await response.json();
+        if(!json.id) {
+          // a card Stripe refused points at its field; the reason is Stripe's own words, meant for the payer
+          const {type, code, message} = json.error || {} as typeof json.error;
+          const field = ({
+            invalid_number: cardInputField,
+            incorrect_number: cardInputField,
+            invalid_expiry_month: expireInputField,
+            invalid_expiry_year: expireInputField,
+            expired_card: expireInputField,
+            invalid_cvc: cvcInputField,
+            incorrect_cvc: cvcInputField
+          } as {[code: string]: InputFieldCorrected})[code];
+          field?.setError(field === cardInputField ? 'PaymentCard.Error.Invalid' : undefined);
+          if(type === 'card_error' && message) toast(message);
+          else toastNew({langPackKey: 'Error.AnError'});
+          throw makeError(undefined, `stripe: ${code || type}`);
+        }
+
+        out = {type: 'card', id: json.id};
       } else if(nativeProvider === 'smartglocal') {
         const params = {
           card: {
@@ -513,28 +574,7 @@ export default function showPaymentCardPopup(options: {
           }
         };
 
-        let url = /* DEBUG_PAYMENT_SMART_GLOCAL */false ?
-          'https://tgb-playground.smart-glocal.com/cds/v1/tokenize/card' :
-          'https://tgb.smart-glocal.com/cds/v1/tokenize/card';
-
-        const nativeTokenizeUrl = nativeParams.tokenize_url;
-        if(typeof(nativeTokenizeUrl) === 'string' &&
-            nativeTokenizeUrl.startsWith('https://') &&
-            nativeTokenizeUrl.endsWith('.smart-glocal.com/cds/v1/tokenize/card')) {
-          url = nativeTokenizeUrl;
-        }
-
-        const response = await fetch(url, {
-          method: 'POST',
-          headers: {
-            'Accept': 'application/json',
-            'Content-Type': 'application/json',
-            'X-PUBLIC-TOKEN': nativeParams.public_token
-          },
-          body: JSON.stringify(params)
-        });
-
-        const json: { // smartglocal
+        const json: Partial<{
           data: {
             info: {
               card_network: string,
@@ -544,9 +584,27 @@ export default function showPaymentCardPopup(options: {
             token: string
           },
           status: 'ok'
-        } = await response.json();
+        }> = await tokenize(getSmartGlocalTokenizeUrl(nativeParams.tokenize_url, paymentForm.invoice.pFlags.test), {
+          method: 'POST',
+          headers: {
+            'Accept': 'application/json',
+            'Content-Type': 'application/json',
+            'X-PUBLIC-TOKEN': nativeParams.public_token
+          },
+          body: JSON.stringify(params)
+        });
 
-        out = {type: 'card', token: json.data.token}
+        const token = json.status === 'ok' && json.data?.token;
+        if(!token) {
+          toastNew({langPackKey: 'Error.AnError'});
+          throw makeError(undefined, 'smartglocal: no token');
+        }
+
+        out = {type: 'card', token};
+      }
+
+      if(closed) {
+        return;
       }
 
       options.onFinish?.({token: out, card: data});
@@ -576,7 +634,7 @@ export default function showPaymentCardPopup(options: {
     setShow(true);
 
     if(!cardInputField.validateNew(undefined, undefined, true)) {
-      placeCaretAtEnd(cardInputField.input);
+      focusField = cardInputField.input;
     }
   }
 
@@ -589,6 +647,8 @@ export default function showPaymentCardPopup(options: {
         class="popup-payment popup-payment-card"
         closable
         show={show()}
+        initialFocus={() => focusField}
+        onClose={() => closed = true}
       >
         <PopupElement.Header>
           <PopupElement.CloseButton />

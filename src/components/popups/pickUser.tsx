@@ -1,7 +1,6 @@
-import IS_TOUCH_SUPPORTED from '@environment/touchSupport';
 import AppSelectPeers, {SelectSearchPeerType} from '@components/appSelectPeers';
 import PopupElement, {createPopup, PopupContext, PopupContextValue} from '@components/popups/indexTsx';
-import I18n, {LangPackKey, i18n} from '@lib/langPack';
+import I18n, {FormatterArguments, LangPackKey, i18n} from '@lib/langPack';
 import {Modify} from '@types';
 import {IsPeerType} from '@appManagers/appPeersManager';
 import TransitionSlider from '@components/transition';
@@ -48,12 +47,14 @@ type PopupPickUserSelectedItem = {
 
 export type PopupPickUserOptions = Modify<ConstructorParameters<typeof AppSelectPeers>[0], {
   appendTo?: never,
-  managers?: never,
+  /** the popup's own managers - a call's, of the account it is on; else the account it opens on */
+  managers?: AppManagers,
   onSelect?: (chosen: PopupPickUserSelectedItem[]) => Promise<void> | void,
   onClose?: () => void,
   onCloseAfterTimeout?: () => void,
   middleware?: never,
   titleLangKey: LangPackKey,
+  titleLangArgs?: FormatterArguments,
   initial?: PeerId[],
   prependPeerIds?: PeerId[],
   useTopics?: boolean,
@@ -178,8 +179,11 @@ export default function showPickUserPopup(options: PopupPickUserOptions) {
       key
     };
 
-    if(adding) selected.push(item);
-    else findAndSplice(selected, (item) => item.key === key);
+    // * one item for a chat, as its list has one tick: a list a selection is handed to (a forum's topics, and back)
+    // * reports every chat of it as added
+    if(adding) {
+      if(!selected.some((item) => item.key === key)) selected.push(item);
+    } else findAndSplice(selected, (item) => item.key === key);
 
     if((sel.multiSelect === 'enabled' && selected.length) || !selected.length) {
       return;
@@ -498,10 +502,6 @@ export default function showPickUserPopup(options: PopupPickUserOptions) {
       onFirstRender: () => {
         setShow(true);
         selector.checkForTriggers();
-
-        if(!IS_TOUCH_SUPPORTED && selector.inputSearch) {
-          selector.inputSearch.input.focus();
-        }
       },
       noPlaceholder: true,
       rippleEnabled: false,
@@ -522,10 +522,13 @@ export default function showPickUserPopup(options: PopupPickUserOptions) {
         className: 'popup-forward-top-peers collapsable',
         modifyPeers: (peers) => {
           findAndSplice(peers, (peer) => peer.id === rootScope.myId);
-          peers.unshift({
-            id: rootScope.myId,
-            rating: 0
-          });
+          // * Saved Messages leads the strip, unless the picker leaves it out as its list does
+          if(!options.exceptSelf) {
+            peers.unshift({
+              id: rootScope.myId,
+              rating: 0
+            });
+          }
           return peers;
         }
       });
@@ -604,7 +607,8 @@ export default function showPickUserPopup(options: PopupPickUserOptions) {
   createPopup(() => {
     return (
       <PopupElement
-        class="popup-forward"
+        class="popup-forward selector-picker"
+        managers={options.managers}
         containerClass={options.autoHeight ? 'popup-forward-auto-height' : undefined}
         containerProps={options.containerProps}
         closable
@@ -618,13 +622,14 @@ export default function showPickUserPopup(options: PopupPickUserOptions) {
           options.onCloseAfterTimeout?.();
         }}
         btnConfirmOnEnter={options.btnConfirmOnEnter}
+        initialFocus={() => selector?.inputSearch?.input}
       >
         <PopupElement.Header>
           <PopupElement.CloseButton
             canGoBack={canGoBack()}
             onBackClick={onBackClick}
           />
-          <PopupElement.Title title={options.titleLangKey} />
+          <PopupElement.Title title={options.titleLangArgs ? i18n(options.titleLangKey, options.titleLangArgs) : options.titleLangKey} />
           {/* 'hidden' is the only mode where multiselect is available but off — 'disabled' has none
               to offer and 'enabled' is already selecting, so the button belongs to that state alone */}
           <Show when={multiSelectMode() === 'hidden'}>
@@ -756,27 +761,34 @@ export async function showPickUser3Popup(
 export function createCopyLinkFooter(options: {
   confirmLangKey: LangPackKey,
   copy: () => void,
-  confirm: () => void
+  confirm: () => void,
+  /** What the button says while it copies — `CopyLink` when omitted. */
+  copyLangKey?: () => LangPackKey,
+  /** A choice about the link that stands above the button (`popup-forward-footer-option`). */
+  option?: () => JSX.Element
 }): Pick<PopupPickUserOptions, 'footer' | 'onChange'> {
   const [selectedCount, setSelectedCount] = createSignal(0);
 
   return {
     onChange: (length) => setSelectedCount(length),
     footer: () => (
-      <PopupElement.FooterButton
-        confirm
-        langKey={selectedCount() ? options.confirmLangKey : 'CopyLink'}
-        callback={() => {
-          if(selectedCount()) {
-            options.confirm();
-            return;
-          }
+      <>
+        {options.option?.()}
+        <PopupElement.FooterButton
+          confirm
+          langKey={selectedCount() ? options.confirmLangKey : (options.copyLangKey?.() ?? 'CopyLink')}
+          callback={() => {
+            if(selectedCount()) {
+              options.confirm();
+              return;
+            }
 
-          options.copy();
-          // Copying is not done with the picker — a recipient may still follow.
-          return false;
-        }}
-      />
+            options.copy();
+            // Copying is not done with the picker — a recipient may still follow.
+            return false;
+          }}
+        />
+      </>
     )
   };
 }
@@ -786,6 +798,8 @@ export function showSharingPickerPopup(options: {
   chatRightsActions?: PopupPickUserOptions['chatRightsActions'],
   excludeMonoforums?: PopupPickUserOptions['excludeMonoforums'],
   excludeBotforums?: PopupPickUserOptions['excludeBotforums'],
+  exceptSelf?: PopupPickUserOptions['exceptSelf'],
+  useTopics?: PopupPickUserOptions['useTopics'],
   placeholder?: LangPackKey,
   selfPresence?: LangPackKey,
   // Multi-select toggle for the picker. `true` ⇒ checkboxes, user confirms a
