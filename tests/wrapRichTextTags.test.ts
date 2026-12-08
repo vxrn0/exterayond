@@ -1,3 +1,4 @@
+import '@tests/mocks/richTextDom';
 import {describe, expect, test, vi} from 'vitest';
 import {MessageEntity} from '@layer';
 import {getMiddleware} from '@helpers/middleware';
@@ -13,23 +14,6 @@ vi.mock('@/codeLanguages', () => ({
   highlightCode: codeMocks.highlightCode
 }));
 
-vi.hoisted(() => {
-  class IntersectionObserverMock {
-    public observe() {}
-    public unobserve() {}
-    public disconnect() {}
-    public takeRecords(): IntersectionObserverEntry[] { return []; }
-  }
-
-  Object.defineProperty(globalThis, 'IntersectionObserver', {
-    configurable: true,
-    value: IntersectionObserverMock
-  });
-
-  HTMLCanvasElement.prototype.toDataURL = () => 'data:image/png;base64,';
-  Object.defineProperty(globalThis, 'Worker', {configurable: true, writable: true, value: class Worker {}});
-  Object.defineProperty(globalThis, 'CSS', {configurable: true, value: {supports: () => true}});
-});
 
 function wrapTag(text: string, type: 'messageEntityHashtag' | 'messageEntityCashtag') {
   const entities: MessageEntity[] = [{_: type, offset: 0, length: text.length}];
@@ -84,13 +68,13 @@ describe('wrapRichText tags', () => {
 
 
 describe('wrapRichText blockquote line boundaries', () => {
-  test.each([false, true])('replaces the separators around the middle quote (draft=%s)', (wrappingDraft) => {
+  test.each([false, true])('keeps the line break before the middle quote only in a message (draft=%s)', (wrappingDraft) => {
     const fragment = wrapRichText('123123\n123123\n123123', {wrappingDraft, entities: [
       {_: 'messageEntityLinebreak', offset: 6, length: 1},
       {_: 'messageEntityBlockquote', pFlags: {}, offset: 7, length: 6},
       {_: 'messageEntityLinebreak', offset: 13, length: 1}
     ]});
-    expect(fragment.firstChild?.textContent).toBe('123123');
+    expect(fragment.firstChild?.textContent).toBe(wrappingDraft ? '123123' : '123123\n');
     expect(fragment.lastChild?.textContent).toBe('123123');
     expect(fragment.querySelector(wrappingDraft ? '[data-markup="markup-quote"]' : 'blockquote')?.textContent).toBe('123123');
   });
@@ -114,7 +98,19 @@ describe('wrapRichText blockquote line boundaries', () => {
       {_: 'messageEntityLinebreak', offset: 12, length: 1},
       {_: 'messageEntityLinebreak', offset: 13, length: 1}
     ]});
-    expect([...fragment.childNodes].filter(node => node.nodeType === Node.TEXT_NODE).map(node => node.textContent).join('')).toBe('first\n\nlast');
+    expect([...fragment.childNodes].filter(node => node.nodeType === Node.TEXT_NODE).map(node => node.textContent).join('')).toBe('first\n\n\nlast');
+  });
+});
+
+describe('wrapRichText quotes', () => {
+  test('draws a collapsed quote in full for a text that has no middleware', () => {
+    const text = 'quoted text';
+    const entities: MessageEntity[] = [{_: 'messageEntityBlockquote', offset: 0, length: text.length, pFlags: {collapsed: true}}];
+
+    let wrapped: ReturnType<typeof wrapRichText>;
+    expect(() => wrapped = wrapRichText(text, {entities})).not.toThrow();
+    expect(wrapped.querySelector('blockquote.quote-block')?.textContent).toBe(text);
+    expect(wrapped.querySelector('.quote-like-collapse')).toBeNull();
   });
 });
 

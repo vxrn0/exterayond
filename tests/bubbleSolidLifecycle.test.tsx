@@ -1,10 +1,12 @@
-import {loadChatBubbles, LOAD_CHAT_BUBBLES_TIMEOUT} from '@tests/helpers/chatBubbles';
+import {loadChatBubbles, LOAD_CHAT_BUBBLES_TIMEOUT, makeHiddenLinksRefreshHarness} from '@tests/helpers/chatBubbles';
 import type {Message, PeerSettings} from '@layer';
 import '@helpers/peerIdPolyfill';
 import {getMiddleware} from '@helpers/middleware';
+import ListenerSetter from '@helpers/listenerSetter';
 import {render} from 'solid-js/web';
 import ejectBubble from '@components/chat/bubbles/ejectBubble';
 import {markMessageLinkEntity} from '@lib/richTextProcessor/filterDisabledEntities';
+import {makeFullMid} from '@appManagers/utils/messages/fullMid';
 
 let ChatBubbles: typeof import('@components/chat/bubbles').default;
 let BubbleGroups: typeof import('@components/chat/bubbleGroups').default;
@@ -36,6 +38,8 @@ afterEach(() => {
 });
 
 const peerId = 10 as PeerId;
+// * a sender the chat still offers to report: the links of its messages are held back
+const REPORT_SPAM_SETTINGS = {_: 'peerSettings', pFlags: {report_spam: true}} as PeerSettings;
 
 function message(): Message.message {
   return {
@@ -642,6 +646,35 @@ test('fully regroups the live source when message_sent cancels a structural cand
   expect(harness.bubblesToReplace.size).toBe(0);
 
   ejectBubble(oldBubble);
+});
+
+test('the sending of an album leaves its caption to the message that has it', () => {
+  // * an album forwarded from a channel: the caption is the second message's, and every message's
+  // * message_sent gives the bubble's bodies their server identity, in the album's order
+  const albumMessage = (mid: number, text = ''): Message.message => ({...message(), id: mid, mid, grouped_id: '1', message: text});
+  const tempIds = [99.0001, 99.0002, 99.0003];
+  const sent = [100, 101, 102].map((mid, i) => albumMessage(mid, i === 1 ? 'caption' : ''));
+  const bubble = document.createElement('div');
+  const update = vi.fn();
+  const entry = {bubble, controller: {update}, message: albumMessage(tempIds[1], 'caption'), revision: 1, structure: {}, ownsTime: false};
+  const harness = Object.assign(Object.create(ChatBubbles.prototype), {
+    solidMessageBodies: new Map([[bubble, new Map([[tempIds[1], entry]])]]),
+    modifyBubble: (callback: () => void) => callback()
+  }) as any;
+
+  tempIds.forEach((tempId, i) => harness.updateSolidMessageBodyIdentity(bubble, sent[i], tempId));
+
+  expect(entry.message).toBe(sent[1]);
+  expect([...harness.solidMessageBodies.get(bubble).entries()]).toEqual([[101, entry]]);
+  expect(update).toHaveBeenCalledOnce();
+  expect(update.mock.calls[0][0].text.text).toBe('caption');
+
+  // * the only body of a bubble of one message is its own, whatever it is known by
+  const single = {...message(), mid: 103};
+  const singleEntry = {...entry, message: {...message(), mid: 98}};
+  harness.solidMessageBodies.set(bubble, new Map([[98, singleEntry]]));
+  harness.updateSolidMessageBodyIdentity(bubble, single, 97);
+  expect(singleEntry.message).toBe(single);
 });
 
 test('preserves an unsupported source shell and retries it after a cancelled replacement batch', async() => {
@@ -1450,6 +1483,37 @@ test('guards a delayed legacy replacement immediately without owning inert state
   expect(bubble.inert).toBe(true);
 });
 
+test('takes no press of a pending bubble\'s buttons, on mousedown either (a touch device presses there)', () => {
+  const container = document.createElement('div');
+  const bubble = document.createElement('div');
+  const button = document.createElement('button');
+  button.classList.add('reply-markup-button');
+  bubble.append(button);
+  container.append(bubble);
+  document.body.append(container);
+
+  const listenerSetter = new ListenerSetter();
+  const harness = Object.assign(Object.create(ChatBubbles.prototype), {
+    container,
+    listenerSetter,
+    chat: {isPreview: true}
+  }) as any;
+  harness.attachContainerListeners();
+
+  const pressed = vi.fn();
+  button.addEventListener('mousedown', pressed);
+  button.addEventListener('click', pressed);
+
+  setBubbleHiddenLinksPending(bubble, true);
+  expect(button.dispatchEvent(new MouseEvent('mousedown', {bubbles: true, cancelable: true}))).toBe(false);
+  expect(pressed).not.toHaveBeenCalled();
+
+  setBubbleHiddenLinksPending(bubble, false);
+  expect(button.dispatchEvent(new MouseEvent('mousedown', {bubbles: true, cancelable: true}))).toBe(true);
+  expect(pressed).toHaveBeenCalledOnce();
+  listenerSetter.removeAll();
+});
+
 test('guards the ultimate visible source while a hidden-link candidate is still staging', () => {
   const currentMessage = {...message(), message: 'https://example.com'};
   const source = document.createElement('div');
@@ -1459,29 +1523,19 @@ test('guards the ultimate visible source while a hidden-link candidate is still 
   source.append(anchor);
   candidate.dataset.hiddenLinks = '1';
   document.body.append(source);
-  const bubbles: Record<string, HTMLElement> = {'10_100': candidate};
-  const safeRenderMessage = vi.fn();
-  const harness = Object.assign(Object.create(ChatBubbles.prototype), {
-    peerSettings: {
-      _: 'peerSettings',
-      pFlags: {report_spam: true}
-    },
-    bubbles,
-    bubblesToReplace: new Map([[candidate, {
-      source,
-      fullMid: '10_100',
-      rollbackFullMidBubble: source,
-      previousFullMidSkipped: false
-    }]]),
-    hiddenLinksPendingBubbles: new Set<HTMLElement>(),
-    solidMessageBodies: new Map(),
-    bubbleGroups: {getItemByBubble: () => ({message: currentMessage})},
-    chat: {peerId, getMessageByPeer: () => currentMessage},
-    getRenderedHistory: () => ['10_100'],
-    getBubble: (fullMid: string) => bubbles[fullMid],
-    shouldForceHideNonContactLinks: () => false,
-    safeRenderMessage
-  }) as any;
+  const {harness, safeRenderMessage} = makeHiddenLinksRefreshHarness(ChatBubbles, {
+    message: currentMessage,
+    bubble: candidate,
+    peerSettings: REPORT_SPAM_SETTINGS,
+    fields: {
+      bubblesToReplace: new Map([[candidate, {
+        source,
+        fullMid: makeFullMid(currentMessage),
+        rollbackFullMidBubble: source,
+        previousFullMidSkipped: false
+      }]])
+    }
+  });
 
   source.addEventListener('click', cancelPendingHiddenLinksEvent, {capture: true});
   harness.refreshHiddenLinks(true);
@@ -1506,23 +1560,11 @@ test('keeps the old legacy bubble inert while its async replacement is delayed',
   } as Message.message;
   const bubble = document.createElement('div');
   document.body.append(bubble);
-  const replacement = new Promise(() => {});
-  const safeRenderMessage = vi.fn(() => replacement);
-  const harness = Object.assign(Object.create(ChatBubbles.prototype), {
-    peerSettings: {
-      _: 'peerSettings',
-      pFlags: {report_spam: true}
-    },
-    bubblesToReplace: new Map(),
-    hiddenLinksPendingBubbles: new Set<HTMLElement>(),
-    solidMessageBodies: new Map(),
-    bubbleGroups: {getItemByBubble: () => ({message})},
-    chat: {peerId, getMessageByPeer: () => message},
-    getRenderedHistory: () => ['10_100'],
-    getBubble: () => bubble,
-    shouldForceHideNonContactLinks: () => false,
-    safeRenderMessage
-  }) as any;
+  const {harness, safeRenderMessage} = makeHiddenLinksRefreshHarness(ChatBubbles, {
+    message,
+    bubble,
+    peerSettings: REPORT_SPAM_SETTINGS
+  });
 
   harness.refreshHiddenLinks(true);
   expect(safeRenderMessage).toHaveBeenCalledOnce();
@@ -1549,26 +1591,19 @@ test('does not rerender an already hidden replacement after the pending batch se
   let currentBubble = oldBubble;
   let resolvePendingRender: () => void;
   const messagesQueuePromise = new Promise<void>((resolve) => resolvePendingRender = resolve);
-  const safeRenderMessage = vi.fn(() => {
-    currentBubble = replacementBubble;
-    return Promise.resolve({bubble: replacementBubble});
+  const {harness, safeRenderMessage} = makeHiddenLinksRefreshHarness(ChatBubbles, {
+    message: currentMessage,
+    bubble: oldBubble,
+    peerSettings: REPORT_SPAM_SETTINGS,
+    fields: {
+      batchProcessor: {queuePromise: messagesQueuePromise},
+      getBubble: () => currentBubble,
+      safeRenderMessage: vi.fn(() => {
+        currentBubble = replacementBubble;
+        return Promise.resolve({bubble: replacementBubble});
+      })
+    }
   });
-  const harness = Object.assign(Object.create(ChatBubbles.prototype), {
-    peerSettings: {
-      _: 'peerSettings',
-      pFlags: {report_spam: true}
-    },
-    batchProcessor: {queuePromise: messagesQueuePromise},
-    bubblesToReplace: new Map(),
-    hiddenLinksPendingBubbles: new Set<HTMLElement>(),
-    solidMessageBodies: new Map(),
-    bubbleGroups: {getItemByBubble: () => ({message: currentMessage})},
-    chat: {peerId, isBot: false, getMessageByPeer: () => currentMessage},
-    getRenderedHistory: () => ['10_100'],
-    getBubble: () => currentBubble,
-    shouldForceHideNonContactLinks: () => false,
-    safeRenderMessage
-  }) as any;
 
   harness.handleMessageLinkPolicyChange(false, true);
   await Promise.resolve();
@@ -1599,23 +1634,16 @@ test.each(['cancelled', 'rejected'] as const)(
     bubble.append(anchor, phone, botCommand, timestamp, plainControl);
     document.body.append(bubble);
     bubble.inert = false;
-    const harness = Object.assign(Object.create(ChatBubbles.prototype), {
-      peerSettings: {
-        _: 'peerSettings',
-        pFlags: {report_spam: true}
-      },
-      bubblesToReplace: new Map(),
-      hiddenLinksPendingBubbles: new Set<HTMLElement>(),
-      solidMessageBodies: new Map(),
-      bubbleGroups: {getItemByBubble: () => ({message: currentMessage})},
-      chat: {peerId, getMessageByPeer: () => currentMessage},
-      getRenderedHistory: () => ['10_100'],
-      getBubble: () => bubble,
-      shouldForceHideNonContactLinks: () => false,
-      safeRenderMessage: vi.fn(() => outcome === 'cancelled' ?
-        Promise.resolve(undefined) :
-        Promise.reject(new Error('render failed')))
-    }) as any;
+    const {harness} = makeHiddenLinksRefreshHarness(ChatBubbles, {
+      message: currentMessage,
+      bubble,
+      peerSettings: REPORT_SPAM_SETTINGS,
+      fields: {
+        safeRenderMessage: vi.fn(() => outcome === 'cancelled' ?
+          Promise.resolve(undefined) :
+          Promise.reject(new Error('render failed')))
+      }
+    });
     const plainControlClick = vi.fn();
     const plainControlContextMenu = vi.fn();
     plainControl.addEventListener('click', plainControlClick);
@@ -1640,10 +1668,7 @@ test.each(['cancelled', 'rejected'] as const)(
 );
 
 test('preserves same-peer policy and drops it for another peer', () => {
-  const peerSettings = {
-    _: 'peerSettings',
-    pFlags: {report_spam: true}
-  } as PeerSettings;
+  const peerSettings = REPORT_SPAM_SETTINGS;
   const testPeerNonContactState = {userId: 1 as UserId, isNonContact: true};
 
   expect(retainMessageLinkPolicyOnCleanup(
@@ -1660,10 +1685,7 @@ test('preserves same-peer policy and drops it for another peer', () => {
 
 test('keeps retained chat generations on their captured link policy after a peer switch', () => {
   const trustedPeerId = 11 as PeerId;
-  const suspiciousSettings = {
-    _: 'peerSettings',
-    pFlags: {report_spam: true}
-  } as PeerSettings;
+  const suspiciousSettings = REPORT_SPAM_SETTINGS;
   const oldPolicy = {
     peerId,
     peerSettings: suspiciousSettings,

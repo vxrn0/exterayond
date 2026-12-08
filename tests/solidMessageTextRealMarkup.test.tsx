@@ -1,8 +1,9 @@
 import {describe, expect, test} from 'vitest';
-import type {TextWithEntities} from '@layer';
+import type {MessageEntity, TextWithEntities} from '@layer';
 import type {SolidInlineText as SolidInlineTextType} from '@components/chat/bubbleParts/solidMessageText';
 import {batch, createSignal} from 'solid-js';
 import {render} from 'solid-js/web';
+import wrapMessageEntities from '@lib/richTextProcessor/wrapMessageEntities';
 
 /**
  * The incremental renderer in `solidMessageText` reaches into the DOM that
@@ -25,7 +26,6 @@ beforeAll(async() => {
     unobserve() {}
     disconnect() {}
   });
-  vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue('data:image/webp;base64,');
   vi.doMock('@lib/customEmoji/element', () => ({
     default: {create: () => document.createElement('span')}
   }));
@@ -273,7 +273,7 @@ describe('solid message text against the real wrapRichText markup', () => {
 });
 
 
-test.each([false, true])('renders the supplied middle quote without separator text (streaming=%s)', (streaming) => {
+test.each([false, true])('keeps the separator before the supplied middle quote (streaming=%s)', (streaming) => {
   const source = textWithEntities('123123\n123123\n123123', [
     {_: 'messageEntityLinebreak', offset: 6, length: 1},
     {_: 'messageEntityBlockquote', pFlags: {}, offset: 7, length: 6},
@@ -282,9 +282,120 @@ test.each([false, true])('renders the supplied middle quote without separator te
   const harness = mount(source, streaming ? 1 : source.text.length);
   if(streaming) for(let visible = 2; visible <= source.text.length; ++visible) harness.setVisible(visible);
   harness.setPhase('final');
-  expect(harness.root.firstChild?.textContent).toBe('123123');
   expect(harness.root.querySelector('blockquote')?.textContent).toBe('123123');
   expect(harness.root.lastChild?.textContent).toBe('123123');
-  expect(harness.root.textContent).toBe('123123123123123123');
+  expect(harness.root.textContent).toBe('123123\n123123123123');
   harness.dispose();
+});
+
+// wrapRichText draws a quote's closing line break only while no text follows the quote
+describe('a streamed quote that closes with a line break draws as a fresh one', () => {
+  const message = (text: string, entities: TextWithEntities['entities']) =>
+    textWithEntities(text, wrapMessageEntities(text, entities).totalEntities);
+  const quote = (offset: number, length: number, collapsed?: true): MessageEntity =>
+    ({_: 'messageEntityBlockquote', pFlags: collapsed ? {collapsed} : {}, offset, length});
+  const spoiler = (offset: number, length: number): MessageEntity => ({_: 'messageEntitySpoiler', offset, length});
+
+  const draw = (source: TextWithEntities, streaming: boolean) => {
+    const harness = mount(source, streaming ? 1 : source.text.length);
+    if(streaming) for(let visible = 2; visible <= source.text.length; ++visible) harness.setVisible(visible);
+    harness.setPhase('final');
+    const drawn = {
+      text: harness.root.textContent,
+      quotes: Array.from(harness.root.querySelectorAll('blockquote'), (element) => element.textContent)
+    };
+    harness.dispose();
+    return drawn;
+  };
+
+  test.each<[string, TextWithEntities]>([
+    ['with a blank line', message('a\nquote\n\n\nz', [quote(2, 7)])],
+    ['with text right after it', message('a\nquote\nz', [quote(2, 6)])],
+    ['in a spoiler over the whole text', message('a\nquote\n\n\nz', [spoiler(0, 11), quote(2, 7)])],
+    ['at the start of a spoiler', message('quote\n\n\nz', [spoiler(0, 9), quote(0, 7)])],
+    ['under a spoiler of its own', message('a\nquote\n\nz', [spoiler(2, 6), quote(2, 6)])],
+    ['with formatting inside', message('a\nquote\n\nz', [quote(2, 6), {_: 'messageEntityBold', offset: 4, length: 4}])],
+    ['before another quote', message('a\nquote\n\nnext\n\nz', [quote(2, 6), quote(9, 4)])],
+    ['with nested formatting at its end, in a spoiler', message('a\nquote\nzabc', [
+      spoiler(0, 12),
+      quote(2, 6),
+      {_: 'messageEntityBold', offset: 4, length: 4},
+      {_: 'messageEntityItalic', offset: 5, length: 1}
+    ])],
+    // the entities the API sent alone, no line break among them: wrapRichText keeps the break
+    ['without line break entities', textWithEntities('quote\nz', [quote(0, 6)])]
+  ])('%s', (_name, source) => {
+    expect(draw(source, true)).toEqual(draw(source, false));
+  });
+
+  test.each([false, true])('keeps the quote the user unfolded (in a spoiler=%s)', (inSpoiler) => {
+    const source = message('a\nquote\n\n\nz', [
+      ...(inSpoiler ? [spoiler(0, 11)] : []),
+      quote(2, 7, true)
+    ]);
+    const harness = mount(source, 1);
+    for(let visible = 2; visible <= 9; ++visible) harness.setVisible(visible);
+    const unfolded = harness.root.querySelector('blockquote');
+    unfolded.classList.add('is-expanded');
+    for(let visible = 10; visible <= source.text.length; ++visible) harness.setVisible(visible);
+    harness.setPhase('final');
+    expect(harness.root.querySelector('blockquote')).toBe(unfolded);
+    expect(unfolded.classList.contains('is-expanded')).toBe(true);
+    expect(unfolded.querySelector('.quote-like-collapse')).not.toBeNull();
+    expect(unfolded.textContent).toBe('quote\n');
+    harness.dispose();
+  });
+});
+
+// A quote, a spoiler or a code block that grows is drawn on in place; a link drawn around it goes where a freshly drawn
+// copy of the same text does, asking first as that one would
+describe('a streamed link around a growing entity', () => {
+  const links = (root: Element) => Array.from(root.querySelectorAll('a')).map((a) => [a.getAttribute('href'), a.getAttribute('onclick')]);
+
+  const stream = (first: TextWithEntities, second: TextWithEntities) => {
+    const streamed = mount(first, first.text.length);
+    streamed.push(second, second.text.length);
+    const fresh = mount(second, second.text.length);
+    const result = {streamed: links(streamed.root), fresh: links(fresh.root)};
+    streamed.dispose();
+    fresh.dispose();
+    return result;
+  };
+
+  const grown = (inner: MessageEntity['_'], url: string, linkOffset: number, tail: string): TextWithEntities => {
+    const text = 'see ' + tail;
+    return textWithEntities(text, [
+      {_: 'messageEntityTextUrl', offset: linkOffset, length: text.length - linkOffset, url},
+      inner === 'messageEntityPre' ? {_: inner, offset: 4, length: tail.length, language: ''} :
+        inner === 'messageEntityBlockquote' ? {_: inner, offset: 4, length: tail.length, pFlags: {}} :
+        {_: 'messageEntitySpoiler', offset: 4, length: tail.length}
+    ]);
+  };
+
+  test.each<[MessageEntity['_'], number]>([
+    ['messageEntityBlockquote', 0],
+    ['messageEntityBlockquote', 4], // a link over the quote, starting where it does
+    ['messageEntitySpoiler', 0],
+    ['messageEntityPre', 0]
+  ])('around a growing %s (from %i)', (inner, linkOffset) => {
+    const {streamed, fresh} = stream(
+      grown(inner, 'https://first.example/', linkOffset, 'https://second.exa'),
+      grown(inner, 'https://second.example/', linkOffset, 'https://second.example/')
+    );
+    expect(fresh.length).toBeGreaterThan(0);
+    expect(streamed).toEqual(fresh);
+  });
+
+  test('formatting that only grows with the spoiler in it lets the spoiler grow in place', () => {
+    const make = (tail: string) => textWithEntities('lead ' + tail, [
+      {_: 'messageEntityBold', offset: 0, length: 5 + tail.length},
+      {_: 'messageEntitySpoiler', offset: 5, length: tail.length}
+    ]);
+    const harness = mount(make('sec'), 8);
+    const spoiler = harness.root.querySelector('.spoiler');
+    harness.push(make('secret'), 11);
+    expect(harness.root.querySelector('.spoiler')).toBe(spoiler);
+    expect(spoiler.textContent).toBe('secret');
+    harness.dispose();
+  });
 });

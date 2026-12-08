@@ -7,6 +7,7 @@ import {
   buildChatTableClipboardSerializer,
   normalizeChatTableClipboardHTML,
   parseChatTableClipboardRows,
+  parseChatTableClipboardText,
   serializeChatTableClipboardText,
   TABLE_CLIPBOARD_CELL_TEXT_LIMIT,
   TABLE_CLIPBOARD_TITLE_HTML_ATTRIBUTE
@@ -173,9 +174,22 @@ describe('chat input table clipboard', () => {
       ['C\nC', 'Say "hello"']
     ]);
     expect(parseChatTableClipboardRows('plain text')).toBeUndefined();
+    expect(parseChatTableClipboardRows('A\t\tC\n\tB\t')).toEqual([['A', '', 'C'], ['', 'B', '']]);
     expect(parseChatTableClipboardRows(
       `${'x'.repeat(TABLE_CLIPBOARD_CELL_TEXT_LIMIT + 1)}\ty`
     )).toBeUndefined();
+  });
+
+  test('leaves code indented with tabs as text', () => {
+    for(const code of [
+      '\tfoo();\n\tbar();',
+      'function a() {\n\treturn 1;\n}',
+      'if(x) {\n\tif(y) {\n\t\tz();\n\t}\n}\n',
+      '\tonly();'
+    ]) {
+      expect(parseChatTableClipboardRows(code)).toBeUndefined();
+      expect(parseChatTableClipboardText(code, schema)).toBeUndefined();
+    }
   });
 
   test('serializes a table as semantic Bot API HTML', () => {
@@ -490,6 +504,35 @@ describe('chat input table clipboard integration', () => {
       colspan: 2,
       verticalAlign: 'bottom'
     });
+  });
+
+  const pastedTable = (tiptap: Editor, html: string) => {
+    expect(tiptap.view.pasteHTML(html)).toBe(true);
+    let table: ProseMirrorNode;
+    tiptap.state.doc.descendants((node) => {
+      if(node.type.name === 'table') table = node;
+      return !table;
+    });
+    return table;
+  };
+
+  // a page's span reaches the field as any number (one the page's own browser reads as at most 1000), and the table's
+  // controls work for every column of it: a cell spans no more than 100 columns
+  test('a pasted cell spans no more columns than a table gets', () => {
+    const {tiptap} = mountEditor();
+    const table = pastedTable(tiptap, '<table><tr><th colspan="500">A</th></tr><tr><td rowspan="1000000">B</td></tr></table>');
+    expect(table.firstChild.firstChild.attrs).toMatchObject({colspan: 100, rowspan: 1});
+    expect(TableMap.get(table).width).toBe(100);
+    // the table cuts a span down the rows at its last one, and fills the row up
+    table.lastChild.forEach((cell) => expect(cell.attrs).toMatchObject({colspan: 1, rowspan: 1}));
+  });
+
+  test('a pasted cell\'s span that is no whole number of columns or rows is one', () => {
+    const {tiptap} = mountEditor();
+    const table = pastedTable(tiptap, '<table><tr><td colspan="0">A</td><td colspan="-2" rowspan="x">B</td><td colspan="2.5">C</td></tr></table>');
+    const spans: unknown[] = [];
+    table.firstChild.forEach((cell) => spans.push([cell.attrs.colspan, cell.attrs.rowspan]));
+    expect(spans).toEqual([[1, 1], [1, 1], [2, 1]]);
   });
 
   test('imports spreadsheet TSV as a bordered table with multiline cells', () => {

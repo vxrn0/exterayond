@@ -92,7 +92,11 @@ describe('Stars and Gram transaction normalization', () => {
     expect(h.wrapGift).toHaveBeenCalledWith(entry.stargift);
     expect((entry.stargift as {sticker: {id: string}}).sticker.id).toBe('cached-sticker');
     expect(h.saveMessageMedia).toHaveBeenCalledWith(
-      {media: photo}, 'media', {type: 'starsTransaction', peerId: CHANNEL, mid: entry.msg_id}
+      {media: photo}, 'media', {
+        type: 'starsTransaction', peerId: CHANNEL, mid: entry.msg_id,
+        // * what renews its file reference: the transaction asked for again in our own balance
+        ownerPeerId: SELF, transactionId: 'transaction', refund: undefined, ton: undefined
+      }
     );
   });
 
@@ -113,7 +117,11 @@ describe('Stars and Gram transaction normalization', () => {
     expect(entry.peer).toBe(peer);
     expect(entry.msg_id).toBe(h.ids.generateMessageId(10, CHANNEL.toChatId()));
     expect(h.saveMessageMedia).toHaveBeenCalledWith(
-      expect.anything(), 'media', {type: 'starsTransaction', peerId: CHANNEL, mid: entry.msg_id}
+      expect.anything(), 'media', {
+        type: 'starsTransaction', peerId: CHANNEL, mid: entry.msg_id,
+        // * in the channel's balance, which it is of
+        ownerPeerId: CHANNEL, transactionId: 'transaction', refund: undefined, ton: undefined
+      }
     );
   });
 
@@ -255,5 +263,25 @@ describe('Stars ledger reads on a session that has not been sent its own user ye
     // * a missing non-self user is a real bug at the call site, so it must not turn into a
     // * silently malformed inputPeerUser
     expect(() => h.appPeersManager.getInputPeerById(BUYER)).toThrow();
+  });
+});
+
+describe('Stars balance', () => {
+  // the balance is cached as the request's promise: a failed one was kept, and every purchase after
+  // it failed the same way until a reload
+  it.each([
+    ['getStarsStatus' as const],
+    ['getStarsStatusTon' as const]
+  ])('%s asks again after a request that failed', async(method) => {
+    const h = coldSessionHarness();
+    const fail = Promise.reject({type: 'FLOOD_WAIT_5'});
+    fail.catch(() => {});
+    h.invokeApiSingleProcess.mockReturnValueOnce(fail);
+
+    await expect(h.manager[method]()).rejects.toEqual({type: 'FLOOD_WAIT_5'});
+    expect(await h.manager[method]()).toBe(h.status);
+    // ...and keeps what it got
+    expect(await h.manager[method]()).toBe(h.status);
+    expect(h.invokeApiSingleProcess).toHaveBeenCalledTimes(2);
   });
 });
