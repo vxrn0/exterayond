@@ -40,26 +40,9 @@
   }
 
   .selector {
-    &-search {
-      &-section-container,
-      &-gradient-container {
-        z-index: 3;
-      }
-    }
-
+    // * room for the footer's button
     &-height-container {
       padding-bottom: calc(#{$button-height} + var(--section-padding-bottom));
-      flex-shrink: 0;
-    }
-
-    &-list-section-container {
-      height: auto;
-      // height: 1px;
-      // min-height: 184px;
-    }
-
-    &-scrollable {
-      padding-bottom: 0;
     }
 
     &.active {
@@ -124,4 +107,20 @@
   .simple-message-input-container {
     box-shadow: 0px -1px 4px 1px var(--section-box-shadow-color);
   }
+}
+
+// A choice about the link above the copy / send button (the call's "can speak").
+.popup-forward-footer:has(> .popup-forward-footer-option) {
+  // * the option stands on the solid part of the footer, not over the list fading out
+  --popup-footer-gradient-start: 80%;
+}
+
+.popup-forward-footer-option {
+  margin-bottom: .5rem;
+  border-radius: $border-radius-medium;
+}
+
+.popup-forward:has(.popup-forward-footer-option) .selector-height-container {
+  // * room for the option too
+  padding-bottom: calc(#{$button-height} * 2 + var(--section-padding-bottom));
 }

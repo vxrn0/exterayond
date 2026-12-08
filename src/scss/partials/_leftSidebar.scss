@@ -129,8 +129,10 @@
       padding-inline-end: .5rem;
     }
 
+    // * the start padding is read by the collapsed column's burger too, to stand centred over the avatars
     .has-vertical-folders & {
-      padding-inline: .5rem;
+      --header-padding-inline-start: .5rem;
+      padding-inline: var(--header-padding-inline-start);
 
       &:not(.is-input-the-last-child) {
         padding-inline-end: 1rem;
@@ -222,8 +224,9 @@
       }
     }
 
+    // * centred over the avatars: half of what the narrow column leaves beside it, less the header's padding
     body:not(.has-folders-sidebar) & .left-sidebar-burger {
-      margin-inline-start: .75rem;
+      margin-inline-start: calc((var(--sidebar-collapsed-width) - 2.5rem) / 2 - var(--header-padding-inline-start, 1rem));
     }
 
     #new-menu {
@@ -914,6 +917,20 @@
   .scrollable-y {
     position: relative;
     flex: 1 1 auto;
+  }
+
+  // * the chips found for a query and the tabs: the one leaving is laid over the other (`onHelperLength`)
+  .search-helper-leaving {
+    position: absolute;
+    inset-block: 0;
+    inset-inline: 0;
+    min-width: max-content;
+    pointer-events: none;
+  }
+
+  .search-helper .crossfade-leaving {
+    display: flex;
+    align-items: center;
   }
 }
 
@@ -1679,6 +1696,13 @@
   .search-super-content-container {
     min-height: calc(var(--100vh-inset) - 57px);
   }
+}
+
+// * the speed lines fade, the ball stays: the glyph's ring is centred at 62.5% 37.5%, .326em in radius
+.animations-icon-reduce {
+  mask-image:
+    radial-gradient(circle .33em at 62.5% 37.5%, #000 100%, transparent 100%),
+    linear-gradient(rgb(0 0 0 / .35), rgb(0 0 0 / .35));
 }
 
 .animations-icon-off {

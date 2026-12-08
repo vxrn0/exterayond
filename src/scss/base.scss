@@ -44,6 +44,9 @@
   // site, so the right per-scope value is picked up automatically (root
   // scope on the side sidebars, chat scope inside #column-center).
   --100vh-inset: calc(var(--100vh) - 2 * var(--page-chats-padding));
+  // * the most a panel under the message field (the emoji one, a bot's keyboard) may take, so that the field it lifts
+  // * stays clear of the topbar on a short screen
+  --under-input-max-height: calc(var(--100vh-inset) - 135px);
   --main-column-border-radius: #{$border-radius-big};
 
   @include respond-to(handhelds) {
@@ -277,7 +280,6 @@
   --skeleton-color: rgba(0, 0, 0, .12);
   --poll-circle-color: var(--border-color);
   --spoiler-background-color: #e3e5e8;
-  --spoiler-draft-background-color: #d9d9d9;
   --monospace-text-color: var(--danger-color);
   --backdrop-opacity: .85;
   --menu-background-color: rgba(var(--surface-color-rgb), var(--backdrop-opacity));
@@ -357,7 +359,6 @@
   --skeleton-color: rgba(255, 255, 255, .12);
   --poll-circle-color: #fff;
   --spoiler-background-color: #373e4e;
-  --spoiler-draft-background-color: #484848;
   --monospace-text-color: var(--primary-text-color);
   --menu-background-color: rgba(var(--surface-color-rgb), .75);
   --lottie-vector-fill: var(--light-secondary-text-color);
@@ -1262,15 +1263,6 @@ not screen and (                min-resolution: 2dppx) {
       object-fit: cover;
     }
 
-    &-pin {
-      position: absolute;
-      top: 0;
-      right: 0;
-      color: #fff;
-      font-size: 1.75rem;
-      text-shadow: 0px 0 3px rgba(0, 0, 0, 0.45);
-    }
-
     &-archived {
       position: absolute;
       left: 50%;
@@ -1731,6 +1723,13 @@ hr {
 
   &-inner {
     @include text-overflow();
+
+    // * the title's baseline is its name's, whatever icon stands first (a bot-verification one has
+    // * no text, and a flex box takes its first item's baseline): a row aligned by baseline
+    // * (the chat list's title and time) stays where it is with and without icons
+    .with-icons > & {
+      align-self: baseline;
+    }
   }
 
   &-bot-verification {
@@ -1769,13 +1768,18 @@ hr {
       font-size: var(--font-size-16) !important;
       line-height: 1.375rem;
 
+      // * the time (or a member's tag) stands on the title's line: its text on the title's baseline
+      // * (`.row-title-row` below), in a box as tall as its own line, the sending status centred on it
       &-right-secondary {
         display: flex;
-        align-items: center;
-        height: 1.25rem;
-        margin-top: -.4375rem;
+        align-items: baseline;
+        height: var(--line-height-12);
         font-size: var(--font-size-12) !important;
         line-height: var(--line-height-12) !important;
+
+        .message-status {
+          align-self: center;
+        }
       }
 
       // .peer-title {
@@ -1785,6 +1789,16 @@ hr {
 
     &-row {
       height: 1.375rem;
+    }
+
+    &-title-row {
+      align-items: baseline;
+
+      // * what is taller than the time's line (the sending status, search's "Ad" chip) stands out
+      // * of it rather than being cut
+      > .row-title-right-secondary {
+        overflow: visible;
+      }
     }
   }
 
@@ -1822,6 +1836,11 @@ hr {
     font-weight: var(--font-weight-normal) !important;
     color: var(--danger-color) !important;
   }
+}
+
+// * media whose spoiler is still being made: out of sight until the spoiler covers it
+.is-spoiler-pending {
+  visibility: hidden;
 }
 
 .media-spoiler {
@@ -2416,30 +2435,6 @@ hr {
 }
 
 .stars {
-  &-balance {
-    text-align: end;
-
-    &-title {
-      font-size: var(--font-size-14);
-      line-height: 14px;
-    }
-
-    &-subtitle {
-      font-size: var(--font-size-16);
-      font-weight: var(--font-weight-bold);
-      display: flex;
-      align-items: center;
-      justify-content: flex-end;
-      gap: .125rem;
-    }
-
-    .currency-star-icon {
-      width: 20px;
-      height: 20px;
-      margin-top: -1px;
-    }
-  }
-
   &-stacked {
     --size: 26px;
     --background-offset: calc(var(--size) - 10px);
@@ -2590,11 +2585,6 @@ hr {
   cursor: pointer;
 }
 
-.hover-underline {
-  @include hover() {
-    text-decoration: underline;
-  }
-}
 
 .overlayed-icon {
   position: relative;

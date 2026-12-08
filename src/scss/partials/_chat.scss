@@ -43,6 +43,27 @@
     padding-top: 12px;
 	}
 
+	// * the theme picker stands in for the composer while it is up
+	&.is-choosing-theme > &-container {
+		display: none;
+	}
+
+	// * and turns out of it or back into it: the composer stays where it stood meanwhile, over the picker, fading out
+	// * or in (`swapWithComposer`)
+	&.is-choosing-theme.is-swapping-theme-chooser > &-container {
+		display: flex;
+		position: absolute;
+		inset-inline: 0;
+		bottom: 0;
+		z-index: 4;
+		pointer-events: none;
+
+		// * the picker's plate under it, which it is part of, has the shadow
+		.chat-input-wrapper {
+			box-shadow: none;
+		}
+	}
+
   .chat-input-secondary-button {
     padding: 0;
   }
@@ -99,8 +120,10 @@
 		}
 	}
 
+	// * by the emoji button on the field's last line, as the other buttons of the row: also while the field still
+	// * shrinks from a long message just sent, when the field is empty and these come back
 	.float {
-		align-self: center;
+		align-self: flex-end;
 		display: none !important;
 		margin: 0 !important;
 
@@ -280,24 +303,26 @@
     top: var(--padding-vertical);
     inset-inline-end: var(--padding-horizontal);
 
-    // it stays mounted while the field is too short for it, and `.btn-icon`'s `display: flex`
-    // outranks the attribute — a caption's button then sat over the popup's Send and took its clicks
-    &[hidden] {
-      display: none;
-    }
+    // * it stays while the field is too short for it, where it would cover another button (a caption's popup's Send),
+    // * and comes as the field has grown round it, as the field's expand button does
+    @include animation-level-icon-toggle(is-shown);
 
     &__icon {
       pointer-events: none;
       font-size: 1.5rem;
     }
 
-    &__star-1 {
+    // * its stars twinkle in each time it comes
+    &__star-1,
+    &__star-2 {
       opacity: 0;
+    }
+
+    &.is-shown &__star-1 {
       animation: chat-input-ai-editor-button-star-animation 3.2s ease-in-out forwards;
     }
 
-    &__star-2 {
-      opacity: 0;
+    &.is-shown &__star-2 {
       animation: chat-input-ai-editor-button-star-animation 3.2s ease-in-out 0.32s forwards;
     }
   }
@@ -317,6 +342,35 @@
   &-about {
     font-size: var(--font-size-12);
     line-height: var(--line-height-12);
+  }
+}
+
+// * "Rate transcription" over 👍 and 👎, on top of a voice message's menu
+.btn-menu-rate-transcription {
+  display: flex;
+  flex-direction: column;
+
+  &-title {
+    padding: .25rem .75rem 0;
+    text-align: center;
+    color: var(--secondary-text-color);
+    font-size: var(--font-size-12);
+    line-height: var(--line-height-14);
+  }
+
+  &-buttons {
+    display: flex;
+  }
+
+  &-button.btn-menu-item {
+    flex: 1 1 0;
+    justify-content: center;
+    padding-inline: .5rem;
+    font-size: var(--font-size-20);
+
+    .btn-menu-item-text {
+      flex: 0 0 auto;
+    }
   }
 }
 
@@ -650,6 +704,20 @@
   initial-value: 0px;
 }
 
+// * how much higher the input stands for the bot keyboard under it (ReplyKeyboard), given the same way
+@property --chat-input-keyboard-height {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+// * the room above and under the history together (`.bubbles-padding`, Chat.recomputePaddings), given the same way
+@property --bubbles-padding-height {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
 .chat {
   --chat-topbar-height: 3rem;
   --pinned-floating-height: 0px;
@@ -679,6 +747,12 @@
     @include animation-level-below(2) {
       transform: none;
     }
+  }
+
+  // * left under the chat opened over it, once it has faded out (appImManager.coverChatWhenFaded): its layout
+  // * is kept, for its scroll to be where it was when it is gone back to, but it is neither styled nor drawn
+  &.is-covered {
+    content-visibility: hidden;
   }
 
   .drops-container {
@@ -716,7 +790,7 @@
 	--padding-vertical: .25rem;
 	--padding-horizontal: .25rem;
 	--padding: var(--padding-vertical) var(--padding-horizontal);
-  --button-size: 2.5rem;
+  --button-size: #{$chat-input-button-size};
   --button-horizontal-margin: 0.25rem;
   --message-input-editor-side-controls-width: calc(
     var(--button-size) +
@@ -783,6 +857,11 @@
     display: flex;
     align-items: center;
     justify-content: center;
+  }
+
+  // * nothing on either side (CHAT_INPUT_PLATE_SINGLE_CLASS): the centre spans the plate
+  &.is-single &-side {
+    display: none;
   }
 
   &-button {
@@ -1041,17 +1120,10 @@ html.oe-hide-channel-gift-button .chat-input-plate .btn-icon.gift {
     inset-inline-start: unset;
   }
 
-  .input-message-input {
-    // max-height is JS-owned — see RichMessageInputController.syncHeight()
-    // in components/richMessageInput/index.tsx. The same number drives both the inline
-    // style.maxHeight and the scrollHeight clamp in InputFieldAnimated, so
-    // `--chat-input-height-surplus` matches what the user actually sees.
-
-    &[data-inline-placeholder]:after {
-      content: attr(data-inline-placeholder);
-      color: var(--input-message-placeholder-color);
-      pointer-events: none;
-    }
+  .chat-input-inline-placeholder:after {
+    content: attr(data-inline-placeholder);
+    color: var(--input-message-placeholder-color);
+    pointer-events: none;
   }
 
 	.new-message-wrapper {
@@ -1067,7 +1139,8 @@ html.oe-hide-channel-gift-button .chat-input-plate .btn-icon.gift {
     --offset-translateX: 0px;
 		align-items: flex-end;
 		min-height: var(--chat-input-height);
-		overflow: hidden;
+		// * only across: the send price stands above the composer's top edge
+		overflow-x: clip;
 
     .new-message-bot-commands,
     .new-message-send-as-container {
@@ -1112,9 +1185,7 @@ html.oe-hide-channel-gift-button .chat-input-plate .btn-icon.gift {
       }
 
       &-view {
-        white-space: nowrap;
-        overflow: hidden;
-        // @include text-overflow();
+        @include text-overflow();
       }
 
       &-icon-scale {
@@ -1282,6 +1353,10 @@ html.oe-hide-channel-gift-button .chat-input-plate .btn-icon.gift {
 }
 
 .input-message-input {
+  // max-height is JS-owned — see RichMessageInputController.syncHeight()
+  // in components/richMessageInput/index.tsx. The same number drives both the inline
+  // style.maxHeight and the scrollHeight clamp in InputFieldAnimated, so
+  // `--chat-input-height-surplus` matches what the user actually sees.
   --custom-emoji-size: var(--messages-custom-emoji-size);
   background: none;
   border: none;
@@ -1315,9 +1390,21 @@ html.oe-hide-channel-gift-button .chat-input-plate .btn-icon.gift {
   position: absolute;
   inset-inline: 0;
   top: var(--chat-padding-top);
-  bottom: calc(var(--chat-padding-bottom) + var(--chat-input-height-surplus, 0px));
+  bottom: calc(var(--chat-padding-bottom) + var(--chat-input-height-surplus, 0px) + var(--chat-input-keyboard-height, 0px));
   margin-block: calc(var(--page-chats-padding) * -1);
 }
+
+// * where the bot keyboard under the input stands (`--chat-input-keyboard-height`, Chat), from the
+// * bottom of the history's scroller: nothing of the history shows under it, its buttons let the wallpaper
+// * through and a message passing under them would muddle them. With the page's padding below it, once
+// * there is a keyboard (`min()` is that padding then and nothing without one), which the fade above it gives up:
+// * the fade stands where it would without a keyboard, only higher by it - so the history, which goes up and down
+// * with the input by a transform under the mask of one or the other (Chat.setChatInputKeyboardHeight), is
+// * masked alike on the way and once it is there. Written out where it is used rather than kept in a custom
+// * property: one changing on the scroller is worked out anew for every message in it
+$bubbles-keyboard-padding: "min(var(--chat-input-keyboard-height, 0px) * 1000, var(--page-chats-padding))";
+$bubbles-keyboard-zone: string.unquote("(var(--chat-input-keyboard-height, 0px) + #{$bubbles-keyboard-padding})");
+$bubbles-keyboard-fade: string.unquote("(var(--bubbles-scrollable-fade-bottom) - #{$bubbles-keyboard-padding})");
 
 .bubbles {
 	--translateY: 0;
@@ -1384,12 +1471,14 @@ html.oe-hide-channel-gift-button .chat-input-plate .btn-icon.gift {
       color-mix(in srgb, #000 66.6%, var(--bubbles-scrollable-fade-color)) calc(var(--bubbles-scrollable-fade-top-add) + var(--bubbles-scrollable-fade-top-ramp) * 0.6),
       color-mix(in srgb, #000 91.4%, var(--bubbles-scrollable-fade-color)) calc(var(--bubbles-scrollable-fade-top-add) + var(--bubbles-scrollable-fade-top-ramp) * 0.8),
       #000 var(--bubbles-scrollable-fade-top),
-      #000 calc(100% - var(--bubbles-scrollable-fade-bottom)),
-      color-mix(in srgb, #000 91.4%, var(--bubbles-scrollable-fade-color)) calc(100% - var(--bubbles-scrollable-fade-bottom) * 0.8),
-      color-mix(in srgb, #000 66.6%, var(--bubbles-scrollable-fade-color)) calc(100% - var(--bubbles-scrollable-fade-bottom) * 0.6),
-      color-mix(in srgb, #000 33.4%, var(--bubbles-scrollable-fade-color)) calc(100% - var(--bubbles-scrollable-fade-bottom) * 0.4),
-      color-mix(in srgb, #000 8.6%, var(--bubbles-scrollable-fade-color)) calc(100% - var(--bubbles-scrollable-fade-bottom) * 0.2),
-      var(--bubbles-scrollable-fade-color) 100%
+      #000 calc(100% - #{$bubbles-keyboard-fade} - #{$bubbles-keyboard-zone}),
+      color-mix(in srgb, #000 91.4%, var(--bubbles-scrollable-fade-color)) calc(100% - #{$bubbles-keyboard-fade} * 0.8 - #{$bubbles-keyboard-zone}),
+      color-mix(in srgb, #000 66.6%, var(--bubbles-scrollable-fade-color)) calc(100% - #{$bubbles-keyboard-fade} * 0.6 - #{$bubbles-keyboard-zone}),
+      color-mix(in srgb, #000 33.4%, var(--bubbles-scrollable-fade-color)) calc(100% - #{$bubbles-keyboard-fade} * 0.4 - #{$bubbles-keyboard-zone}),
+      color-mix(in srgb, #000 8.6%, var(--bubbles-scrollable-fade-color)) calc(100% - #{$bubbles-keyboard-fade} * 0.2 - #{$bubbles-keyboard-zone}),
+      var(--bubbles-scrollable-fade-color) calc(100% - #{$bubbles-keyboard-zone}),
+      transparent calc(100% - #{$bubbles-keyboard-zone}),
+      transparent 100%
     );
   }
 
@@ -1474,15 +1563,23 @@ html.oe-hide-channel-gift-button .chat-input-plate .btn-icon.gift {
 
 .bubbles-remover {
   position: absolute;
+  // * as tall as the frame, which its transform stands in for to the gradient of an outgoing bubble being deleted
+  // * (`message-out-gradient`); and a freeform one's piece is placed across where the frame is, which its container
+  // * fills (`cqw`), as it is narrower, in the middle
+  top: 0;
+  bottom: 0;
   left: 50%;
   transform: translateX(-50%) !important;
   z-index: 0;
+  --message-out-gradient-left: calc(50% - 50cqw);
+  --message-out-gradient-width: 100cqw;
 
   &-container {
     position: absolute;
     inset: 0;
     pointer-events: none;
     overflow: hidden;
+    container-type: size;
   }
 
   &:after {
@@ -1512,16 +1609,18 @@ html.oe-hide-channel-gift-button .chat-input-plate .btn-icon.gift {
 	display: flex;
 	flex-direction: column;
 	margin: 0 auto;
-	min-height: calc(100% - var(--chat-padding-top) - var(--chat-padding-bottom) - var(--chat-input-height-surplus, 0px));
+	// * a short history fills what the room above and under it leaves, to the pixel: with that worked out of other
+	// * numbers it stood off the input (a call's or a player's bar over the topbar) or under it
+	min-height: calc(100% - var(--bubbles-padding-height));
 	justify-content: flex-end;
 	max-width: calc(var(--chat-width) - var(--chat-bubbles-padding) * 2);
-	transition: transform var(--transition-standard-out);
-	transform: translateY(0);
   box-sizing: content-box;
 
-	@include animation-level-below(2) {
-		transition: none !important;
-	}
+  // * what is laid out against it (no messages' placeholder), without a transform: one would take the outgoing
+  // * bubbles' gradient in, which is fixed to the frame (`message-out-gradient`)
+  &:not(.bubbles-remover) {
+    position: relative;
+  }
 
 	// (No right-column subtraction here: .bubbles spans the full middle zone and
 	// the inner is centred within it via max-width + margin:auto, which keeps the
