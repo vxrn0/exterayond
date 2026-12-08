@@ -4,16 +4,17 @@ import {MOUNT_CLASS_TO} from '@config/debug';
 import type {AppInstance} from '@lib/singleInstance';
 import type {UserAuth} from '@appManagers/constants';
 import LocalStorageController from '@lib/localStorage';
-import {AccountSessionData} from '@lib/accounts/types';
+import {StoredAccountSessionData} from '@lib/accounts/types';
+import {DC_IDS, SIGN_IN_KEYS} from '@lib/accounts/constants';
 
 
 type StorageValues = {
   state_id: number,
 
-  account1: AccountSessionData,
-  account2: AccountSessionData,
-  account3: AccountSessionData,
-  account4: AccountSessionData,
+  account1: StoredAccountSessionData,
+  account2: StoredAccountSessionData,
+  account3: StoredAccountSessionData,
+  account4: StoredAccountSessionData,
 
   // @deprecated the passcode key is handed over in window.sessionStorage now
   // (@lib/passcode/keyHandoff) — kept only so old, on-disk values can be purged
@@ -32,7 +33,6 @@ type StorageValues = {
   number_of_accounts?: number, // When the storage is encrypted
   previous_account?: number, // only for back button when logging in to another account
   current_account?: number, // 1 if not set
-  should_animate_auth?: number,
   should_animate_main?: number
 }
 
@@ -64,15 +64,11 @@ type DeprecatedStorageValues = {
   auth_key_fingerprint: string // = dc${App.baseDcId}_auth_key.slice(0, 8)
 };
 
-const sessionStorage = new LocalStorageController<StorageValues & DeprecatedStorageValues>([
-  'account1',
-  'account2',
-  'account3',
-  'account4',
-  'auth_key_fingerprint',
-  'user_auth',
-  'dc'
-]);
+const sessionStorage = new LocalStorageController<StorageValues & DeprecatedStorageValues>([...SIGN_IN_KEYS], (value) => {
+  // * an account's permanent keys
+  const account = value as Partial<StoredAccountSessionData>;
+  return typeof(account) === 'object' && account ? DC_IDS.map((dcId) => account[`dc${dcId}_auth_key`]).filter(Boolean) : [];
+});
 
 MOUNT_CLASS_TO.appStorage = sessionStorage;
 export default sessionStorage;

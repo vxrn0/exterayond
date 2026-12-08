@@ -27,6 +27,7 @@ import getDialogIndexKey from '@appManagers/utils/dialogs/getDialogIndexKey';
 import isObject from '@helpers/object/isObject';
 import getDialogIndex from '@appManagers/utils/dialogs/getDialogIndex';
 import getPeerIdsFromMessage from '@appManagers/utils/messages/getPeerIdsFromMessage';
+import getMessageThreadId from '@appManagers/utils/messages/getMessageThreadId';
 import {AppStoragesManager} from '@appManagers/appStoragesManager';
 import defineNotNumerableProperties from '@helpers/object/defineNotNumerableProperties';
 import setDialogIndex from '@appManagers/utils/dialogs/setDialogIndex';
@@ -41,6 +42,7 @@ import {isDialog, isSavedDialog, isForumTopic} from '@appManagers/utils/dialogs/
 import getDialogKey from '@appManagers/utils/dialogs/getDialogKey';
 import getDialogThreadId from '@appManagers/utils/dialogs/getDialogThreadId';
 import {isTempId} from '@appManagers/utils/messages/isTempId';
+import type {DialogsPaginationOffsets} from '@appManagers/utils/dialogs/getDialogsPaginationOffsets';
 
 export enum FilterType {
   Folder,
@@ -111,8 +113,15 @@ export default class DialogsStorage extends AppManager {
 
   private allDialogsLoaded: {[folder_id: number]: boolean};
   private dialogsOffsetDate: {[folder_id: number]: number};
+  // * the `messages.getDialogs` pagination frontier of a folder (or of GLOBAL_FOLDER_ID), taken from
+  // * the LAST dialog of the previous server page in response order (see `getDialogsPaginationOffsets`).
+  // * Unlike `dialogsOffsetDate` (the oldest date seen), one dialog the server returns out of its date
+  // * order can't make the next page skip everything between the two dates
+  private dialogsPaginationOffsets: {[folder_id: number]: DialogsPaginationOffsets};
   private pinnedOrders: {[folder_id: number]: PeerId[]};
   private dialogsNum: number;
+  // * the index a dialog took among those of its date, and the top message it took it for
+  private dateIndexes: WeakMap<AnyDialog, {index: number, topMessage: number}>;
 
   private dialogsIndex: SearchIndex<PeerId>;
 
@@ -163,6 +172,8 @@ export default class DialogsStorage extends AppManager {
     this.rootScope.addEventListener('filter_order', () => {
       const dialogs = this.getCachedDialogs(false);
       // const indexKeys: ReturnType<DialogsStorage['getDialogIndexKey']>[] = [];
+      // * the server's count of All chats and the archive is not in the lists that are rebuilt
+      const counts = Array.from(REAL_FOLDERS, (folderId) => [folderId, this.folders[folderId]?.count ?? null] as const);
       for(const filterId in this.folders) {
         if(!this.isVirtualFilter(+filterId)) {
           delete this.folders[filterId];
@@ -178,6 +189,10 @@ export default class DialogsStorage extends AppManager {
         // }
 
         this.processDialogForFilters(dialog);
+      }
+
+      for(const [folderId, count] of counts) {
+        if(count !== null) this.getFolder(folderId).count = count;
       }
     });
 
@@ -205,6 +220,17 @@ export default class DialogsStorage extends AppManager {
       const dialog = this.getDialogOnly(peerId);
       if(dialog && !this.canSaveDialog(peerId, dialog)) {
         this.dropDialogOnDeletion(peerId);
+      }
+    });
+
+    // * a dialog is saved again only when the server sends it, not when a new message moves it up: a group renamed since,
+    // * or a user's new name or username, would be found by the old words for the rest of the session
+    this.rootScope.addEventListener('peer_title_edit', ({peerId, threadId}) => {
+      const dialog = !threadId && this.getDialogOnly(peerId);
+      if(dialog && !dialog.migratedTo) {
+        this.indexDialogPeer(peerId);
+        // * the chats the last query found are looked up again: the same query asked once more finds it by its new words
+        this.cachedResults.query = '';
       }
     });
 
@@ -285,6 +311,11 @@ export default class DialogsStorage extends AppManager {
       }
 
       this.allDialogsLoaded = state.allDialogsLoaded || {};
+      this.dialogsPaginationOffsets = state.dialogsPaginationOffsets || {};
+      // * the same point where the restored dialogs get their peers: before anything prunes the unneeded ones
+      for(const key in this.dialogsPaginationOffsets) {
+        this.requestPaginationOffsetsPeer(key, this.dialogsPaginationOffsets[key]);
+      }
 
       if(dialogs.length) {
         this.appDraftsManager.addMissedDialogs();
@@ -296,9 +327,18 @@ export default class DialogsStorage extends AppManager {
     const peerId = this.appUsersManager.getSelf().id.toPeerId(false);
     const dialog = this.getDialogOnly(peerId);
     if(dialog) {
-      const peerText = this.appPeersManager.getPeerSearchText(peerId);
-      this.dialogsIndex.indexObject(peerId, peerText);
+      this.indexDialogPeer(peerId);
     }
+  }
+
+  // * the chat list's search finds a chat by what its peer is called now
+  private indexDialogPeer(peerId: PeerId) {
+    this.dialogsIndex.indexObject(peerId, this.appPeersManager.getPeerSearchText(peerId));
+  }
+
+  // * the forum's search finds a topic by its title
+  private indexForumTopic(peerId: PeerId, topicId: number, title: string) {
+    this.getForumTopicsCache(peerId).index.indexObject(topicId, title);
   }
 
   private setDialogsFromState(dialogs: Dialog[]) {
@@ -375,6 +415,9 @@ export default class DialogsStorage extends AppManager {
       this.allDialogsLoaded = {};
       this.saveAllDialogsLoaded();
 
+      this.resetDialogsPaginationOffsets();
+      this.saveDialogsPaginationOffsets();
+
       // * clear not numerable properties
       this.pinnedOrders = Object.assign({}, this.pinnedOrders);
       for(const folderId of REAL_FOLDERS) {
@@ -383,6 +426,7 @@ export default class DialogsStorage extends AppManager {
       this.savePinnedOrders();
     } else {
       this.allDialogsLoaded = {};
+      this.resetDialogsPaginationOffsets();
       this.pinnedOrders = {};
       for(const folderId of REAL_FOLDERS) {
         this.pinnedOrders[folderId] = [];
@@ -402,6 +446,7 @@ export default class DialogsStorage extends AppManager {
     this.folders = {};
     this.dialogsOffsetDate = {};
     this.dialogsNum = 0;
+    this.dateIndexes = new WeakMap();
     this.dialogsIndex = this.createSearchIndex();
     this.cachedResults = {
       query: '',
@@ -429,6 +474,21 @@ export default class DialogsStorage extends AppManager {
 
   public savePinnedOrders() {
     this.appStateManager.pushToState('pinnedOrders', this.pinnedOrders);
+  }
+
+  /** A pin given (the topmost) or taken back in a folder's pin order by its key, and saved */
+  public togglePinInOrder(folderId: number, key: PeerId, pinned: boolean) {
+    const order = this.getPinnedOrders(folderId);
+    if(!order) {
+      return;
+    }
+
+    indexOfAndSplice(order, key);
+    if(pinned) {
+      order.unshift(key);
+    }
+
+    this.savePinnedOrders();
   }
 
   public resetPinnedOrder(folderId: number) {
@@ -488,10 +548,52 @@ export default class DialogsStorage extends AppManager {
     if(filter) {
       isPinned = filter.pinnedPeerIds.indexOf(peerId) !== -1;
     } else {
-      isPinned = !!this.getDialogOnly(peerId).pFlags.pinned;
+      isPinned = !!this.getDialogOnly(peerId)?.pFlags.pinned;
     }
 
     return isPinned;
+  }
+
+  /**
+   * The offsets of the next `messages.getDialogs` page of a folder, if a page of it was received.
+   * Ignored while no dialog of the folder is loaded (e.g. the dialogs storage was reset while the
+   * state kept the offsets): the list must then start from the top again. For GLOBAL_FOLDER_ID a loaded
+   * dialog of any real folder counts, since only those are restored from the state after a reload.
+   */
+  public getDialogsPaginationOffsets(folderId: number): DialogsPaginationOffsets {
+    const hasLoadedDialogs = folderId === GLOBAL_FOLDER_ID ?
+      !!this.dialogsOffsetDate[GLOBAL_FOLDER_ID] || Array.from(REAL_FOLDERS).some((realFolderId) => !!this.dialogsOffsetDate[realFolderId]) :
+      !!this.dialogsOffsetDate[folderId];
+    if(!hasLoadedDialogs) {
+      return;
+    }
+
+    return this.dialogsPaginationOffsets?.[folderId];
+  }
+
+  public setDialogsPaginationOffsets(folderId: number, offsets: DialogsPaginationOffsets) {
+    (this.dialogsPaginationOffsets ??= {})[folderId] = offsets;
+    this.requestPaginationOffsetsPeer(String(folderId), offsets);
+    this.saveDialogsPaginationOffsets();
+  }
+
+  // * the offsets' peer is sent as `offset_peer` after a reload, so it has to stay in the storage until the offsets go
+  private requestPaginationOffsetsPeer(folderKey: string, offsets?: DialogsPaginationOffsets) {
+    // * the object key of GLOBAL_FOLDER_ID (undefined) is 'undefined'
+    const key = `paginationOffsets_${folderKey === String(GLOBAL_FOLDER_ID) ? 'all' : folderKey}` as const;
+    this.peersStorage.requestPeersForKey(offsets?.peerId ? [offsets.peerId] : [], key);
+  }
+
+  private resetDialogsPaginationOffsets() {
+    for(const key in this.dialogsPaginationOffsets) {
+      this.requestPaginationOffsetsPeer(key, undefined);
+    }
+
+    this.dialogsPaginationOffsets = {};
+  }
+
+  private saveDialogsPaginationOffsets() {
+    this.appStateManager.pushToState('dialogsPaginationOffsets', this.dialogsPaginationOffsets);
   }
 
   public getOffsetDate(folderId: number): number {
@@ -830,11 +932,15 @@ export default class DialogsStorage extends AppManager {
 
     const newDialogIndex = noIndex ? undefined : this.setDialogIndexInFilter(dialog, indexKey, filter);
 
-    if(wasDialogIndex === newDialogIndex) {
+    // * whether the folder holds the dialog is whether it is in its list, not whether the entry there still has an index:
+    // * a dialog saved anew (`saveDialog`) has the new one's fields copied over the kept object, which wipes its indexes,
+    // * and a dialog that fits the folder no more (archived elsewhere, read in an unread-only folder) has to leave it
+    const wasInFolder = wasIndex !== -1;
+    if(wasDialogIndex === newDialogIndex && wasInFolder === !!newDialogIndex) {
       return false;
     }
 
-    if(!!wasDialogIndex !== !!newDialogIndex) {
+    if(wasInFolder !== !!newDialogIndex) {
       this.prepareFolderUnreadCountModifyingByDialog(folderId, dialog, !!newDialogIndex);
     }
 
@@ -847,7 +953,8 @@ export default class DialogsStorage extends AppManager {
 
     if(wasIndex !== -1) {
       dialogs.splice(wasIndex, 1);
-      if(adjustCount) {
+      // * one that only moves within the folder (put back below, by the same test of its index) is still counted
+      if(adjustCount && !newDialogIndex) {
         --folder.count;
       }
     }
@@ -994,9 +1101,11 @@ export default class DialogsStorage extends AppManager {
         forumUnreadCount.then(({count, hasUnmuted}) => {
           dialog = this.getDialogOnly(peerId);
           const folder = this.getFolder(folderId);
+          // * shown as messages meanwhile: what is unread of it is its messages now, counted by that switch's own recount
           if(
             !dialog ||
             !this.appPeersManager.isForum(peerId) ||
+            dialog.pFlags.view_forum_as_messages ||
             !folder ||
             !folder.dialogs.some((dialog) => dialog.peerId === peerId)
           ) {
@@ -1015,9 +1124,12 @@ export default class DialogsStorage extends AppManager {
 
         return;
       } else {
+        // * the forum's unread state as it is read everywhere else: its unread topics, or an unread mark it keeps with
+        // * none (set while it was shown as messages, or elsewhere)
+        const state = this.getDialogUnreadState(dialog as Dialog, !this.isDialogUnmuted(dialog));
         addMessagesCount = 0;
-        toggleDialog = forumUnreadCount.count > 0;
-        toggleUnmuted = forumUnreadCount.hasUnmuted;
+        toggleDialog = state.count > 0;
+        toggleUnmuted = state.unmuted;
       }
     }
 
@@ -1187,7 +1299,18 @@ export default class DialogsStorage extends AppManager {
       }
     }
 
+    // * dialogs of one date stand in the order they took their indexes in, as in tdesktop: only a new date or
+    // * top message takes a new one - a re-run for a read or a mute must not lift a dialog over its neighbours
+    const was = !isPinned && this.dateIndexes.get(dialog);
+    if(was && was.topMessage === dialog.top_message && Math.floor(was.index / 0x10000) === topDate) {
+      return was.index;
+    }
+
     const index = this.generateDialogIndex(topDate, isPinned);
+    if(!isPinned) {
+      this.dateIndexes.set(dialog, {index, topMessage: dialog.top_message});
+    }
+
     if(justReturn) {
       return index;
     }
@@ -1494,6 +1617,12 @@ export default class DialogsStorage extends AppManager {
    */
   public dropDialogOnDeletion(peerId: PeerId, topicOrSavedId?: number) {
     this.dropDialogWithEvent(peerId, topicOrSavedId);
+    // * the chat itself goes only with its dialog, not with a topic or a chat of Saved Messages
+    const isChatGone = topicOrSavedId === undefined;
+    // the chat's widgets keep nothing more; a topic's or a saved dialog's go with their messages (deleteWidgetStorageOf)
+    if(isChatGone) {
+      this.appWidgetsManager.deletePeerWidgetStorage(peerId);
+    }
 
     // * drop 'you joined this channel' service message
     if(this.appPeersManager.isBroadcast(peerId)) {
@@ -1501,22 +1630,24 @@ export default class DialogsStorage extends AppManager {
       const mid = historyStorage?.channelJoinedMid;
       if(mid) {
         historyStorage.channelJoinedMid = undefined;
-        this.apiUpdatesManager.processLocalUpdate({
-          _: 'updateDeleteChannelMessages',
-          channel_id: peerId.toChatId(),
-          messages: [mid],
-          pts: undefined,
-          pts_count: undefined
-        });
+        this.appMessagesManager.processLocalDeleteMessages(peerId, [mid]);
       }
     }
 
-    this.rootScope.dispatchEvent('peer_deleted', peerId);
+    // * a topic, or a chat of Saved Messages, going takes neither the forum nor Saved Messages out of the recent search
+    // * and the recently closed chats (appUsersManager)
+    if(isChatGone) {
+      this.rootScope.dispatchEvent('peer_deleted', peerId);
+    }
   }
 
   public applyDialogs(
     result: MessagesPeerDialogs | MessagesForumTopics | ({_: 'messages.savedDialogs', dialogs: SavedDialog[]} & Parameters<AppMessagesManager['saveApiResult']>[0]),
-    peerId?: PeerId
+    peerId?: PeerId,
+    // * the notification settings clock's tick the result was asked for at (appNotificationsManager.getSettingsClock)
+    settingsAskedAt?: number,
+    // * the drafts clock's tick the result was asked for at (appDraftsManager.getDraftsClock)
+    draftsAskedAt?: number
   ) {
     // * В эту функцию попадут только те диалоги, в которых есть read_inbox_max_id и read_outbox_max_id, в отличие от тех, что будут в getTopMessages
 
@@ -1527,7 +1658,7 @@ export default class DialogsStorage extends AppManager {
     if(isForum) {
       this.processTopics(peerId, result);
     } else if(isDialog) {
-      this.filterDialogsForStorage(result.dialogs);
+      this.filterDialogsForStorage(result.dialogs, undefined, settingsAskedAt);
     }
 
     this.appMessagesManager.saveApiResult(result);
@@ -1575,7 +1706,7 @@ export default class DialogsStorage extends AppManager {
       }
 
       if(topMid || (dialog as Dialog | ForumTopic).draft?._ === 'draftMessage') {
-        if(this.saveDialog({dialog})) {
+        if(this.saveDialog({dialog, keepPlace: true, settingsAskedAt, draftsAskedAt})) {
           const cache = getUpdateCache(peerId);
 
           if(isForum) {
@@ -1594,6 +1725,13 @@ export default class DialogsStorage extends AppManager {
         }
       } else {
         this.dropDialogWithEvent(peerId, dialogKey);
+
+        // * the chat has no message: the new ones that waited for it, asked for before this answer was, are gone,
+        // * and replayed they would wait for it again and it would be asked for again, for ever. One that came
+        // * after has asked for the chat again: a newer answer is yet to come, and decides then
+        if(isDialog && !this.appMessagesManager.isReloadingConversation(peerId)) {
+          delete this.appMessagesManager.newUpdatesAfterReloadToHandle[this.appMessagesManager.getUpdateAfterReloadKey(peerId)];
+        }
       }
 
       const key = this.appMessagesManager.getUpdateAfterReloadKey(peerId, dialogKey);
@@ -1618,7 +1756,8 @@ export default class DialogsStorage extends AppManager {
 
   public filterDialogsForStorage(
     dialogs: MTDialog[],
-    onPinnedOrder?: (order: PeerId[]) => void
+    onPinnedOrder?: (order: PeerId[]) => void,
+    settingsAskedAt?: number
   ): MTDialog.dialog[] {
     if(onPinnedOrder) {
       onPinnedOrder(dialogs.flatMap((dialog) => {
@@ -1638,7 +1777,7 @@ export default class DialogsStorage extends AppManager {
     // guarantee their relative order, while callers iterate the remaining dialogs in reverse.
     forEachReverse(dialogs, (dialog, idx, arr) => {
       if(dialog._ === 'dialogCommunity') {
-        this.saveDialog({dialog});
+        this.saveDialog({dialog, settingsAskedAt});
         arr.splice(idx, 1);
       } else if(dialog._ === 'dialogFolder') {
         // ! fix 'dialogFolder', maybe there is better way to do it, this only can happen by 'messages.getPinnedDialogs' by folder_id: 0
@@ -1710,22 +1849,49 @@ export default class DialogsStorage extends AppManager {
   }
 
   /**
+   * A dialog's notification settings go to appNotificationsManager, unless they are older than what changed there
+   * since the dialog was asked for (`settingsAskedAt`): then the dialog carries what is kept instead
+   */
+  private saveDialogNotifySettings(
+    dialog: AnyDialog | MTDialog.dialogCommunity,
+    target: {peerId?: PeerId, threadId?: number, communityId?: ChatId},
+    settingsAskedAt: number
+  ) {
+    const dialogWithSettings = dialog as MTDialog.dialog;
+    const kept = this.appNotificationsManager.savePeerSettings({
+      ...target,
+      settings: dialogWithSettings.notify_settings,
+      askedAt: settingsAskedAt
+    });
+    if(kept && kept !== dialogWithSettings.notify_settings) {
+      dialogWithSettings.notify_settings = kept;
+    }
+  }
+
+  /**
    * Won't save migrated from peer, forbidden peers, left and kicked
    */
   public saveDialog({
     dialog,
     ignoreOffsetDate,
-    saveGlobalOffset
+    saveGlobalOffset,
+    keepPlace,
+    settingsAskedAt,
+    draftsAskedAt
   }: {
     dialog: AnyDialog | MTDialog.dialogCommunity,
     ignoreOffsetDate?: boolean,
-    saveGlobalOffset?: boolean
+    saveGlobalOffset?: boolean,
+    // * a dialog refreshed on its own keeps its place among those of its date; a page of the list takes the
+    // * server's order instead
+    keepPlace?: boolean,
+    // * the notification settings clock's tick the dialog was asked for at (appNotificationsManager.getSettingsClock)
+    settingsAskedAt?: number,
+    // * the drafts clock's tick the dialog was asked for at (appDraftsManager.getDraftsClock)
+    draftsAskedAt?: number
   }) {
     if(dialog._ === 'dialogCommunity') {
-      this.appNotificationsManager.savePeerSettings({
-        communityId: dialog.community_id,
-        settings: dialog.notify_settings
-      });
+      this.saveDialogNotifySettings(dialog, {communityId: dialog.community_id}, settingsAskedAt);
       this.appCommunitiesManager?.saveCommunityDialog(dialog);
       return false;
     }
@@ -1766,14 +1932,16 @@ export default class DialogsStorage extends AppManager {
     }
 
     if(isTopic) {
-      const cache = this.getForumTopicsCache(peerId);
-      cache.index.indexObject(topicId, dialog.title);
+      this.indexForumTopic(peerId, topicId, dialog.title);
     } else if(_isDialog && !dialog.migratedTo) {
-      const peerText = this.appPeersManager.getPeerSearchText(peerId);
-      this.dialogsIndex.indexObject(peerId, peerText);
+      this.indexDialogPeer(peerId);
     }
 
     const wasDialogBefore = this.getAnyDialog(peerId, topicId);
+    const wasDateIndex = keepPlace && wasDialogBefore && this.dateIndexes.get(wasDialogBefore);
+    if(wasDateIndex) {
+      this.dateIndexes.set(dialog, wasDateIndex);
+    }
 
     let mid: number, message: MyMessage;
     if(dialog.top_message || true) {
@@ -1870,7 +2038,9 @@ export default class DialogsStorage extends AppManager {
       dialog.draft = this.appDraftsManager.saveDraft({
         peerId,
         threadId: topicId,
-        draft: dialog.draft
+        draft: dialog.draft,
+        cloud: true,
+        askedAt: draftsAskedAt
       });
     } else {
       dialog.savedPeerId = savedPeerId;
@@ -1904,7 +2074,7 @@ export default class DialogsStorage extends AppManager {
         this.rootScope.dispatchEvent('history_reply_markup', {peerId});
       }
 
-      if(historyStorage.originalInsertSlice) {
+      if(historyStorage.awaitsChannelJoined) {
         this.appMessagesManager.insertChannelJoinedService(peerId, historyStorage, historyStorage.history.slice);
       }
     } else if(_isDialog && !wasDialogBefore) {
@@ -1922,11 +2092,7 @@ export default class DialogsStorage extends AppManager {
       historyStorage.readMaxId = dialog.read_inbox_max_id;
       historyStorage.readOutboxMaxId = dialog.read_outbox_max_id;
 
-      this.appNotificationsManager.savePeerSettings({
-        peerId,
-        threadId: isTopic ? dialog.id : undefined,
-        settings: dialog.notify_settings
-      });
+      this.saveDialogNotifySettings(dialog, {peerId, threadId: isTopic ? dialog.id : undefined}, settingsAskedAt);
     }
 
     if(_isDialog && channelId && dialog.pts) {
@@ -1967,6 +2133,16 @@ export default class DialogsStorage extends AppManager {
 
     if(isIconChanged) {
       this.rootScope.dispatchEvent('avatar_update', {peerId, threadId});
+    }
+
+    // * the forum's search finds a topic by the title it has now: saveDialog indexes a topic it saves, but an edit
+    // * changes the title in place (applyForumTopicEdit), and with every topic loaded the search asks nobody else
+    if(isTitleChanged) {
+      this.indexForumTopic(peerId, threadId, topic.title);
+      // * and the forum's last search is looked up again: the same query asked once more finds it by its new title
+      if(this.cachedResults.folderId === this.getFilterIdForForum(topic)) {
+        this.cachedResults.query = '';
+      }
     }
 
     if(isChanged) {
@@ -2061,7 +2237,7 @@ export default class DialogsStorage extends AppManager {
         filterId/*  as REAL_FOLDER_ID */;
     let curDialogStorage = this.getFolderDialogs(filterId, skipMigrated);
 
-    const indexKey = this.getDialogIndexKeyByFilterId(filterId);
+    let indexKey = this.getDialogIndexKeyByFilterId(filterId);
     const isSearchSupported = filterType !== FilterType.Saved;
     const isServerSearchSupported = filterType === FilterType.Forum;
 
@@ -2135,8 +2311,12 @@ export default class DialogsStorage extends AppManager {
       const folder = this.getFolder(filterId);
       folder.count = result.count;
 
-      if(skipMigrated) {
-        curDialogStorage = this.getFolderDialogs(filterId, skipMigrated);
+      // * the list as it is now, not the one read before the page was asked for: a reorder of the folders meanwhile
+      // * (filter_order) builds every folder's list anew, and a chat folder's index goes with its place - unless the
+      // * chat folder is gone meanwhile, and its index with it
+      curDialogStorage = this.getFolderDialogs(filterId, skipMigrated);
+      if(isVirtualFilter || REAL_FOLDERS.has(filterId) || this.filtersStorage.getFilter(filterId)) {
+        indexKey = this.getDialogIndexKeyByFilterId(filterId);
       }
 
       offset = this.getOffsetByIndex(curDialogStorage, offsetIndex, indexKey);
@@ -2236,7 +2416,8 @@ export default class DialogsStorage extends AppManager {
       return !excludedPeerIds?.has(peerId);
     });
     for(const peerId of peerIds) {
-      await this.appMessagesManager.markDialogUnread({peerId, read: true});
+      // * a chat that cannot be read (gone, refused by the server) does not leave the rest of the folder unread
+      await this.appMessagesManager.markDialogUnread({peerId, read: true}).catch(noop);
     }
   }
 
@@ -2353,11 +2534,18 @@ export default class DialogsStorage extends AppManager {
       // error, or a topic merely ABSENT from the response (e.g. a brand-new topic not yet queryable
       // by id right after creation — a replication-lag race), must stay refetchable.
       const resolveLeft = (isDeleted: (encodedTopicId: number) => boolean) => {
+        const deleted = new Set<number>();
         for(const topicId in promises) {
           promises[topicId].resolve(undefined);
           if(isDeleted(+topicId)) {
             cache.deletedTopics.add(+topicId);
+            deleted.add(+topicId);
           }
+        }
+
+        // the widgets of their messages keep nothing more, loaded or not (topics deleted elsewhere)
+        if(deleted.size) {
+          this.appWidgetsManager.deleteWidgetStorageOf(peerId, (message) => deleted.has(getMessageThreadId(message, {isForum: true})));
         }
       };
 
@@ -2373,6 +2561,8 @@ export default class DialogsStorage extends AppManager {
           const cutoffGeneration = this.appMessagesManager.getChannelAvailableMinIdGeneration(peerId);
           const cutoffChanged = () => attempt < CHANNEL_CUTOFF_RETRY_LIMIT &&
             cutoffGeneration !== this.appMessagesManager.getChannelAvailableMinIdGeneration(peerId);
+          const settingsAskedAt = this.appNotificationsManager.getSettingsClock();
+          const draftsAskedAt = this.appDraftsManager.getDraftsClock();
           const result = await Promise.all([
             this.apiManager.invokeApi('messages.getForumTopicsByID', {
               peer: this.appPeersManager.getInputPeerById(peerId),
@@ -2411,7 +2601,7 @@ export default class DialogsStorage extends AppManager {
             .map((topic) => topic.id)
           );
 
-          this.applyDialogs(messagesForumTopics, peerId);
+          this.applyDialogs(messagesForumTopics, peerId, settingsAskedAt, draftsAskedAt);
 
           if(typeof allMessagesForumTopicsResult?.count === 'number') {
             topicsFolder.count = allMessagesForumTopicsResult.count;
@@ -2615,7 +2805,12 @@ export default class DialogsStorage extends AppManager {
 
   // * SAVED SECTION END
 
-  private handleDialogTogglePinned(dialog: AnyDialog, pinned: boolean, folderId: number) {
+  /**
+   * `peerId`: whose dialog it is, and `savedPeerId` which of Saved Messages' - also without it at hand: one
+   * pinned elsewhere that is not loaded here is asked for (handleNewDialogs reloads it), as handleDialogsPinned
+   * does with a pin order
+   */
+  private handleDialogTogglePinned(dialog: AnyDialog, pinned: boolean, folderId: number, peerId: PeerId, savedPeerId?: PeerId) {
     if(dialog) {
       if(!pinned) {
         this.handleDialogUnpinning(dialog, folderId);
@@ -2626,7 +2821,7 @@ export default class DialogsStorage extends AppManager {
       this.generateIndexForDialog(dialog);
     }
 
-    this.appMessagesManager.scheduleHandleNewDialogs(dialog.peerId, dialog);
+    this.appMessagesManager.scheduleHandleNewDialogs(peerId, dialog ?? savedPeerId);
   }
 
   public handleDialogsPinned(folderId: number, order: (Dialog['peerId'] | ForumTopic['id'] | SavedDialog['savedPeerId'])[]) {
@@ -2738,7 +2933,19 @@ export default class DialogsStorage extends AppManager {
       }
     } */
 
-    this.handleDialogTogglePinned(dialog, update.pFlags.pinned, folderId);
+    const isSaved = update._ === 'updateSavedDialogPinned';
+    // * the pin order takes the pin at once, in the order the pins come: a dialog takes its place from it only
+    // * when it is indexed later (handleNewDialogs) or asked for (one not loaded; getSavedDialogById rebuilds a
+    // * Saved Messages subdialog's pin from it), and pins of one batch must not swap places meanwhile
+    this.togglePinInOrder(folderId, peerId, !!update.pFlags.pinned);
+
+    this.handleDialogTogglePinned(
+      dialog,
+      update.pFlags.pinned,
+      folderId,
+      isSaved ? this.appPeersManager.peerId : peerId,
+      isSaved ? peerId : undefined
+    );
   };
 
   private onUpdatePinnedForumTopic = (update: Update.updatePinnedForumTopic) => {
@@ -2750,7 +2957,7 @@ export default class DialogsStorage extends AppManager {
       return;
     }
 
-    this.handleDialogTogglePinned(topic, update.pFlags.pinned, this.getFilterIdForForum(topic));
+    this.handleDialogTogglePinned(topic, update.pFlags.pinned, this.getFilterIdForForum(topic), peerId);
   };
 
   private onUpdatePinnedDialogs = (update: Update.updatePinnedDialogs | Update.updatePinnedSavedDialogs) => {
@@ -2777,7 +2984,9 @@ export default class DialogsStorage extends AppManager {
       type S = Modify<MessagesSavedDialogs.messagesSavedDialogs, {dialogs: Array<SavedDialog>}>;
       let promise: Promise<{
         result: MessagesPeerDialogs | S,
-        cutoffGeneration?: string | number
+        cutoffGeneration?: string | number,
+        settingsAskedAt?: number,
+        draftsAskedAt?: number
       }>;
       if(isSaved) {
         promise = (this.apiManager.invokeApi('messages.getPinnedSavedDialogs') as Promise<S>)
@@ -2786,6 +2995,8 @@ export default class DialogsStorage extends AppManager {
         promise = (async() => {
           for(let attempt = 0; ; ++attempt) {
             const cutoffGeneration = this.appMessagesManager.getChannelAvailableMinIdGeneration();
+            const settingsAskedAt = this.appNotificationsManager.getSettingsClock();
+            const draftsAskedAt = this.appDraftsManager.getDraftsClock();
             const result = await this.apiManager.invokeApi('messages.getPinnedDialogs', {
               folder_id: folderId
             });
@@ -2793,7 +3004,7 @@ export default class DialogsStorage extends AppManager {
               cutoffGeneration === this.appMessagesManager.getChannelAvailableMinIdGeneration() ||
               attempt >= CHANNEL_CUTOFF_RETRY_LIMIT
             ) {
-              return {result, cutoffGeneration};
+              return {result, cutoffGeneration, settingsAskedAt, draftsAskedAt};
             }
           }
         })();
@@ -2802,7 +3013,7 @@ export default class DialogsStorage extends AppManager {
       const communityPinStateTokens = isSaved ?
         undefined :
         this.appCommunitiesManager.captureCommunityPinState();
-      promise.then(({result: _result, cutoffGeneration}) => {
+      promise.then(({result: _result, cutoffGeneration, settingsAskedAt, draftsAskedAt}) => {
         if(
           cutoffGeneration !== undefined &&
           cutoffGeneration !== this.appMessagesManager.getChannelAvailableMinIdGeneration()
@@ -2855,7 +3066,7 @@ export default class DialogsStorage extends AppManager {
             changedCommunityIds
           );
         }
-        this.applyDialogs(result);
+        this.applyDialogs(result, undefined, settingsAskedAt, draftsAskedAt);
 
         this.handleDialogsPinned(folderId, order);
       });
@@ -2909,8 +3120,15 @@ export default class DialogsStorage extends AppManager {
       return;
     }
 
+    if(!!dialog.pFlags.view_forum_as_messages === update.enabled) {
+      return;
+    }
+
     if(update.enabled) dialog.pFlags.view_forum_as_messages = true;
     else delete dialog.pFlags.view_forum_as_messages;
     this.setDialogToState(dialog);
+    // * what is unread of a forum is its topics, of one shown as messages its messages: its folders count it, and its
+    // * row shows it, the new way
+    this.processChangedUnreadOrUnmuted(peerId);
   };
 }

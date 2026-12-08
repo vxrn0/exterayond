@@ -8,6 +8,7 @@ import type {MyStickerSetInput} from '@lib/appManagers/utils/stickers/constants'
 export type ReferenceContext =
   ReferenceContext.referenceContextProfilePhoto |
   ReferenceContext.referenceContextMessage |
+  ReferenceContext.referenceContextScheduledMessage |
   ReferenceContext.referenceContextMessageRich |
   ReferenceContext.referenceContextMessageRichTranslation |
   ReferenceContext.referenceContextEmojiesSounds |
@@ -20,6 +21,7 @@ export type ReferenceContext =
   ReferenceContext.referenceContextPremiumPromo |
   ReferenceContext.referenceContextWebPage |
   ReferenceContext.referenceContextBotApp |
+  ReferenceContext.referenceContextBotPreview |
   ReferenceContext.referenceContextChatInvite |
   ReferenceContext.referenceContextEffects |
   ReferenceContext.referenceContextStarsTransaction |
@@ -29,6 +31,7 @@ export type ReferenceContext =
   ReferenceContext.referenceContextStickerSet |
   ReferenceContext.referenceContextAvailableEffects |
   ReferenceContext.referenceContextStickerSearch |
+  ReferenceContext.referenceContextStickerSearchQuery |
   ReferenceContext.referenceContextSavedMusic |
   ReferenceContext.referenceContextDraft;
 
@@ -40,6 +43,13 @@ export namespace ReferenceContext {
 
   export type referenceContextMessage = {
     type: 'message',
+    peerId: PeerId,
+    messageId: number
+  };
+
+  /** A scheduled message has ids of its own, which `messages.getMessages` does not know */
+  export type referenceContextScheduledMessage = {
+    type: 'scheduledMessage',
     peerId: PeerId,
     messageId: number
   };
@@ -106,6 +116,12 @@ export namespace ReferenceContext {
     appName: string
   };
 
+  /** A bot's preview media, shown in its profile (`bots.getPreviewMedias`) */
+  export type referenceContextBotPreview = {
+    type: 'botPreview',
+    botId: BotId
+  };
+
   export type referenceContextChatInvite = {
     type: 'chatInvite',
     hash: string
@@ -118,7 +134,12 @@ export namespace ReferenceContext {
   export type referenceContextStarsTransaction = {
     type: 'starsTransaction',
     peerId: PeerId,
-    mid: number
+    mid: number,
+    // * whose balance it is of, and what payments.getStarsTransactionsByID finds it by (tdlib's fileSourceStarTransaction)
+    ownerPeerId: PeerId,
+    transactionId: string,
+    refund?: boolean,
+    ton?: boolean
   };
 
   export type referenceContextSavedGifs = {
@@ -145,6 +166,14 @@ export namespace ReferenceContext {
   export type referenceContextStickerSearch = {
     type: 'stickerSearch',
     emoticon: string
+  };
+
+  /** A page of the server's sticker search for a query (messages.searchStickers) */
+  export type referenceContextStickerSearchQuery = {
+    type: 'stickerSearchQuery',
+    q: string,
+    offset: number,
+    langCodes: string[]
   };
 
   export type referenceContextSavedMusic = {
@@ -196,17 +225,23 @@ export class ReferencesStorage extends AppManager {
   // }
 
   public saveContext(reference: ReferenceBytes, context: ReferenceContext, contexts?: ReferenceContexts) {
-    // if(!context) {
-    //   debugger;
-    // }
-
     [contexts, reference] = this.getContexts(reference);
+    // * nothing to refresh by: kept, it would hold the reference after its last real context is gone. The bytes still
+    // lead to the array the contexts it has keep, as they may have just been renewed in it
+    if(!context && !contexts) {
+      return;
+    }
+
+    this.links[bytesToHex(reference)] = reference;
+    if(!context) {
+      return;
+    }
+
     if(!contexts) {
       contexts = new Set();
       this.contexts.set(reference, contexts);
     }
 
-    this.links[bytesToHex(reference)] = reference;
     for(const _context of contexts) {
       if(deepEqual(_context, context)) {
         return;
@@ -254,6 +289,10 @@ export class ReferencesStorage extends AppManager {
 
   private getRefreshPromise(context: ReferenceContext): any {
     switch(context?.type) {
+      // * an avatar comes with its peer's full profile (its photo, the fallback and the personal one)
+      case 'profilePhoto':
+        return this.appProfileManager.getProfileByPeerId(context.peerId, true);
+
       case 'message': {
         // const message = copy(this.appMessagesManager.getMessageByPeer(context.peerId, context.messageId));
         return this.appMessagesManager.reloadMessage(context.peerId, context.messageId, true);
@@ -261,6 +300,9 @@ export class ReferencesStorage extends AppManager {
         //   this.log('FILE_REFERENCE_EXPIRED: got message', context, message, _message);
         // });
       }
+
+      case 'scheduledMessage':
+        return this.appMessagesManager.reloadScheduledMessage(context.peerId, context.messageId);
 
       case 'messageRich':
         return this.appMessagesManager.refreshRichMessage(
@@ -298,26 +340,41 @@ export class ReferencesStorage extends AppManager {
       case 'premiumPromo':
         return this.appPaymentsManager.getPremiumPromo(true);
 
+      case 'starsTransaction':
+        return this.appPaymentsManager.getStarsTransactionsByID(
+          context.transactionId,
+          context.ton,
+          context.refund,
+          context.ownerPeerId
+        );
+
       case 'webPage':
         return this.appWebPagesManager.getWebPage(context.url);
 
       case 'botApp':
         return this.appAttachMenuBotsManager.getBotApp(context.botId, context.appName);
 
+      case 'botPreview':
+        return this.appBotsManager.getPreviewMedias(context.botId, true);
+
       case 'chatInvite':
         return this.appChatInvitesManager.checkChatInvite(context.hash);
+
+      case 'reactions':
+        return this.appReactionsManager.resetAvailableReactions();
 
       case 'effects':
         return this.appReactionsManager.getAvailableEffects(true);
 
+      // * the lists themselves stay as they are: they may hold a change going back for a fresh reference
       case 'savedGifs':
-        return this.appGifsManager.getGifs(true);
+        return this.appGifsManager.refreshGifsReferences();
 
       case 'recentStickers':
-        return this.appStickersManager.getRecentStickers(true);
+        return this.appStickersManager.refreshStickersReferences('recent');
 
       case 'favedStickers':
-        return this.appStickersManager.getFavedStickers(true);
+        return this.appStickersManager.refreshStickersReferences('faved');
 
       case 'stickerSet':
         return this.appStickersManager.getStickerSet(context.input, {overwrite: true});
@@ -326,11 +383,16 @@ export class ReferencesStorage extends AppManager {
         return this.appReactionsManager.getAvailableEffects(true);
 
       case 'stickerSearch':
+        // * asked anew: the search kept for the emoji is the one that brought the reference
         return this.appStickersManager.getStickersByEmoticon({
           emoticon: context.emoticon,
           includeServerStickers: true,
-          includeOurStickers: false
+          includeOurStickers: false,
+          overwrite: true
         });
+
+      case 'stickerSearchQuery':
+        return this.appStickersManager.searchStickersOnServer(context.q, context.offset, true, context.langCodes);
 
       case 'savedMusic':
         // Ask for the exact document rather than re-reading page 0 — a track that sits deeper in
@@ -350,7 +412,10 @@ export class ReferencesStorage extends AppManager {
   public refreshReference(reference: ReferenceBytes, context?: ReferenceContext): Promise<Uint8Array | number[]> {
     const log = this.log.bindPrefix('refreshReference');
     log('start', reference.slice(), context);
+    // * the bytes the server refused: a copy of them may stand for a reference refreshed since
+    let usedHex: string;
     if(!context) {
+      usedHex = bytesToHex(reference);
       const c = this.getContext(reference);
       if(!c) {
         log('got no context for reference', reference.slice());
@@ -376,7 +441,8 @@ export class ReferencesStorage extends AppManager {
     const onFinish = () => {
       const newHex = bytesToHex(reference);
       log('refreshed, reference before', hex, 'after', newHex);
-      if(hex !== newHex) {
+      // * the same fresh bytes again for a copy of older ones are no sign the context has lost the media
+      if(hex !== newHex || (usedHex && usedHex !== newHex)) {
         return reference;
       }
 
