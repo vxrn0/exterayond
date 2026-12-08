@@ -1,3 +1,4 @@
+import noop from '@helpers/noop';
 import type SidebarSlider from '@components/slider';
 import type SliderSuperTab from '@components/sliderTab';
 import type {SliderSuperTabConstructable} from '@components/sliderTab';
@@ -35,7 +36,11 @@ export const NON_NAVIGABLE_SECTIONS = new Set([
   'AppChangeLoginEmailTab',
   // one weekday of the business-hours schedule, and the zone picker it hands its choice back to
   'AppBusinessHoursDayTab',
-  'AppTimezoneTab'
+  'AppTimezoneTab',
+  // the debugging tools under the version line, kept out of the way like every client's debug menu
+  'AppExperimentalTab',
+  // one chat type's exceptions, whose list the Notifications tab keeps
+  'AppNotificationExceptionsTab'
 ]);
 
 /**
@@ -44,6 +49,11 @@ export const NON_NAVIGABLE_SECTIONS = new Set([
  */
 export const A11Y_ONLY_ENTRIES = new Set([
   'AppGeneralSettingsTab:GeneralSettings.IncreaseContrast'
+]);
+
+/** Rows of the wallet, which Settings shows only once it is released (`WALLET_RELEASED`) */
+export const WALLET_ENTRIES = new Set([
+  'AppSettingsTab:WalletAttachMoney'
 ]);
 
 type SectionOpener = (slider: SidebarSlider, middleware?: Middleware) => Promise<SliderSuperTab> | SliderSuperTab;
@@ -121,9 +131,31 @@ const SECTION_OPENERS: {[sectionId: string]: SectionOpener} = {
   // a free account gets the Business promo instead, as it does from Edit Profile
   AppBusinessHoursTab: (slider) => hotReloadGuard.tabs.openBusinessEditorTab(slider, hotReloadGuard.tabs.AppBusinessHoursTab),
   AppBusinessLocationTab: (slider) => hotReloadGuard.tabs.openBusinessEditorTab(slider, hotReloadGuard.tabs.AppBusinessLocationTab),
+  AppBusinessChatLinksTab: (slider) => hotReloadGuard.tabs.openBusinessEditorTab(slider, hotReloadGuard.tabs.AppBusinessChatLinksTab),
+  AppBusinessIntroTab: (slider) => hotReloadGuard.tabs.openBusinessEditorTab(slider, hotReloadGuard.tabs.AppBusinessIntroTab),
+  // the current passcode is asked for first, as it is from Privacy and Security
+  AppPasscodeLockTab: (slider) => hotReloadGuard.tabs.AppPasscodeLockTab.openChecked(slider),
+  // and so is the cloud password while one is set
+  AppTwoStepVerificationTab: async(slider, middleware) => {
+    const state = await rootScope.managers.passwordManager.getState();
+    if(middleware && !middleware()) {
+      return;
+    }
+
+    return hotReloadGuard.tabs.AppTwoStepVerificationTab.openChecked(slider, state);
+  },
   AppActiveWebSessionsTab: async(slider, middleware) => {
     const authorizations = await rootScope.managers.appSeamlessLoginManager.getWebAuthorizations();
     return openTab(slider, hotReloadGuard.tabs.AppActiveWebSessionsTab, middleware, authorizations);
+  },
+  // the payload Settings gives it (its rows load it as the tab opens)
+  AppEditProfileTab: (slider, middleware) => {
+    return openTab(slider, hotReloadGuard.tabs.AppEditProfileTab, middleware, hotReloadGuard.tabs.getEditProfileInitArgs(true));
+  },
+  AppMessagesAutoDeleteTab: async(slider, middleware) => {
+    const period = await rootScope.managers.appPrivacyManager.getDefaultAutoDeletePeriod();
+    // opened on its own, so there is no Privacy row waiting for the new value
+    return openTab(slider, hotReloadGuard.tabs.AppMessagesAutoDeleteTab, middleware, {period, onSaved: noop});
   }
 };
 
