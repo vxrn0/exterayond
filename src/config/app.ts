@@ -6,6 +6,7 @@
  */
 
 import type {TrueDcId} from '@types';
+import {BASE_DC_ID} from '@lib/accounts/authKeyFingerprint';
 
 export const MAIN_DOMAINS = ['web.telegram.org', 'webk.telegram.org'];
 export const DEFAULT_BACKGROUND_SLUG = 'pattern';
@@ -23,7 +24,7 @@ const App = {
   langPack: 'webk',
   langPackCode: 'en',
   domains: MAIN_DOMAINS,
-  baseDcId: 2 as TrueDcId,
+  baseDcId: BASE_DC_ID as TrueDcId,
   isMainDomain: MAIN_DOMAINS.includes(location.hostname),
   suffix: 'K',
   threads,
@@ -31,6 +32,11 @@ const App = {
   cryptoWorkers: threads,
   interclientBroadcastChannel: 'tgweb'
 };
+
+// * "Telegram WebK 2.2 (681)" - how the app names itself, in the main menu and under Settings
+export function getAppVersionText() {
+  return `Telegram Web${App.suffix} ${App.version} (${App.build})`;
+}
 
 if(App.isMainDomain) { // use Webogram credentials then
   App.id = 2496;
