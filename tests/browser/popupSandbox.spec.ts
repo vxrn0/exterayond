@@ -104,7 +104,9 @@ function collectLayoutComplaints() {
   // Only at the end of the scroll: anywhere else the card's edge is a scroll position, and a list
   // still filling itself passes through every position on its way.
   popup.querySelectorAll('.sidebar-left-section').forEach((section) => {
-    if(getComputedStyle(section).boxShadow === 'none') return;
+    // a card that is not rendered (a screen of a stack under another one, `display: none`) paints no shadow, and its
+    // zero-sized box would read as no room at all
+    if(!section.getClientRects().length || getComputedStyle(section).boxShadow === 'none') return;
 
     for(let clipper = section.parentElement; clipper && popup.contains(clipper); clipper = clipper.parentElement) {
       const style = getComputedStyle(clipper);
@@ -142,10 +144,11 @@ async function layoutComplaints(page: Page): Promise<string[]> {
 }
 
 /** Reduced animations, as Power Saving sets them; the sandbox runs no `appImManager` to put the body's classes on. */
-function reduceAnimations() {
+async function reduceAnimations() {
   const [, setAppSettings] = (window as any).useAppSettings();
   setAppSettings('liteMode', 'motion', true);
-  document.body.classList.remove('animation-level-2');
+  const {default: applyAnimationLevelClasses} = await window.e2eImport('/src/helpers/dom/applyAnimationLevelClasses.ts');
+  applyAnimationLevelClasses(1);
 }
 
 for(const reduced of [false, true]) for(let part = 0; part < PARTS; ++part) test(`every popup story opens and becomes visible (part ${part + 1}/${PARTS}${reduced ? ', reduced animations' : ''})`, async({page}) => {

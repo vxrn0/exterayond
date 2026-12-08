@@ -82,7 +82,7 @@ window.e2eImport = (path) => modules[path] ? modules[path]() :
 })();
 
 /**
- * `/__e2e/ready` answers 503 until a bundling server (Vite's Full Bundle Mode) has its first bundle, and 200 once it
+ * `/__tests/browser/ready` answers 503 until a bundling server (Vite's Full Bundle Mode) has its first bundle, and 200 once it
  * has, or at once on a server that bundles nothing. Before the bundle a page gets a stand-in that waits for it over
  * the hot-update socket, which these servers do not have: the stand-in would wait for ever. So a suite's
  * `webServer.url` is this.
@@ -90,7 +90,7 @@ window.e2eImport = (path) => modules[path] ? modules[path]() :
 export const bundleReady: Plugin = {
   name: 'e2e-bundle-ready',
   configureServer(server) {
-    server.middlewares.use('/__e2e/ready', (_req, res) => {
+    server.middlewares.use('/__tests/browser/ready', (_req, res) => {
       const bundled = server.environments.client.bundledDev as unknown as {initialBuildCompleted: boolean} | undefined;
       res.statusCode = !bundled || bundled.initialBuildCompleted ? 200 : 503;
       res.end();
