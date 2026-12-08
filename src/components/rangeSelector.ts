@@ -146,9 +146,10 @@ export default class RangeSelector {
     this.events?.onScrub && this.events.onScrub(value);
   };
 
+  /** @returns the share of the range filled, as `setFilled` */
   public setProgress(value: number) {
     this.seek.value = '' + value;
-    this.setFilled(+this.seek.value); // clamp
+    return this.setFilled(+this.seek.value); // clamp
   }
 
   public addProgress(value: number) {
@@ -171,6 +172,8 @@ export default class RangeSelector {
     } else {
       this.filled.style.width = (percents * 100) + '%';
     }
+
+    return percents;
   }
 
   /**

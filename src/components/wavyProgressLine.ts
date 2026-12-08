@@ -106,9 +106,10 @@ export default class WavyProgressLine extends MediaProgressLine {
   };
 
   public setFilled(value: number) {
-    super.setFilled(value);
+    const percents = super.setFilled(value);
     this.renderWave();
     this.ensureLoop();
+    return percents;
   }
 
   private renderWave() {

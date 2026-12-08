@@ -19,8 +19,11 @@ import wrapSticker from '@components/wrappers/sticker';
 import showStickersPopup from '@components/popups/stickers';
 import PremiumOptionsForm from '@components/premium/premiumOptionsForm';
 import RowTsx from '@components/rowTsx';
+import createNewBadge from '@components/newBadge';
+import Star3D from '@components/star3D';
 import PopupElement from '@components/popups/indexTsx';
 import MediaHeader from '@components/mediaHeader';
+import SponsoredToggle from '@components/premium/sponsoredToggle';
 import {hotReloadGuard} from '@lib/solidjs/hotReloadGuardProvider';
 import {bindManagersToSession} from '@lib/accounts/bindManagersToAccount';
 
@@ -50,6 +53,8 @@ export function getGiftDetails(data: PremiumPromoData) {
  */
 export default function PromoSlide(props: {
   data: PremiumPromoData,
+  /** false while another slide is shown: the 3D star holds still */
+  active?: boolean,
   onSelectFeature: (feature: PremiumPromoFeatureType) => void,
   onSelectPeriod: (option: PremiumSubscriptionOption) => void,
   onClose: (callback?: () => void) => void
@@ -87,7 +92,7 @@ export default function PromoSlide(props: {
         <div class="popup-title" dir="auto">{i18n(headingTitleKey(props.data))}</div>
       </div>
       <div class="popup-body">
-        <HeaderImage data={props.data} />
+        <HeaderImage data={props.data} active={props.active} />
         <Heading data={props.data} onClose={props.onClose} />
         <Show when={withOptions()}>
           <PremiumOptionsForm
@@ -105,6 +110,9 @@ export default function PromoSlide(props: {
             <StatusText data={props.data} onClose={props.onClose} />
           </Show>
         </div>
+        <Show when={props.data.type === 'business' && props.data.isPremiumActive}>
+          <SponsoredToggle managers={props.data.managers} />
+        </Show>
       </div>
     </div>
   );
@@ -127,9 +135,7 @@ function PremiumFeatures(props: {
         <RowTsx clickable={() => props.onSelect(feature.feature)}>
           <RowTsx.Title>
             {i18n(feature.titleLangKey, feature.titleLangArgs)}
-            {feature.new && (
-              <span class="row-title-badge" style={{'background-color': color}}>{i18n('New')}</span>
-            )}
+            {feature.new && createNewBadge()}
           </RowTsx.Title>
           {feature.subtitleLangKey && (
             <RowTsx.Subtitle>{i18n(feature.subtitleLangKey, feature.subtitleLangArgs)}</RowTsx.Subtitle>
@@ -147,10 +153,19 @@ function PremiumFeatures(props: {
   );
 }
 
-function HeaderImage(props: {data: PremiumPromoData}) {
+function HeaderImage(props: {data: PremiumPromoData, active?: boolean}) {
   const emojiStatusId = props.data.emojiStatusId;
 
   if(!emojiStatusId) {
+    // Business has no 3D coin yet, so it keeps the picture
+    if(props.data.type !== 'business') {
+      return (
+        <div class="popup-premium-header-image-container is-star">
+          <Star3D kind="premium" size={120} active={props.active} />
+        </div>
+      );
+    }
+
     return (
       <div class="popup-premium-header-image-container">
         <img class="popup-premium-header-image" src={`${maybe2x('assets/img/premium-star')}.png`} alt="" />

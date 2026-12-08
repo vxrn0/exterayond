@@ -38,6 +38,7 @@ import Button from '@components/button';
 import Modes from '@config/modes';
 import isDocumentRTL from '@helpers/dom/isDocumentRTL';
 import {bindManagersToSession} from '@lib/accounts/bindManagersToAccount';
+import setStyleProperty from '@helpers/dom/setStyleProperty';
 
 const LOAD_NEAREST = 3;
 export const SHOW_NO_AVATAR = true;
@@ -464,6 +465,9 @@ export default class PeerProfileAvatars {
       if(fallback?._ === 'photo') this.fallbackPhotoId = fallback.id;
     }
 
+    // * where the next page of a chat's photos starts: the oldest message the server gave, not the oldest one shown -
+    // * the current photo is taken out of the first page, and from its place it would be given again
+    let chatPhotosOffsetId: number;
     const listLoader: PeerProfileAvatars['listLoader'] = this.listLoader = new ListLoader({
       loadCount: 50,
       loadMore: (anchor, older, loadCount) => {
@@ -494,11 +498,14 @@ export default class PeerProfileAvatars {
 
           promises.push(managers.appMessagesManager.getHistory({
             peerId,
-            offsetId: Number.MAX_SAFE_INTEGER,
+            // * the next page goes on from the oldest photo loaded; the first one starts from the newest
+            offsetId: chatPhotosOffsetId ?? (anchor as Message.messageService)?.mid ?? Number.MAX_SAFE_INTEGER,
             inputFilter: {
               _: 'inputMessagesFilterChatPhotos'
             },
-            limit: loadCount,
+            // * the current photo is taken out of the first page below: one more, or that page falls short
+            // * of loadCount and the loader takes it for the last one
+            limit: listLoader.current ? loadCount : loadCount + 1,
             backLimit: 0
           }));
 
@@ -509,6 +516,9 @@ export default class PeerProfileAvatars {
             if(!messages) {
               messages = value.messages = history.map((mid) => apiManagerProxy.getMessageByPeer(peerId, mid));
             }
+
+            const oldestMid = history?.length ? history[history.length - 1] : messages[messages.length - 1]?.mid;
+            if(oldestMid !== undefined) chatPhotosOffsetId = oldestMid;
 
             filterChatPhotosMessages(value);
 
@@ -673,9 +683,7 @@ export default class PeerProfileAvatars {
         // paint) for nothing and can flicker the loading avatar underneath.
         if(!isPlaying) tab.classList.add('is-playing');
         const value = Math.min(100, (video.currentTime / video.duration) * 100).toFixed(1) + '%';
-        if(tab.style.getPropertyValue('--progress') !== value) {
-          tab.style.setProperty('--progress', value);
-        }
+        setStyleProperty(tab.style, '--progress', value);
       } else if(isPlaying) {
         tab.classList.remove('is-playing');
         tab.style.removeProperty('--progress');
@@ -783,12 +791,15 @@ export default class PeerProfileAvatars {
       return deferred;
     };
 
-    const setBackgroundColors = (bgColors: number[]) => {
+    const setBackgroundColors = (bgColors: number[], radial?: boolean) => {
       let backgroundStr: string;
       if(bgColors) {
         const colors = bgColors.map((color) => getHexColorFromTelegramColor(color));
         if(colors.length === 1) {
           backgroundStr = colors[0];
+        } else if(radial) {
+          // * from the middle of the circle out to the farthest edges, as the other apps draw it
+          backgroundStr = `radial-gradient(farthest-side at 50% var(--profile-avatar-center-y), ${colors.join(', ')})`;
         } else {
           backgroundStr = `linear-gradient(180deg, ${colors.join(', ')})`;
         }
@@ -800,10 +811,10 @@ export default class PeerProfileAvatars {
     const peerProfileAppearance = usePeerProfileAppearance(this.peerId);
     const deferred = deferredPromise<void>();
     createEffect(() => {
-      const {bgColors, backgroundEmojiId} = peerProfileAppearance()
+      const {bgColors, backgroundEmojiId, radial} = peerProfileAppearance()
       // const docId = '5301072507598550489';
 
-      setBackgroundColors(bgColors);
+      setBackgroundColors(bgColors, radial);
       this.setCollapsed(this.isCollapsed());
 
       const isNightTheme = useIsNightTheme();

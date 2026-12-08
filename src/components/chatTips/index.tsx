@@ -61,16 +61,16 @@ const REVEAL_TIMEOUT = 2000;
  * the chat column only ever shows up with a chat in it. So the deck isn't drawn at all, not just
  * hidden: nothing mounts, nothing is fetched, until the window is wide enough for two columns.
  */
-function ChatTips() {
+function ChatTips(props: {page: HTMLElement}) {
   const mediaSizes = useMediaSizes();
   return (
     <Show when={!mediaSizes.isLessThanFloatingLeftSidebar}>
-      <ChatTipsDeck />
+      <ChatTipsDeck page={props.page} />
     </Show>
   );
 }
 
-function ChatTipsDeck() {
+function ChatTipsDeck(props: {page: HTMLElement}) {
   // Through the guard, not `useCurrentPeerId`: that hook imports `appImManager` statically, and a
   // hot update hands the re-evaluated module a second, uninitialised copy of the singleton whose
   // `chat` is undefined — the render then throws and the deck disappears.
@@ -140,6 +140,17 @@ function ChatTipsDeck() {
   });
   onCleanup(() => animationIntersector.unlockGroup(ANIMATION_GROUP));
 
+  // A waiting card is only faded out, and the intersection observer counts what is on it as on
+  // screen: the trending stickers looped unseen behind the card in front. Nothing under a card
+  // plays until it is the one showing.
+  const holdWhileWaiting = (slot: HTMLElement, i: () => number) => {
+    createEffect(() => {
+      if(i() !== index()) {
+        onCleanup(animationIntersector.holdUnder(slot));
+      }
+    });
+  };
+
   // The pill, the nav pills and the corner toggle are drawn like service messages, so they follow
   // `--message-highlighting-color` — which a chat with a custom theme republishes on the document
   // root, repainting them in that chat's colour the instant it opens. Give each of these root
@@ -159,12 +170,15 @@ function ChatTipsDeck() {
   // stay mounted and ready, just not painted.
   return (
     <div ref={pinServiceColor} class={classNames(styles.host, !shown() && styles.hostHidden)}>
-      {/* Portalled to the body and fixed, the way the auth flow pins its corner buttons.
+      {/* Portalled to the page and fixed, the way the auth flow pins its corner buttons.
           `#column-center` carries a translateX that centres the chat beside the sidebar, so its
           box overflows the viewport on the right — anything pinned to that box's own corner
-          lands off-screen. */}
+          lands off-screen. The page has no transform of its own, and when it steps back behind
+          the sign-in screens of another account (`@lib/accounts/addAccount`), the button goes
+          with it. The element itself, not its id: it moves between the tab and a PiP window,
+          and the deck can mount again before the page is back in the document it is looked up in. */}
       <Show when={shown()}>
-        <Portal mount={document.body}>
+        <Portal mount={props.page}>
           <Button.Icon
             ref={pinServiceColor}
             class={styles.toggleButton}
@@ -197,13 +211,14 @@ function ChatTipsDeck() {
               // A waiting card is only faded, so `inert` is what takes it out of the tab order
               // and the accessibility tree — with the keyboard layer: it blocks pointer clicks too.
               <div
+                ref={(slot) => holdWhileWaiting(slot, i)}
                 class={classNames(styles.slot, i() === index() && styles.slotActive)}
                 style={{'--tip-slide': offsetOf(i())}}
                 role="group"
                 aria-labelledby={titleIds[i()]}
                 inert={Modes.a11y && i() !== index()}
               >
-                <TipSlotProvider value={{ready: () => onTipReady(i()), titleId: titleIds[i()]}}>
+                <TipSlotProvider value={{ready: () => onTipReady(i()), titleId: titleIds[i()], isVisible: shown}}>
                   <Dynamic component={Tip} />
                 </TipSlotProvider>
               </div>
@@ -268,9 +283,11 @@ export function renderChatTips(anchor: HTMLElement) {
   container.classList.add(MOUNT_CLASS, styles.mount);
   anchor.after(container);
 
+  // * the page the chats are in, where the deck's corner button goes
+  const page = anchor.closest<HTMLElement>('.page-chats') || document.body;
   container.disposeChatTips = render(() => (
     <SolidJSHotReloadGuardProvider>
-      <ChatTips />
+      <ChatTips page={page} />
     </SolidJSHotReloadGuardProvider>
   ), container);
 

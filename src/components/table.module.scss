@@ -45,6 +45,12 @@
   }
 }
 
+// a peer that opens something takes the keyboard layer's ring outside it, in the cell's padding: the inset one
+// crosses the avatar and the name's last letter
+:global(:root:where(.a11y)) .peer:focus-visible {
+  outline-offset: 2px;
+}
+
 .anonymous {
   background: linear-gradient(180deg, #6ED2FF 1.72%, #34A4FC 94.83%);
   border-radius: 50%;
@@ -60,6 +66,9 @@
   }
 }
 
+// * a pill's colour as it is pressed or hovered
+$pill-pressed: rgba(var(--primary-color-rgb), .2);
+
 .button {
   font-size: var(--font-size-12);
   line-height: 0.5625rem;
@@ -67,11 +76,13 @@
   border-radius: 999px;
   color: var(--primary-color);
   background: rgba(var(--primary-color-rgb), .1);
+  // * a press spreads in the colour its hover takes
+  --ripple-color: #{$pill-pressed};
   white-space: nowrap;
   overflow: hidden;
 
   &:not([disabled]):hover {
-    background: rgba(var(--primary-color-rgb), .2);
+    background: $pill-pressed;
   }
 
   &[disabled] {

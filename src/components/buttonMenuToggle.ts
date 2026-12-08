@@ -20,6 +20,7 @@ import I18n from '@lib/langPack';
 import IS_TOUCH_SUPPORTED from '@environment/touchSupport';
 import ensureButtonSemantics from '@helpers/dom/ensureButtonSemantics';
 import Modes from '@config/modes';
+import verifyMenuItem from '@helpers/verifyMenuItem';
 
 // TODO: refactor for attachClickEvent, because if move finger after touchstart, it will start anyway
 export function ButtonMenuToggleHandler({
@@ -72,7 +73,7 @@ export function ButtonMenuToggleHandler({
 }
 
 export function filterButtonMenuItems(buttons: ButtonMenuItemOptionsVerifiable[]) {
-  return filterAsync(buttons, (button) => button?.verify ? button.verify() ?? false : true);
+  return filterAsync(buttons, verifyMenuItem);
 }
 
 /**
@@ -173,6 +174,8 @@ export default function ButtonMenuToggle({
       const _tempId = ++tempId;
       await onOpenBefore?.(e);
       if(_tempId !== tempId) return;
+      // * also for the menu still closing, which is shown again as it stands
+      if(canOpen && !canOpen()) return;
       if(closeTimeout) {
         clearCloseTimeout();
         if(element?.isConnected) {
@@ -238,6 +241,7 @@ export default function ButtonMenuToggle({
       await doubleRaf();
       if(_tempId !== tempId) {
         _element.remove();
+        return;
       }
 
       if(canOpen && !canOpen()) {
