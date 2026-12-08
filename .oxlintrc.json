@@ -57,7 +57,10 @@
       "src/components/mediaViewer/rtmp.ts",
       "src/lib/calls/callInstance.ts",
       "src/lib/calls/groupCallConnectionInstance.ts",
-      "src/lib/calls/groupCallInstance.ts"
+      "src/lib/calls/groupCallInstance.ts",
+      "src/lib/wallet/engineHost.ts",
+      "src/lib/wallet/stream.ts",
+      "src/lib/wallet/walletSession.ts"
     ],
     "rules": {"tweb/managers-before-await": ["error", {"allowThis": true}]}
   }, {
@@ -74,6 +77,13 @@
     "rules": {"tweb/managers-before-await": "off"}
   }],
   "rules": {
+    "no-restricted-globals": [
+      "error",
+      {
+        "name": "TouchEvent",
+        "message": "Desktop Safari, and Firefox without a touch screen, have no TouchEvent, and the check itself throws there: tell a touch event by `'touches' in e` (it also works for a Document PiP window's events)."
+      }
+    ],
     "jsx-a11y/alt-text": "error",
     "jsx-a11y/anchor-has-content": "error",
     "jsx-a11y/aria-props": "error",
