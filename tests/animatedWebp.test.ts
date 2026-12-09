@@ -25,8 +25,8 @@ describe('isAnimatedWebp', () => {
 
   // * made by a browser: two frames of its encoder, which its own decoder plays as an animation of two frames; a sticker
   test('a browser\'s animation is animated, a still sticker is not', async() => {
-    expect(await isAnimatedWebp(blob(readFileSync('src/tests/fixtures/animation.webp')))).toBe(true);
-    expect(await isAnimatedWebp(blob(readFileSync('src/tests/fixtures/ephemeralBot/media/sticker.webp')))).toBe(false);
+    expect(await isAnimatedWebp(blob(readFileSync('tests/fixtures/animation.webp')))).toBe(true);
+    expect(await isAnimatedWebp(blob(readFileSync('tests/fixtures/ephemeralBot/media/sticker.webp')))).toBe(false);
   });
 
   test('chunks of other kinds before the animation\'s own do not hide it', async() => {

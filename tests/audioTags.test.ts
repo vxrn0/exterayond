@@ -51,7 +51,7 @@ describe('readAudioTags', () => {
   // * the covers are decoded by the browser, so they are checked in one (`e2e/popupSandboxNewMediaMusic.spec.ts`)
   test.each(TAGGED_AUDIO)('reads $file', async({file, type, title}) => {
     vi.spyOn(console, 'warn').mockImplementation(noop);
-    const bytes = readFileSync(`src/tests/fixtures/audio/${file}`);
+    const bytes = readFileSync(`tests/fixtures/audio/${file}`);
     await expect(readAudioTags(new File([bytes], file, {type}))).resolves.toMatchObject({title, performer: TAGGED_AUDIO_PERFORMER});
   });
 
@@ -59,7 +59,7 @@ describe('readAudioTags', () => {
   // * bytes a JPEG or a PNG starts and ends with
   test.each(TAGGED_AUDIO.filter(({cover}) => cover))('takes the whole cover out of $file', async({file, type}) => {
     const {Input, BlobSource, ALL_FORMATS} = await import('mediabunny');
-    const bytes = readFileSync(`src/tests/fixtures/audio/${file}`);
+    const bytes = readFileSync(`tests/fixtures/audio/${file}`);
     const input = new Input({source: new BlobSource(new File([bytes], file, {type})), formats: ALL_FORMATS});
     const [image] = (await input.getMetadataTags()).images;
     input.dispose();

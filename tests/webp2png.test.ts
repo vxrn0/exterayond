@@ -27,7 +27,7 @@ vi.mock('@vendor/libwebp-0.2.0', async(importOriginal) => {
 
 import {webp2png} from '@lib/webp/webp';
 
-const STICKER_PATH = resolve(process.cwd(), 'src/tests/fixtures/ephemeralBot/media/sticker.webp');
+const STICKER_PATH = resolve(process.cwd(), 'tests/fixtures/ephemeralBot/media/sticker.webp');
 
 // * a whole lossless WebP of 28 bytes whatever size it declares: each of its five prefix codes has a single symbol,
 // * such a code takes no bits, so no pixel data follows the header

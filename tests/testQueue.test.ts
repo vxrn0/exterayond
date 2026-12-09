@@ -13,7 +13,7 @@ import writeAtomic from '@tests/helpers/writeAtomic';
  * TWEB_TEST_QUEUE_DIR finds it there too), against a /proc and a /sys of their own (TWEB_TEST_QUEUE_ROOT) whose
  * CPUs, memory and cgroup the test sets: what decides whether a small run starts beside the budget.
  */
-const SCRIPT = path.resolve(__dirname, '../../scripts/test-queue.sh');
+const SCRIPT = path.resolve(__dirname, '../scripts/test-queue.sh');
 // the script as it was before the backfill, which the other checkouts of a machine may still run for months
 const OLD_COMMIT = '038640c96';
 const CPUS = 32;
