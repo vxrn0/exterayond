@@ -8,9 +8,9 @@ import {describe, expect, it} from 'vitest';
 
 // scripts/widget-sandbox-plugin.mjs: what the dev server, the build and the tests resolve the vendored QuickJS build to
 const require = createRequire(import.meta.url);
-const {default: widgetSandboxPlugin, widgetSandboxQuickjsPlugin} = require('../../scripts/widget-sandbox-plugin.mjs');
+const {default: widgetSandboxPlugin, widgetSandboxQuickjsPlugin} = require('../scripts/widget-sandbox-plugin.mjs');
 
-const root = resolve(__dirname, '../..');
+const root = resolve(__dirname, '..');
 const HERE = root + '/src/vendor/widget-sandbox-quickjs/dist/emscripten-module.wasm';
 // where node_modules takes it from in a worktree whose node_modules is the main checkout's (a symlink)
 const ELSEWHERE = '/home/someone/tweb/src/vendor/widget-sandbox-quickjs/dist/emscripten-module.wasm';

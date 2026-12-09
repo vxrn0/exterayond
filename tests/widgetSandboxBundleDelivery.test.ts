@@ -7,9 +7,9 @@ import {describe, expect, it} from 'vitest';
 // The sandbox bundle (~700 KB of linkedom and parse5) is imported by the workers that evaluate it, not by the page
 // (Web A 3.2): the page never carries it for the `worker` transport and never posts it.
 const require = createRequire(import.meta.url);
-const {default: widgetSandboxPlugin, widgetSandboxBundlesPlugin} = require('../../scripts/widget-sandbox-plugin.mjs');
+const {default: widgetSandboxPlugin, widgetSandboxBundlesPlugin} = require('../scripts/widget-sandbox-plugin.mjs');
 
-const root = resolve(__dirname, '../..');
+const root = resolve(__dirname, '..');
 const host = (file: string) => readFileSync(`${root}/src/vendor/widget-sandbox/src/host/${file}`, 'utf8');
 const STATIC_IMPORT = /^import [^\n]*['"]virtual:sandbox-bundle['"]/m;
 const LAZY_IMPORT = /import\(\s*['"]virtual:sandbox-bundle['"]\s*\)/;

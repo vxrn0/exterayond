@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type {MessageMedia} from '@layer';
 
-export const WIDGET_FIXTURES = path.resolve(__dirname, '../../lib/widgetSandbox/fixtures');
+export const WIDGET_FIXTURES = path.resolve(__dirname, '../../src/lib/widgetSandbox/fixtures');
 
 /** Every widget fixture's HTML file under `dir`. */
 export const widgetFixtureFiles = (dir = WIDGET_FIXTURES): string[] => fs.readdirSync(dir, {withFileTypes: true}).flatMap((entry) => {

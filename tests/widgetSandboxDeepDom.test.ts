@@ -22,7 +22,7 @@ import {limitMessages, renderWidget, type Posted} from '@tests/helpers/widgetSan
 // the worker) whose trees the shim builds, and QuickJS held to 128 KiB of stack, where a recursion per level ran out
 // near 350 levels.
 
-const ROOT = path.resolve(__dirname, '../..');
+const ROOT = path.resolve(__dirname, '..');
 const STACK = 128 * 1024;
 /** Nested elements well above what 128 KiB held by recursion (and past strict's nesting-depth cap: run in `compat`). */
 const DEPTH = 1000;
