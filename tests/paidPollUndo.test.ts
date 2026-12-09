@@ -19,6 +19,7 @@ function sendPoll(confirmedPaymentResult: ConfirmedPaymentResult) {
     appMessagesManager: {
       stripEphemeralReply: vi.fn(),
       checkSendOptions: vi.fn(),
+      exteraGhostApplySendParams: vi.fn(),
       generateOutgoingMessage: () => message,
       beforeMessageSending
     },

@@ -1195,7 +1195,7 @@ export class AppPollsManager extends AppManager {
     // * local message is generated with the decided date; paid polls are
     // * excluded like Android's invoice/stars sends. The invoke itself goes
     // * through the hook in `invokeSendPoll`.
-    this.appMessagesManager.exteraGhostApplySendParams?.(peerId, params, !!params.confirmedPaymentResult?.starsAmount);
+    this.appMessagesManager.exteraGhostApplySendParams(peerId, params, !!params.confirmedPaymentResult?.starsAmount);
 
     const message = this.appMessagesManager.generateOutgoingMessage(peerId, params);
 
