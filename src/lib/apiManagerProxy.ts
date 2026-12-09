@@ -883,7 +883,7 @@ class ApiManagerProxy extends MTProtoMessagePort {
     //   return;
     // }
 
-    if(import.meta.env.DEV) {
+    if(import.meta.env.DEV && !import.meta.env.VITEST) {
       // * the dev server serves public/ as-is, so a service worker left on
       // * this origin by a production build (a hashed /sw-*.js) stays active
       // * and its fetch handler breaks the dev graph's SharedWorker module
@@ -893,7 +893,7 @@ class ApiManagerProxy extends MTProtoMessagePort {
       const registrations = await navigator.serviceWorker.getRegistrations();
       for(const registration of registrations) {
         const script = (registration.active || registration.installing || registration.waiting)?.scriptURL ?? '';
-        if(!script.includes('/src/')) {
+        if(script && !script.includes('/src/')) {
           this.log('unregistering a stale service worker', script);
           await registration.unregister();
         }

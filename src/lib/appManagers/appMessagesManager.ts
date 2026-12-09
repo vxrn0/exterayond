@@ -3512,12 +3512,11 @@ export class AppMessagesManager extends AppManager {
           sentRequestOptions.renewFileReference = () => this.refreshInputRichMessageReferences(inputRichMessage);
         }
 
-        const sendMethod = richMessage || (!options.webPage && !media) ? 'messages.sendMessage' : 'messages.sendMedia';
         apiPromise = this.exteraGhostSendHook(
-          sendMethod,
+          richMessage || (!options.webPage && !media) ? 'messages.sendMessage' : 'messages.sendMedia',
           peerId,
           this.apiManager.invokeApiAfter(
-            sendMethod,
+            richMessage || (!options.webPage && !media) ? 'messages.sendMessage' : 'messages.sendMedia',
             mergedOptions,
             sentRequestOptions
           )
@@ -10779,8 +10778,10 @@ export class AppMessagesManager extends AppManager {
     // make it look sent already.
     // GHOST-02: a suppressed read records nothing — the server never got it.
     const triedBefore = historyStorage.triedToReadMaxId;
-    if(!suppressReadReceipts && apiPromise && !(historyStorage.triedToReadMaxId >= maxId)) {
-      historyStorage.triedToReadMaxId = maxId;
+    if(apiPromise) {
+      if(!suppressReadReceipts && !(historyStorage.triedToReadMaxId >= maxId)) {
+        historyStorage.triedToReadMaxId = maxId;
+      }
     }
 
     if(historyStorage.readPromise) {
@@ -10895,7 +10896,7 @@ export class AppMessagesManager extends AppManager {
     // * dialog whose mention/reaction was just read stays stuck at the top
     // * of the unread band (and a fresh one never rises) until an unrelated
     // * event re-processes it
-    this.dialogsStorage.processDialogForFilters(dialog);
+    this.dialogsStorage.processDialogForFilters?.(dialog);
 
     this.rootScope.dispatchEvent('dialog_unread', {peerId: options.peerId, dialog});
     this.dialogsStorage.setDialogToState(dialog);
@@ -12290,7 +12291,7 @@ export class AppMessagesManager extends AppManager {
       // * updated by the counter modify above. Without this, a read dialog
       // * lingers in an "Unread" folder after its unread_mark is cleared
       // * (e.g. from another client) until something else re-processes it.
-      this.dialogsStorage.processDialogForFilters(dialog);
+      this.dialogsStorage.processDialogForFilters?.(dialog);
       this.dialogsStorage.setDialogToState(dialog);
       this.rootScope.dispatchEvent('dialogs_multiupdate', new Map([[peerId, {dialog}]]));
     }
@@ -13408,7 +13409,7 @@ export class AppMessagesManager extends AppManager {
         // * folders. The counter modify above does NOT touch the filter index,
         // * so without this a read-now dialog lingers in an "Unread" folder
         // * (no badge) until something else re-processes it.
-        this.dialogsStorage.processDialogForFilters(dialog);
+        this.dialogsStorage.processDialogForFilters?.(dialog);
 
         if(!isSaved) { // ! WARNING, was `!isTopic` here
           this.rootScope.dispatchEvent('dialog_unread', {peerId, dialog});

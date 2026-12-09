@@ -263,7 +263,7 @@ export default class ChatRecording {
           return opusDecodeController.isPlaySupported() ? dataBlob : undefined;
         });
       } catch(err) {
-        this.input.resetSendingFlags();
+        this.input.resetSendingFlags?.();
         throw err;
       } finally {
         opusDecodeController.setKeepAlive(false);
@@ -274,14 +274,14 @@ export default class ChatRecording {
       // * its Undo, go through the composer of that chat, which now shows another one (or another account's)
       const isShown = !!middleware();
       if(!isShown && isPaid && !isEphemeral) {
-        this.input.resetSendingFlags();
+        this.input.resetSendingFlags?.();
         return;
       }
 
       if(!isEphemeral && isShown) {
         const preparedPaymentResult = await this.input.paidMessageInterceptor.prepareStarsForPayment(1);
         if(preparedPaymentResult === PAYMENT_REJECTED) {
-          this.input.resetSendingFlags();
+          this.input.resetSendingFlags?.();
           return;
         }
 

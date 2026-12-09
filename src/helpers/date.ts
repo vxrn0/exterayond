@@ -140,6 +140,9 @@ export function formatDateAccordingToTodayNew(time: Date) {
   }).element;
 }
 
+const getMessageTimeOptions = (): Intl.DateTimeFormatOptions =>
+  I18n.getMessageTimeOptions?.() ?? {hour: '2-digit', minute: '2-digit'};
+
 export function formatFullSentTimeRaw(timestamp: number, options: {
   capitalize?: boolean
   noToday?: boolean,
@@ -172,7 +175,7 @@ export function formatFullSentTimeRaw(timestamp: number, options: {
         month: 'short',
         day: 'numeric',
         year: 'numeric',
-        ...(options.combined ? I18n.getMessageTimeOptions() : {})
+        ...(options.combined ? getMessageTimeOptions() : {})
       },
       messageTime: options.combined
     }).element;
@@ -183,7 +186,7 @@ export function formatFullSentTimeRaw(timestamp: number, options: {
       options: {
         month: 'short',
         day: 'numeric',
-        ...(options.combined ? I18n.getMessageTimeOptions() : {})
+        ...(options.combined ? getMessageTimeOptions() : {})
       },
       messageTime: options.combined
     }).element;
@@ -207,7 +210,7 @@ export function formatFullSentTime(timestamp: number, capitalize = true, noToday
 export function formatTime(date: Date) {
   return new I18n.IntlDateElement({
     date,
-    options: I18n.getMessageTimeOptions(),
+    options: getMessageTimeOptions(),
     messageTime: true
   }).element;
 }
