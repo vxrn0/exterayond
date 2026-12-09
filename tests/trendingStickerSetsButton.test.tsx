@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({tab: undefined as any}));
 vi.stubGlobal('IntersectionObserver', IntersectionObserverMock);
 
 vi.mock('@components/solidJsTabs/superTabProvider', () => ({useSuperTab: () => [mocks.tab]}));
+vi.mock('@stores/exterayondSettings', () => ({exterayondSettings: {DisableTrending: false}}));
 vi.mock('@lib/solidjs/hotReloadGuard', () => ({
   useHotReloadGuard: () => ({appImManager: {chat: {peerId: 0}}, appSidebarRight: {}})
 }));

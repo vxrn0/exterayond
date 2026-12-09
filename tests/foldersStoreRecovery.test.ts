@@ -57,6 +57,7 @@ const mocks = vi.hoisted(() => {
     held,
     holding,
     rootScope,
+    read,
     emit(event: string, payload: any) {
       return Promise.all((listeners.get(event) || []).map((listener) => listener(payload)));
     },
@@ -97,10 +98,17 @@ const allChats = makeDialogFilter(0, 0);
 beforeEach(() => {
   vi.resetModules();
   vi.clearAllMocks();
+  localStorage.clear();
+  mocks.filters.clear();
   mocks.listeners.clear();
   mocks.held.length = 0;
   mocks.holding.on = false;
   mocks.unread.count = 0;
+  mocks.rootScope.managers.dialogsStorage.getFolderUnreadCount.mockImplementation(() => mocks.read({
+    unreadUnmutedCount: mocks.unread.count,
+    unreadCount: mocks.unread.count,
+    unreadMentionsCount: 0
+  }));
 });
 
 describe('folders store recovery', () => {

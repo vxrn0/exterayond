@@ -344,7 +344,7 @@ test('a clicked command preserves its original sending context and waits for con
   expect(sendText).not.toHaveBeenCalled();
   resolve();
   await pending;
-  expect(sendText).toHaveBeenCalledWith({peerId: 123, threadId: 42, ephemeral: true, replyToMsgId: 77, text: '/start@test_bot'});
+  expect(sendText).toHaveBeenCalledWith({peerId: 123, threadId: 42, ephemeral: true, replyToMsgId: 77, text: '/start@test_bot', noMarkdown: true});
   sendText.mockClear();
   state.confirm.mockReturnValue(new Promise<void>((r) => {resolve = r;}));
   const stale = invoke();

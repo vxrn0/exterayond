@@ -17,6 +17,7 @@ vi.mock('@lib/langPack', () => ({
   default: {
     countriesList: mocks.countriesList,
     format: (key: string) => key,
+    getMessageTimeOptions: () => ({hour: '2-digit', minute: '2-digit'} as Intl.DateTimeFormatOptions),
     IntlDateElement: class {
       element = document.createElement('span');
     }
