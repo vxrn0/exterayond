@@ -75,7 +75,7 @@ test('an animated WebP is shown and sent as a file, a still one as a photo', asy
   await expect(popup).toBeVisible();
 
   const [still, animation] = await page.evaluate(async() => {
-    const {WEBP_PICTURE_URLS} = await window.e2eImport('/src/tests/fixtures/webpPictures.ts');
+    const {WEBP_PICTURE_URLS} = await window.e2eImport('/tests/fixtures/webpPictures.ts');
     return Promise.all([WEBP_PICTURE_URLS.still, WEBP_PICTURE_URLS.animation].map(async(url: string) => {
       const blob = await (await fetch(url)).blob();
       if(!('ImageDecoder' in window)) return {size: blob.size};
@@ -106,7 +106,7 @@ async function addHeldBackAnimation(page: Page, name: string) {
   await page.evaluate(async(name) => {
     const [{getCurrentNewMediaPopup}, {WEBP_PICTURE_URLS}] = await Promise.all([
       window.e2eImport('/src/components/popups/newMedia.tsx'),
-      window.e2eImport('/src/tests/fixtures/webpPictures.ts')
+      window.e2eImport('/tests/fixtures/webpPictures.ts')
     ]);
     const file = new File([await (await fetch(WEBP_PICTURE_URLS.animation)).blob()], name, {type: 'image/webp'});
     let release: VoidFunction;

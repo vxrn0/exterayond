@@ -28,7 +28,7 @@ async function attach(page: Page, {files, draft, caption, ungroup, payment}: Att
     const {chatStub} = await window.e2eImport('/src/components/popupSandbox/fixtures.ts');
     const {useMockManagers} = await window.e2eImport('/src/components/popupSandbox/environment.ts');
     useMockManagers(); // * no story is opened to bring them: the popup is given a chat of its own
-    const {makeMp3} = await window.e2eImport('/src/tests/fixtures/taggedMp3.ts');
+    const {makeMp3} = await window.e2eImport('/tests/fixtures/taggedMp3.ts');
     const {makeSendingChat} = await window.e2eImport('/src/components/popupSandbox/stories/misc.ts');
     const composer = {value: draft};
     const sendingChat = makeSendingChat(chatStub);

@@ -12,7 +12,7 @@ declare global {
 
 const photoPath = path.resolve('public/assets/img/camomile.jpg');
 // * an animation of two frames, as a browser's decoder plays it
-const animationPath = path.resolve('src/tests/fixtures/animation.webp');
+const animationPath = path.resolve('tests/fixtures/animation.webp');
 
 async function open(page: Page) {
   await page.goto('/?popups=1');
