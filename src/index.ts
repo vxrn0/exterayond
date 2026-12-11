@@ -102,6 +102,25 @@ IMAGE_MIME_TYPES_SUPPORTED_PROMISE.then((mimeTypes) => {
   apiManagerProxy.sendEnvironment();
 });
 
+// Recover stale tabs after a new production deploy replaces hashed lazy chunks.
+// A 15s cooldown in window.sessionStorage prevents reload loops when offline or
+// when a chunk genuinely fails to load.
+if(import.meta.env.PROD) {
+  const PRELOAD_RELOAD_KEY = 'exterayond_preload_reload_at';
+  const PRELOAD_RELOAD_COOLDOWN_MS = 15_000;
+  window.addEventListener('vite:preloadError', (event) => {
+    if(navigator.onLine === false) return;
+    try {
+      const lastReloadAt = Number(window.sessionStorage.getItem(PRELOAD_RELOAD_KEY) || 0);
+      const now = Date.now();
+      if(now - lastReloadAt < PRELOAD_RELOAD_COOLDOWN_MS) return;
+      window.sessionStorage.setItem(PRELOAD_RELOAD_KEY, String(now));
+    } catch{}
+    event.preventDefault();
+    location.reload();
+  });
+}
+
 // * Randomly choose a version if user came from a search engine, and keep it. The choice is Web A's key as
 // * well, kept as JSON: a choice made in either version stays
 function randomlyChooseVersionFromSearch() {

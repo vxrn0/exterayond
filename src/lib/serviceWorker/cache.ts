@@ -4,7 +4,19 @@ const ctx = self as any as ServiceWorkerGlobalScope;
 export const CACHE_ASSETS_NAME = 'cachedAssets';
 
 function isCorrectResponse(response: Response) {
-  return response.ok && response.status === 200;
+  if(!response.ok || response.status !== 200) {
+    return false;
+  }
+
+  // `requestCache` only handles static assets (.js, .css, .wasm, fonts, media).
+  // A static host's SPA fallback can return index.html with 200 OK for a stale
+  // hashed chunk; never serve or cache an HTML payload under an asset URL.
+  const contentType = response.headers.get('content-type');
+  if(contentType && /^text\/html\b/i.test(contentType)) {
+    return false;
+  }
+
+  return true;
 }
 
 function timeoutRace<T extends Promise<any>>(promise: T) {
@@ -20,8 +32,12 @@ export async function requestCache(event: FetchEvent) {
     const cache = await timeoutRace(ctx.caches.open(CACHE_ASSETS_NAME));
     const file = await timeoutRace(cache.match(event.request, {ignoreVary: true}));
 
-    if(file && isCorrectResponse(file)) {
-      return file;
+    if(file) {
+      if(isCorrectResponse(file)) {
+        return file;
+      }
+
+      cache.delete(event.request);
     }
 
     const headers: HeadersInit = {'Vary': '*'};
