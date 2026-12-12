@@ -529,6 +529,8 @@ describe('the exteraless Chats tab', () => {
       'Exterayond.HideHelpSection',
       'Exterayond.HideStories',
       'Exterayond.HideSearchBar',
+      'Exterayond.HideAiEditor',
+      'Exterayond.HideMessageSummary',
       'Exterayond.HideFloatingButton',
       'Exterayond.HideAllChats',
       'Exterayond.DeleteChatForBothSides',
@@ -634,6 +636,18 @@ describe('the exteraless Chats tab', () => {
     detailsRow.querySelector<HTMLInputElement>('.row-checkbox-toggle input').click();
     expect(useExterayondSettings()[0].showMessageDetails).toBe(true);
     setExterayondSetting('showMessageDetails', OE_DEFAULTS.showMessageDetails);
+
+    for(const [title, key] of [
+      ['Exterayond.HideAiEditor', 'OEAppearanceHideAiEditor'],
+      ['Exterayond.HideMessageSummary', 'OEAppearanceHideMessageSummary']
+    ] as const) {
+      const toggleRow = [...document.querySelectorAll<HTMLElement>('.row')]
+      .find((el) => el.querySelector<HTMLElement>('.row-title')?.textContent === title);
+      expect(toggleRow).toBeTruthy();
+      toggleRow.querySelector<HTMLInputElement>('.row-checkbox-toggle input').click();
+      expect(useExterayondSettings()[0][key]).toBe(true);
+      setExterayondSetting(key, OE_DEFAULTS[key]);
+    }
   });
 
   it('updates a Chats select setting through ExterayondSelectRow', async() => {

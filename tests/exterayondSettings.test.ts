@@ -163,6 +163,8 @@ describe('exterayond settings store', () => {
       OEChatsWideFeedPosts: false,
       HideStoriesFromHeader: true,
       HideDialogsSearchField: false,
+      OEAppearanceHideAiEditor: false,
+      OEAppearanceHideMessageSummary: false,
       SearchHashtagDefaultPageChat: 0,
       SearchHashtagDefaultPageChannel: 0,
       OEPillActivePills: '5,6',
@@ -1166,6 +1168,25 @@ describe('exteraless settings application (jsdom)', () => {
     resetExterayondSettings();
     await flush();
     expect(root.classList.contains('oe-hide-dialogs-search-bar')).toBe(false);
+  });
+
+  test('the AI editor and message summary hide classes toggle live and reset off (HIDE-17, HIDE-18)', async() => {
+    const {setExterayondSetting, resetExterayondSettings} = await loadStore();
+    const root = document.documentElement;
+
+    expect(root.classList.contains('oe-hide-ai-editor')).toBe(false);
+    expect(root.classList.contains('oe-hide-message-summary')).toBe(false);
+
+    setExterayondSetting('OEAppearanceHideAiEditor', true);
+    setExterayondSetting('OEAppearanceHideMessageSummary', true);
+    await flush();
+    expect(root.classList.contains('oe-hide-ai-editor')).toBe(true);
+    expect(root.classList.contains('oe-hide-message-summary')).toBe(true);
+
+    resetExterayondSettings();
+    await flush();
+    expect(root.classList.contains('oe-hide-ai-editor')).toBe(false);
+    expect(root.classList.contains('oe-hide-message-summary')).toBe(false);
   });
 
   test('TabTitleType clamps between 0 and 2 and defaults to 0 (LOOK-26)', async() => {
