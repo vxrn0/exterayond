@@ -362,6 +362,11 @@ export const OE_DEFAULTS = {
    */
   OEChatsPreferOriginalQuality: false,
   /**
+   * Android NekoConfig.useOSMDroidMap (default false): false = Google Maps,
+   * true = OpenStreetMap for geo-location links.
+   */
+  useOSMDroidMap: false,
+  /**
    * Android ChatsConfig.hideCameraTile. Web K's attach menu has no camera
    * tile, so the setting's outcome is the base's permanent behavior; the key
    * stays in the record for `.extera` backup compatibility (no UI row).
