@@ -362,6 +362,11 @@ export const OE_DEFAULTS = {
    */
   OEChatsPreferOriginalQuality: false,
   /**
+   * Android ChatsConfig.inlineMathResult (default true): suggests calculated
+   * results for trailing arithmetic expressions ending with `=` in the composer.
+   */
+  OEChatsInlineMathResult: true,
+  /**
    * Android NekoConfig.useOSMDroidMap (default false): false = Google Maps,
    * true = OpenStreetMap for geo-location links.
    */

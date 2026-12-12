@@ -56,7 +56,7 @@ export const KNOWN_UNSUPPORTED_KEYS: string[] = [
   'doNotUseProxy',
   'iosNavigationBarStyle', 'iosChatHeader', 'profileMusicCard',
   'gooeyAvatarAnimation', 'navigationDrawer', 'immersiveDrawerAnimation', 'showFeedTab',
-  'hideKeyboardOnScroll', 'inlineMathResult',
+  'hideKeyboardOnScroll',
   // * showCopyPhotoButton / showSaveMessageButton / showReportButton moved to
   // * SUPPORTED (packet 055)
   'showClearButton',
@@ -207,6 +207,7 @@ const SUPPORTED: SupportedEntry[] = [
   {section: SECTION_EXTERA, key: 'showRepeatMessageButton', kind: 'bool', storeKey: 'showRepeat'},
   {section: SECTION_EXTERA, key: 'alwaysSendInHD', kind: 'bool', storeKey: 'OEChatsAlwaysSendInHD'},
   {section: SECTION_EXTERA, key: 'preferOriginalQuality', kind: 'bool', storeKey: 'OEChatsPreferOriginalQuality'},
+  {section: SECTION_EXTERA, key: 'inlineMathResult', kind: 'bool', storeKey: 'OEChatsInlineMathResult'},
   // * Android hides the attach panel's camera tile; the web attach menu has
   // * none, so the applied flag is a documented no-op (kept for round-trips)
   {section: SECTION_EXTERA, key: 'hideCameraTile', kind: 'bool', storeKey: 'OEChatsHideCameraTile'},
