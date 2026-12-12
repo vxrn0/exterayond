@@ -189,7 +189,7 @@ describe('Accent Color ColorPicker & palette tinting', () => {
     const prevStyle = document.documentElement.getAttribute('style');
     const [prevApp] = useAppSettings();
     const prevTheme = prevApp.theme;
-    const prevThemes = prevApp.themes.map((t) => structuredClone(t));
+    const prevThemes = prevApp.themes?.map((t) => structuredClone(t));
 
     (rootScope as any).managers = {
       appStateManager: {setByKey: () => Promise.resolve()},
@@ -219,8 +219,8 @@ describe('Accent Color ColorPicker & palette tinting', () => {
     } finally {
       themeController.AppBackgroundTab = prevTab;
       (rootScope as any).managers = prevManagers;
-      setAppSettingsSilent('themes', prevThemes);
-      setAppSettingsSilent('theme', prevTheme);
+      setAppSettingsSilent('themes', prevThemes as any);
+      setAppSettingsSilent('theme', prevTheme as any);
       if(prevStyle === null) {
         document.documentElement.removeAttribute('style');
       } else {
