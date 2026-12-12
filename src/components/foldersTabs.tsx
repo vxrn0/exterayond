@@ -1,10 +1,13 @@
 import Badge from '@components/badge';
 import Tabs from '@components/tabs';
 import FolderTitleTsx from '@components/folderTitleTsx';
+import {IconTsx} from '@components/iconTsx';
+import {getIconForFilter} from '@components/sidebarLeft/foldersSidebarContent/utils';
 import {FOLDER_ID_ALL} from '@lib/appManagers/constants';
-import {i18n} from '@lib/langPack';
+import I18n, {i18n} from '@lib/langPack';
+import {clampExterayondSetting, useExterayondSettings} from '@stores/exterayondSettings';
 import useFolders from '@stores/folders';
-import {For} from 'solid-js';
+import {createEffect, For, Show} from 'solid-js';
 
 export default function FoldersTabs(props: {
   scrollableProps?: Partial<Parameters<typeof Tabs.MenuScrollable>[0]>,
@@ -12,6 +15,8 @@ export default function FoldersTabs(props: {
   gradientProps?: Parameters<typeof Tabs.MenuGradient>[0]
 }) {
   const {folderItems} = useFolders();
+  const [exterayondSettings] = useExterayondSettings();
+  const tabTitleType = () => clampExterayondSetting('TabTitleType', exterayondSettings.TabTitleType);
 
   const Tab = (item: typeof folderItems[0]) => {
     const title = () => {
@@ -22,13 +27,38 @@ export default function FoldersTabs(props: {
       return <FolderTitleTsx title={item.filter.title} textColor="secondary-text-color" />;
     };
 
+    const labelText = () => item.id === FOLDER_ID_ALL ?
+      I18n.format('FilterAllChatsShort', true) :
+      (item.filter.title?.text || '');
+
+    let tabEl: HTMLDivElement | undefined;
+    createEffect(() => {
+      if(!tabEl) return;
+      if(tabTitleType() === 1) {
+        const label = labelText();
+        tabEl.title = label;
+        tabEl.setAttribute('aria-label', label);
+      } else {
+        tabEl.removeAttribute('title');
+        tabEl.removeAttribute('aria-label');
+      }
+    });
+
     return (
       <Tabs.MenuTab
-        ref={(ref) => ref.dataset.filterId = '' + item.filter.id}
+        ref={(ref) => {
+          tabEl = ref;
+          ref.dataset.filterId = '' + item.filter.id;
+        }}
       >
-        <span class="text-super" dir="auto">
-          {title()}
-        </span>
+        <Show when={tabTitleType() !== 0}>
+          <IconTsx icon={getIconForFilter(item.filter)} class="folders-tab-icon" />
+        </Show>
+        <Show when={tabTitleType() !== 1}>
+          <span class="text-super" dir="auto">
+            {title()}
+          </span>
+        </Show>
         <Badge
           tag="div"
           size={20}

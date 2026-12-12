@@ -106,6 +106,11 @@ export const OE_DEFAULTS = {
    * (the effective default through NaConfig's legacy preference), 2 off.
    */
   IgnoreUnreadCount: 1,
+  /**
+   * Android NekoConfig.tabsTitleType (`TabTitleType`, default 0): folder tab
+   * presentation — 0 text only (stock Web K), 1 icons only, 2 text with icons.
+   */
+  TabTitleType: 0,
   OEAppearanceMd3Player: true,
   OEAppearanceMd3MiniPlayer: true,
   /**
@@ -568,6 +573,7 @@ const NUMERIC_RANGES: {[K in NumericKey]: readonly [min: number, max: number]} =
   OEChatsBottomButton: [0, 2],
   IdDcType: [0, 2],
   IgnoreUnreadCount: [0, 2],
+  TabTitleType: [0, 2],
   SearchHashtagDefaultPageChat: [0, 2],
   SearchHashtagDefaultPageChannel: [0, 2],
   stickerSize: [4, 20],

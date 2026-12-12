@@ -338,3 +338,16 @@
     background-color: color-mix(in srgb, var(--primary-color) 16%, transparent);
   }
 }
+
+// * LOOK-26 (`TabTitleType`): folder icons in horizontal #folders-tabs.
+#folders-tabs {
+  .folders-tab-icon {
+    font-size: 1.25rem;
+    line-height: 1;
+    flex: 0 0 auto;
+  }
+
+  .folders-tab-icon + .text-super {
+    margin-inline-start: 6px;
+  }
+}

@@ -69,7 +69,7 @@ export const KNOWN_UNSUPPORTED_KEYS: string[] = [
   'doubleTapSeekDuration', 'cameraType', 'videoMessagesCamera',
   // * doubleTapAction / doubleTapActionOutOwner moved to SUPPORTED (packet 089):
   // * Android's EtgBackup DOES export them, under its exteraGram remap tables
-  'translationProvider', 'tabIcons',
+  'translationProvider',
   'predictiveBackIntensity', 'flashWarmth', 'flashIntensity',
   'dividerStyle', 'bottomNavigationBarMode',
   'unlimitedRecentStickers', 'quickAdminShortcuts',
@@ -141,6 +141,16 @@ const remapToOurs = (table: readonly number[], etg: number): number | null => {
   return ours !== undefined && ours >= 0 ? ours : null;
 };
 
+/**
+ * Android's folder tab-title remap (EtgBackup.java):
+ * exteraGram `tabIcons`: 0 = icons+text, 1 = text, 2 = icons.
+ * NekoConfig `TabTitleType`: 0 = text, 1 = icons, 2 = icons+text.
+ */
+const TAB_ICONS_REMAP = {
+  toOurs: [2, 0, 1] as const,
+  toEtg: {0: 1, 1: 2, 2: 0} as {[ours: number]: number}
+};
+
 const SUPPORTED: SupportedEntry[] = [
   {section: SECTION_EXTERA, key: 'disableGreetingSticker', kind: 'bool', storeKey: 'DontSendGreetingSticker'},
   {section: SECTION_EXTERA, key: 'showIdAndDc', kind: 'int', min: 0, max: 2, storeKey: 'IdDcType'},
@@ -183,6 +193,16 @@ const SUPPORTED: SupportedEntry[] = [
   {section: SECTION_EXTERA, key: 'hideReactionsInGroups', kind: 'bool', storeKey: 'OEChatsHideReactionsGroups'},
   {section: SECTION_EXTERA, key: 'showResultsBeforeVoting', kind: 'bool', storeKey: 'OEChatsShowResultsBeforeVoting'},
   {section: SECTION_EXTERA, key: 'showOnlineStatus', kind: 'bool', storeKey: 'ShowOnlineStatus'},
+  {
+    section: SECTION_EXTERA,
+    key: 'tabIcons',
+    kind: 'int',
+    min: 0,
+    max: 2,
+    storeKey: 'TabTitleType',
+    toOurs: (value) => remapToOurs(TAB_ICONS_REMAP.toOurs, value as number),
+    toEtg: (value) => TAB_ICONS_REMAP.toEtg[value as number] ?? null
+  },
   // * Android exports NekoConfig.showRepeat under this alias (EtgBackup.java:371)
   {section: SECTION_EXTERA, key: 'showRepeatMessageButton', kind: 'bool', storeKey: 'showRepeat'},
   {section: SECTION_EXTERA, key: 'alwaysSendInHD', kind: 'bool', storeKey: 'OEChatsAlwaysSendInHD'},
