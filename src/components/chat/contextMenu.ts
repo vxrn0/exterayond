@@ -59,6 +59,7 @@ import {
   exterayondSettings,
   isDoubleTapMenuEvent,
   verifyCopyLinkContext,
+  verifyMessageDetailsContext,
   verifyReportContext,
   verifyViewHistoryContext
 } from '@stores/exterayondSettings';
@@ -1603,6 +1604,13 @@ export default class ChatContextMenu {
         isEphemeral: isEphemeralMessage(this.message) || isAnchoredEphemeralMessage(this.message)
       })
     }, {
+      // * W-4 / Android NekoConfig.showMessageDetails (ChatActivity:48307, 51064):
+      // * opens Message Details popup with metadata rows and JSON export
+      icon: 'info',
+      text: 'Exterayond.MenuDetails',
+      onClick: this.onMessageDetailsClick,
+      verify: () => verifyMessageDetailsContext(exterayondSettings.showMessageDetails, this.message)
+    }, {
       icon: 'forward',
       text: 'Message.Context.Selection.Forward',
       onClick: this.onForwardClick,
@@ -2971,6 +2979,15 @@ export default class ChatContextMenu {
     const fromPeerId = this.message?.fromId;
     if(!this.message?.from_id || !fromPeerId) return;
     this.chat.initSearch({filterPeerId: fromPeerId});
+  };
+
+  // * W-4 / Android nkbtn_detail (ChatActivity:48307): opens Message Details popup
+  private onMessageDetailsClick = async() => {
+    const message = this.message;
+    if(!message) return;
+    const peerId = this.messagePeerId;
+    const {default: showExterayondMessageDetailsPopup} = await import('@components/popups/exterayondMessageDetails');
+    showExterayondMessageDetailsPopup({peerId, message});
   };
 
   private onSelectClick = () => {

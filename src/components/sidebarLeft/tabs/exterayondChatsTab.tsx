@@ -330,6 +330,7 @@ const ExterayondChats = () => {
         <ToggleRow settingKey="CopyPhoto" title="Exterayond.MenuCopyPhoto" />
         <ToggleRow settingKey="showViewHistory" title="Exterayond.MenuHistory" />
         <ToggleRow settingKey="showReport" title="Exterayond.MenuReport" />
+        <ToggleRow settingKey="showMessageDetails" title="Exterayond.MenuDetails" />
       </Section>
       {/* MENU-06 — the text-style composition (Android's textStyleRow and
           TextStyleDialog): the formatting buttons the web tooltip carries and

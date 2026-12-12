@@ -438,9 +438,9 @@ export const OE_DEFAULTS = {
    */
   showReport: false,
   /**
-   * Android NekoConfig.showMessageDetails: the web has no message-details
-   * surface — the key is stored and round-trips, an imported true is a
-   * documented no-op (W-entry, packet 055).
+   * Android NekoConfig.showMessageDetails (`W-4`, ChatActivity:48307, 51064):
+   * adds "Details" to the message context menu to inspect IDs, dates, media
+   * metadata, and raw JSON.
    */
   showMessageDetails: false,
   /**
@@ -1289,6 +1289,15 @@ export const verifyViewHistoryContext = ({
   hasFromPeer &&
   !isOutgoing &&
   !isEphemeral;
+
+/**
+ * Gate for the `W-4` ("Details") message context menu item: visible whenever
+ * `NekoConfig.showMessageDetails` is enabled and a message object is attached.
+ */
+export const verifyMessageDetailsContext = (
+  showMessageDetails: boolean,
+  message: unknown
+): boolean => Boolean(showMessageDetails && message && typeof message === 'object');
 
 export const getOpenLinkConfirmation = () => exterayondSettings.ConfirmAllLinks ? 1 : exterayondSettings.SkipOpenLinkConfirm ? 2 : 0;
 
