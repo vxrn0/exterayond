@@ -3,6 +3,7 @@ import {Middleware} from '@helpers/middleware';
 
 import {log} from '@lib/hls/common';
 import {hlsInstancesByVideo} from '@lib/hls/hlsInstancesByVideo';
+import {exterayondSettings, pickHighestHlsLevelIndex} from '@stores/exterayondSettings';
 
 type InitVideoHlsParameters = {
   video: HTMLVideoElement;
@@ -29,6 +30,15 @@ export async function initVideoHls({video, src, middleware}: InitVideoHlsParamet
   });
 
   hlsInstancesByVideo.set(video, hls);
+
+  if(exterayondSettings.OEChatsPreferOriginalQuality) {
+    hls.once(Hls.Events.MANIFEST_PARSED, (_, data) => {
+      const bestIdx = pickHighestHlsLevelIndex(data.levels);
+      if(bestIdx >= 0) {
+        hls.currentLevel = bestIdx;
+      }
+    });
+  }
 
   hls.loadSource(src);
   hls.attachMedia(video as HTMLMediaElement);

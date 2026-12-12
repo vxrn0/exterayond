@@ -357,6 +357,11 @@ export const OE_DEFAULTS = {
   OEChatsBottomButton: 1,
   OEChatsAlwaysSendInHD: true,
   /**
+   * Android ChatsConfig.preferOriginalQuality (default false): picks the
+   * highest available HLS stream resolution instead of adaptive auto-start.
+   */
+  OEChatsPreferOriginalQuality: false,
+  /**
    * Android ChatsConfig.hideCameraTile. Web K's attach menu has no camera
    * tile, so the setting's outcome is the base's permanent behavior; the key
    * stays in the record for `.extera` backup compatibility (no UI row).
@@ -1308,6 +1313,29 @@ export const verifyMessageDetailsContext = (
   showMessageDetails: boolean,
   message: unknown
 ): boolean => Boolean(showMessageDetails && message && typeof message === 'object');
+
+/**
+ * Picks the highest-resolution (tie-breaking on bitrate) HLS level index for
+ * `MEDIA-08` (`OEChatsPreferOriginalQuality`), or `-1` when levels are empty.
+ */
+export const pickHighestHlsLevelIndex = (
+  levels: ReadonlyArray<{height?: number, bitrate?: number}> | undefined
+): number => {
+  if(!levels?.length) return -1;
+  let bestIdx = 0;
+  let bestHeight = levels[0]?.height ?? 0;
+  let bestBitrate = levels[0]?.bitrate ?? 0;
+  for(let i = 1; i < levels.length; i++) {
+    const height = levels[i]?.height ?? 0;
+    const bitrate = levels[i]?.bitrate ?? 0;
+    if(height > bestHeight || (height === bestHeight && bitrate > bestBitrate)) {
+      bestIdx = i;
+      bestHeight = height;
+      bestBitrate = bitrate;
+    }
+  }
+  return bestIdx;
+};
 
 export const getOpenLinkConfirmation = () => exterayondSettings.ConfirmAllLinks ? 1 : exterayondSettings.SkipOpenLinkConfirm ? 2 : 0;
 

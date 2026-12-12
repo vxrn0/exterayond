@@ -62,7 +62,7 @@ export const KNOWN_UNSUPPORTED_KEYS: string[] = [
   'showClearButton',
   'groupMessageMenu', 'extendedFramesPerSecond', 'cameraStabilization',
   'cameraMirrorMode', 'rememberLastUsedCamera', 'startWithWideAngleCamera', 'staticZoom',
-  'preferOriginalQuality', 'swipeToPip', 'unmuteWithVolumeButtons',
+  'swipeToPip', 'unmuteWithVolumeButtons',
   'useSystemIconShape', 'useGoogleCrashlytics',
   // * glassOutlineStyle moved to SUPPORTED (packet 096): the hub row exists
   'inAppVibration', 'titleText', 'downloadSpeedBoost', 'tabletMode',
@@ -206,6 +206,7 @@ const SUPPORTED: SupportedEntry[] = [
   // * Android exports NekoConfig.showRepeat under this alias (EtgBackup.java:371)
   {section: SECTION_EXTERA, key: 'showRepeatMessageButton', kind: 'bool', storeKey: 'showRepeat'},
   {section: SECTION_EXTERA, key: 'alwaysSendInHD', kind: 'bool', storeKey: 'OEChatsAlwaysSendInHD'},
+  {section: SECTION_EXTERA, key: 'preferOriginalQuality', kind: 'bool', storeKey: 'OEChatsPreferOriginalQuality'},
   // * Android hides the attach panel's camera tile; the web attach menu has
   // * none, so the applied flag is a documented no-op (kept for round-trips)
   {section: SECTION_EXTERA, key: 'hideCameraTile', kind: 'bool', storeKey: 'OEChatsHideCameraTile'},
