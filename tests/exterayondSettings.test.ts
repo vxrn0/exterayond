@@ -90,6 +90,7 @@ describe('exterayond settings store', () => {
       OEChatsBottomButton: 1,
       OEChatsAlwaysSendInHD: true,
       OEChatsPreferOriginalQuality: false,
+      useOSMDroidMap: false,
       OEChatsHideCameraTile: false,
       OEChatsStickerTimeSide: false,
       HideTimeForSticker: false,
@@ -1200,6 +1201,22 @@ describe('exteraless settings application (jsdom)', () => {
       {height: 1080, bitrate: 4_000_000},
       {height: 720, bitrate: 1_500_000}
     ])).toBe(2);
+  });
+
+  test('makeGoogleMapsUrl switches between Google Maps and OpenStreetMap via useOSMDroidMap (MAP-01)', async() => {
+    const {setExterayondSetting, resetExterayondSettings} = await loadStore();
+    const {default: makeGoogleMapsUrl, makeMapUrl} = await import('@helpers/makeGoogleMapsUrl');
+    const geo = {_: 'geoPoint', lat: 51.5074, long: -0.1278, access_hash: 0} as any;
+
+    expect(makeMapUrl(geo, false)).toBe('https://maps.google.com/maps?q=51.5074,-0.1278');
+    expect(makeMapUrl(geo, true)).toBe('https://www.openstreetmap.org/?mlat=51.5074&mlon=-0.1278#map=16/51.5074/-0.1278');
+    expect(makeGoogleMapsUrl(geo)).toBe('https://maps.google.com/maps?q=51.5074,-0.1278');
+
+    setExterayondSetting('useOSMDroidMap', true);
+    expect(makeGoogleMapsUrl(geo)).toBe('https://www.openstreetmap.org/?mlat=51.5074&mlon=-0.1278#map=16/51.5074/-0.1278');
+
+    resetExterayondSettings();
+    expect(makeGoogleMapsUrl(geo)).toBe('https://maps.google.com/maps?q=51.5074,-0.1278');
   });
 
   test('TabTitleType clamps between 0 and 2 and defaults to 0 (LOOK-26)', async() => {

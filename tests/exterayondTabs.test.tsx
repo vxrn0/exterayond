@@ -781,7 +781,8 @@ describe('the Translation and General select rows (packet 085, TRANS-05)', () =>
       title: selectRowTitle(row),
       value: selectRowValue(row)
     }))).toEqual([
-      {title: 'Exterayond.IdDcType', value: 'Exterayond.IdDcType.TelegramApi'}
+      {title: 'Exterayond.IdDcType', value: 'Exterayond.IdDcType.TelegramApi'},
+      {title: 'Exterayond.MapProvider', value: 'Exterayond.MapProvider.Google'}
     ]);
   });
 
@@ -808,6 +809,19 @@ describe('the Translation and General select rows (packet 085, TRANS-05)', () =>
     const [settings] = useExterayondSettings();
     expect(settings.IdDcType).toBe(2);
     expect(selectRowValue(idDcRow)).toBe('Exterayond.IdDcType.BotApi');
+
+    const mapRow = document.querySelectorAll<HTMLElement>('.section[data-name="Exterayond.General"] .exterayond-select-row')[1];
+    mapRow.click();
+    await Promise.resolve();
+    await Promise.resolve();
+    const mapOptions = [...document.querySelectorAll<HTMLElement>('.btn-menu-select.active .btn-menu-item')];
+    expect(mapOptions.map((item) => item.querySelector('.btn-menu-item-text')?.textContent)).toEqual([
+      'Exterayond.MapProvider.Google',
+      'Exterayond.MapProvider.OSM'
+    ]);
+    dispatchMenuClick(mapOptions[1]);
+    expect(useExterayondSettings()[0].useOSMDroidMap).toBe(true);
+    expect(selectRowValue(mapRow)).toBe('Exterayond.MapProvider.OSM');
   });
 });
 
