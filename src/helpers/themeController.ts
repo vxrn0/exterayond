@@ -241,6 +241,7 @@ export class ThemeController {
   // the wallpaper re-render inside the theme-switch view transition so it's captured in sync.
   public appChatBackground: AppChatBackground;
   private applied: boolean;
+  private applyNewThemeSeq = 0;
 
   constructor() {
     rootScope.addEventListener('theme_change', (coordinates) => {
@@ -778,8 +779,6 @@ export class ThemeController {
     const themeName = currentTheme.name;
     const isNight = this.isNightThemeName(themeName);
     const baseTheme = this.getBaseThemeForName(themeName);
-    const [appSettings] = useAppSettings();
-    const themes = appSettings.themes.slice();
     const themeSettings = theme.settings.find((s) => s.base_theme._ === baseTheme) ??
       theme.settings.find((s) => s.base_theme._ === (isNight ? 'baseThemeNight' : 'baseThemeClassic'));
     // Wallpaper handling on tinted (Dark Blue):
@@ -820,22 +819,32 @@ export class ThemeController {
       settings: newSettings
     };
 
-    await this.AppBackgroundTab.setBackgroundDocument(effectiveWallpaper, targetSettings);
-    let idx = themes.indexOf(currentTheme);
-    if(idx < 0) idx = themes.findIndex((t) => t.name === themeName);
-    if(idx < 0) {
-      themes.push(newAppTheme);
-    } else {
-      themes[idx] = newAppTheme;
+    const seq = ++this.applyNewThemeSeq;
+    let persisted = false;
+    const persistTheme = async() => {
+      if(persisted || seq !== this.applyNewThemeSeq) return;
+      persisted = true;
+      const [latestAppSettings, setAppSettings] = useAppSettings();
+      const latestThemes = latestAppSettings.themes.slice();
+      let idx = latestThemes.indexOf(currentTheme);
+      if(idx < 0) idx = latestThemes.findIndex((t) => t.name === themeName);
+      if(idx < 0) {
+        latestThemes.push(newAppTheme);
+      } else {
+        latestThemes[idx] = newAppTheme;
+      }
+      await setAppSettings('themes', latestThemes);
+    };
+
+    await this.AppBackgroundTab.setBackgroundDocument(effectiveWallpaper, targetSettings, persistTheme);
+    if(!persisted && seq === this.applyNewThemeSeq) {
+      await persistTheme();
+      this.applyThemeFast();
     }
-    const [, setAppSettings] = useAppSettings();
-    await setAppSettings('themes', themes);
-    // Don't dispatch 'theme_change' here. setBackgroundDocument's onReady chain already invokes
-    // appImManager.applyCurrentTheme(), which calls themeController.applyThemeFast() — the very
-    // thing the 'theme_change' listener would re-trigger. Re-dispatching ran the apply twice
-    // per accent-preset / cloud-theme apply, which on tweb surfaced as a multi-second hang on
-    // click. The post-event 'theme_changed' is fired inside _setTheme() so all subscribers
-    // (worker theme params, tab pickers, etc.) still get notified.
+    // `persistTheme` runs via `onBeforeApply` right before `setBackgroundDocument`'s
+    // `appImManager.applyCurrentTheme()`, so `themeController.applyThemeFast()` reads
+    // the newly persisted theme in a single pass without double-applying, and `_setTheme()`
+    // still dispatches `theme_changed` for subscribers.
   }
 
   private isNightTheme(theme: Theme | AppTheme) {

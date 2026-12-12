@@ -197,7 +197,8 @@ export class AppBackgroundTab {
 
   public static setBackgroundDocument = (
     wallPaper: WallPaper,
-    themeSettings?: AppThemeSettings
+    themeSettings?: AppThemeSettings,
+    onBeforeApply?: () => Promise<void> | void
   ) => {
     const managers = bindManagersToSession(rootScope.managers);
     const _tempId = ++AppBackgroundTab.tempId;
@@ -271,11 +272,18 @@ export class AppBackgroundTab {
             themeController.setWallpaperForCurrentTheme(wallPaper, hsla);
           }
 
-          hotReloadGuard.appImManager.applyCurrentTheme({
-            slug,
-            backgroundUrl: url,
-            broadcastEvent: true
-          }).then(deferred.resolve.bind(deferred));
+          Promise.resolve(onBeforeApply?.()).then(() => {
+            if(!middleware()) {
+              deferred.resolve();
+              return;
+            }
+
+            return hotReloadGuard.appImManager.applyCurrentTheme({
+              slug,
+              backgroundUrl: url,
+              broadcastEvent: true
+            }).then(deferred.resolve.bind(deferred));
+          }, deferred.reject.bind(deferred));
         });
       };
 
