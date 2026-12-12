@@ -43,6 +43,12 @@ import {
   THEME_PALETTE_SURFACES
 } from '@stores/exterayondThemePalette';
 import {setExterayondSetting, resetExterayondSettings} from '@stores/exterayondSettings';
+import {changeColorAccent, hexToRgb, rgbaToHexa, rgbToHsv} from '@helpers/color';
+import {SETTINGS_INIT} from '@config/state';
+import {accentPresetFromColor} from '@config/themePresets';
+import {setAppSettingsSilent, useAppSettings} from '@stores/appSettings';
+import rootScope from '@lib/rootScope';
+import themeController from '@helpers/themeController';
 
 describe('Accent Color ColorPicker & palette tinting', () => {
   afterEach(() => {
@@ -121,5 +127,105 @@ describe('Accent Color ColorPicker & palette tinting', () => {
     expect(document.documentElement.style.getPropertyValue('--surface-color')).toBe(
       tintPaletteSurface(THEME_PALETTE_SURFACES['surface-color'], '#0066ff')
     );
+  });
+
+  it('positions boxDragger and computes picked colors using HSV math', () => {
+    const picker = new ColorPicker();
+    document.body.append(picker.container);
+    const dragger = picker.container.querySelector('.color-picker-box-dragger') as SVGSVGElement;
+
+    picker.setColor('#ff8080');
+    expect(parseFloat(dragger.getAttribute('x') ?? '')).toBeCloseTo(50, 0);
+    expect(parseFloat(dragger.getAttribute('y') ?? '')).toBeCloseTo(0, 0);
+    expect(picker.getCurrentColor().hex).toBe('#ff8080');
+
+    picker.setColor('#804040');
+    expect(parseFloat(dragger.getAttribute('x') ?? '')).toBeCloseTo(50, 0);
+    expect(parseFloat(dragger.getAttribute('y') ?? '')).toBeCloseTo(50, 0);
+    expect(picker.getCurrentColor().hex).toBe('#804040');
+
+    picker.setColor('#8774e1');
+    expect(picker.getCurrentColor().hex).toBe('#8774e1');
+
+    // Reset to pure red hue, then click top-middle (50%, 0%) -> #ff8080
+    picker.setColor('#ff0000');
+    const box = picker.container.querySelector('.color-picker-box') as SVGSVGElement;
+    vi.spyOn(box, 'getBoundingClientRect').mockReturnValue({
+      x: 0,
+      y: 0,
+      left: 0,
+      top: 0,
+      right: 200,
+      bottom: 100,
+      width: 200,
+      height: 100,
+      toJSON: () => ({})
+    } as DOMRect);
+
+    const down = new MouseEvent('mousedown', {bubbles: true, button: 0});
+    Object.defineProperty(down, 'pageX', {value: 100});
+    Object.defineProperty(down, 'pageY', {value: 0});
+    box.dispatchEvent(down);
+    document.dispatchEvent(new MouseEvent('mouseup', {bubbles: true, button: 0}));
+
+    expect(picker.getCurrentColor().hex).toBe('#ff8080');
+  });
+
+  it('changeColorAccent avoids NaN on black in both dark and light modes', () => {
+    const baseHsv = rgbToHsv(...hexToRgb('#8774e1'));
+    const blackHsv = rgbToHsv(0, 0, 0);
+    const baseRgb = hexToRgb('#8774e1');
+
+    for(const isDark of [true, false]) {
+      const hex = rgbaToHexa(changeColorAccent(baseHsv, blackHsv, baseRgb, isDark));
+      expect(hex).toMatch(/^#[0-9a-f]{6}$/i);
+      expect(hex).not.toContain('NaN');
+    }
+  });
+
+  it('applyAccentPreset and resetActiveTheme persist before applying fast theme', async() => {
+    const prevManagers = (rootScope as any).managers;
+    const prevTab = themeController.AppBackgroundTab;
+    const prevStyle = document.documentElement.getAttribute('style');
+    const [prevApp] = useAppSettings();
+    const prevTheme = prevApp.theme;
+    const prevThemes = prevApp.themes.map((t) => structuredClone(t));
+
+    (rootScope as any).managers = {
+      appStateManager: {setByKey: () => Promise.resolve()},
+      apiManager: {setThemeParams: () => Promise.resolve()}
+    };
+    setAppSettingsSilent('themes', SETTINGS_INIT.themes.map((t) => structuredClone(t)));
+    setAppSettingsSilent('theme', 'night');
+
+    const accentsDuringApply: number[] = [];
+    themeController.AppBackgroundTab = {
+      setBackgroundDocument: async(_wp: unknown, _ts: unknown, onBeforeApply?: () => Promise<void> | void) => {
+        await onBeforeApply?.();
+        const active = themeController.getThemeSettings(themeController.getTheme());
+        accentsDuringApply.push(active.accent_color);
+        themeController.applyThemeFast();
+      }
+    } as any;
+
+    try {
+      await themeController.applyAccentPreset(accentPresetFromColor(0x22c55e, 'baseThemeNight'));
+      expect(accentsDuringApply[0]).toBe(0x22c55e);
+      expect(document.documentElement.style.getPropertyValue('--primary-color')).toBe('#22c55e');
+
+      await themeController.resetActiveTheme();
+      expect(accentsDuringApply[1]).toBe(0x8774e1);
+      expect(document.documentElement.style.getPropertyValue('--primary-color')).toBe('#8774e1');
+    } finally {
+      themeController.AppBackgroundTab = prevTab;
+      (rootScope as any).managers = prevManagers;
+      setAppSettingsSilent('themes', prevThemes);
+      setAppSettingsSilent('theme', prevTheme);
+      if(prevStyle === null) {
+        document.documentElement.removeAttribute('style');
+      } else {
+        document.documentElement.setAttribute('style', prevStyle);
+      }
+    }
   });
 });
