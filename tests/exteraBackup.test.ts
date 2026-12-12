@@ -716,3 +716,22 @@ describe('folder tab title style backup remap (LOOK-26)', () => {
     setExterayondSetting('TabTitleType', OE_DEFAULTS.TabTitleType);
   });
 });
+
+describe('prefer original video quality backup (MEDIA-08)', () => {
+  it('round-trips preferOriginalQuality and rejects non-booleans', () => {
+    setExterayondSetting('OEChatsPreferOriginalQuality', true);
+    const backup = etgBackup.buildBackup(false, exterayondSettings as typeof OE_DEFAULTS & Record<string, boolean | number>);
+    expect(JSON.parse(backup).exteraconfig.preferOriginalQuality).toBe(true);
+
+    setExterayondSetting('OEChatsPreferOriginalQuality', false);
+    const result = applyExteraBackup(JSON.parse(backup));
+    expect(result.unsupported).not.toContain('preferOriginalQuality');
+    expect(exterayondSettings.OEChatsPreferOriginalQuality).toBe(true);
+
+    for(const invalid of [0, 1, 'true', null]) {
+      applyExteraBackup({exteraconfig: {preferOriginalQuality: invalid}});
+      expect(exterayondSettings.OEChatsPreferOriginalQuality).toBe(true);
+    }
+    setExterayondSetting('OEChatsPreferOriginalQuality', OE_DEFAULTS.OEChatsPreferOriginalQuality);
+  });
+});

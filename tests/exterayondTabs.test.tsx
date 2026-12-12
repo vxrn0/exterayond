@@ -513,6 +513,7 @@ describe('the exteraless Chats tab', () => {
       'Exterayond.ShowResultsBeforeVoting',
       'Exterayond.ShowOnlineStatus',
       'Exterayond.AlwaysSendInHD',
+      'Exterayond.PreferOriginalQuality',
       'Exterayond.DontAutoPlayNextVoice',
       'Exterayond.ReplyColors',
       'Exterayond.ReplyEmoji',
@@ -639,7 +640,8 @@ describe('the exteraless Chats tab', () => {
 
     for(const [title, key] of [
       ['Exterayond.HideAiEditor', 'OEAppearanceHideAiEditor'],
-      ['Exterayond.HideMessageSummary', 'OEAppearanceHideMessageSummary']
+      ['Exterayond.HideMessageSummary', 'OEAppearanceHideMessageSummary'],
+      ['Exterayond.PreferOriginalQuality', 'OEChatsPreferOriginalQuality']
     ] as const) {
       const toggleRow = [...document.querySelectorAll<HTMLElement>('.row')]
       .find((el) => el.querySelector<HTMLElement>('.row-title')?.textContent === title);

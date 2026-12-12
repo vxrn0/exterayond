@@ -89,6 +89,7 @@ describe('exterayond settings store', () => {
       OEChatsStickerShape: 1,
       OEChatsBottomButton: 1,
       OEChatsAlwaysSendInHD: true,
+      OEChatsPreferOriginalQuality: false,
       OEChatsHideCameraTile: false,
       OEChatsStickerTimeSide: false,
       HideTimeForSticker: false,
@@ -1187,6 +1188,18 @@ describe('exteraless settings application (jsdom)', () => {
     await flush();
     expect(root.classList.contains('oe-hide-ai-editor')).toBe(false);
     expect(root.classList.contains('oe-hide-message-summary')).toBe(false);
+  });
+
+  test('pickHighestHlsLevelIndex picks the highest resolution and breaks ties on bitrate (MEDIA-08)', async() => {
+    const {pickHighestHlsLevelIndex} = await loadStore();
+    expect(pickHighestHlsLevelIndex(undefined)).toBe(-1);
+    expect(pickHighestHlsLevelIndex([])).toBe(-1);
+    expect(pickHighestHlsLevelIndex([
+      {height: 360, bitrate: 500_000},
+      {height: 1080, bitrate: 2_500_000},
+      {height: 1080, bitrate: 4_000_000},
+      {height: 720, bitrate: 1_500_000}
+    ])).toBe(2);
   });
 
   test('TabTitleType clamps between 0 and 2 and defaults to 0 (LOOK-26)', async() => {
