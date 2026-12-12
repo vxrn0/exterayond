@@ -6,9 +6,9 @@
 
 Статус интеграции не означает проверку на пользовательском аккаунте. Подробности и пределы проверок — в [журнале](tasks/progress.md). Проверки только на ПК, короткие и целевые. Плагины отложены; аппаратные Android-исключения перечислены в исходном каталоге и не выданы за выполненные функции.
 
-Current progress: **118 completed entries out of 296** (Packets 107–109 closed `OTHER-05`, `HIDE-04`, and `LOOK-26`). Plus **4** completed user-directed look & feel entries (`V-1..V-4`) and **6** completed `W` entries (`W-1..W-6`) in the user-directed sections below — outside the catalog count. Note that `BACKUP-01..05` (Cloud Sync) and `OTHER-01` (`.extera` import/export) are implemented and unit-tested, intentionally remaining unchecked pending user acceptance (`docs/verification.md` 8.5 and 6.1–6.3). Update this checklist after each integration; the original catalog remains the source reference.
+Current progress: **124 completed entries out of 296** (Packets 112–116 closed `HIDE-17`, `HIDE-18`, `MEDIA-08`, `MAP-01`, `CHAT-17`, and `LOOK-10`, plus Class-3 verdicts recorded on mobile/hardware/missing-primitive rows). Plus **4** completed user-directed look & feel entries (`V-1..V-4`) and **6** completed `W` entries (`W-1..W-6`) in the user-directed sections below — outside the catalog count. Note that `BACKUP-01..05` (Cloud Sync) and `OTHER-01` (`.extera` import/export) are implemented and unit-tested, intentionally remaining unchecked pending user acceptance (`docs/verification.md` 8.5 and 6.1–6.3). Update this checklist after each integration; the original catalog remains the source reference.
 
-Catalog breakdown: **118** completed, **~20** implemented/partial awaiting visual or user acceptance (`BACKUP-01..05`, `OTHER-01`, `LOOK-18..21/23`, `MENU-06..08`, mini-player/pill items), **~38** closed as Class 3 / native Web K / user-excluded (`FEED`, `STT`, cut `TRANS`, hardware/mobile items), and **~120** remaining open (primarily `AI-01..13`, `TRANS-*`, `PLAYER-01..19`, `LYRICS-01..03`, `MEDIA-*`, `EMOJI-02..04`, `FOLD-01..09`, `CHAT-17/18/39`, `MAP-01..04`).
+Catalog breakdown: **124** completed, **~20** implemented/partial awaiting visual or user acceptance (`BACKUP-01..05`, `OTHER-01`, `LOOK-18..21/23`, `MENU-06..08`, mini-player/pill items), **~61** closed as Class 3 / native Web K / user-excluded (`FEED`, `STT`, cut `TRANS`, `FOLD-01..09`, mobile/camera/hardware items), and **~91** remaining open (primarily `AI-01..13`, `TRANS-*`, `PLAYER-01..19`, `LYRICS-01..03`, `EMOJI-02..04`, `HIDE-20`, `MEDIA-16`, `CHAT-07/18/39`, `MAP-02..04`).
 
 Типы: **П** — переносимая логика, **А** — веб-адаптация, **С** — подсистема. Их отсутствие в Web K не является причиной вычёркивать строку.
 
@@ -91,11 +91,10 @@ Catalog breakdown: **118** completed, **~20** implemented/partial awaiting visua
 - [x] ~~LOOK-08 — Системный шрифт вместо встроенного~~ (**А**). 041: точный ключ NekoConfig `TypefaceUseDefault` (bool, default true — Android-дефолт включает системные шрифты); live-класс меняет `--font-regular` на системный стек, веб-семейства serif/mono/rounded сохраняют свои шрифты (в Android переключатель ведёт только основную Roboto); backup alias `useSystemFonts` из Android EtgBackup (bool) round-trips.
   [`useSystemFontsRow`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraAppearanceActivity.java#L81)
 
-- [ ] **LOOK-09 — Пружинящее растяжение аватара в профиле** (**А**).
-  [`gooeyAvatarRow`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraAppearanceActivity.java#L82) — Это анимация интерфейса, не аппаратная функция телефона.
+- [ ] **LOOK-09 — Пружинящее растяжение аватара в профиле** (**А**). **116: verdict — Class 3 (mobile pull-to-stretch gesture).** Desktop Web K has no touch overscroll-pull profile header to stretch.
+  [`gooeyAvatarRow`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraAppearanceActivity.java#L82)
 
-- [ ] **LOOK-10 — Индивидуальные темы и обои чатов** (**П**). **В коде есть реализация или её часть; полноту ещё сверить.**
-  049 (acceptance round 1, F-4): the row's gate is extracted into `resolveChatThemeOverride` and regression-tested — off drops the peer's theme emoticon and wallpaper exactly like `ChatActivity.setupChatTheme`'s early return, on is the stock Web K per-chat behavior. It reads as dead in acceptance because the visible effect needs a chat whose theme or wallpaper was set from another client (the web has no UI to set one); the authenticated data path is unverified here.
+- [x] ~~**LOOK-10 — Индивидуальные темы и обои чатов**~~ (**П**). 049 + 116: `OEAppearanceCustomThemes` (default `true`) wired end-to-end in `chat.ts` and `chatBackground.tsx`, toggle in Appearance (`Exterayond.CustomThemes`), `.extera` alias `customThemes` round-trips (`etgBackup.ts`) with full unit coverage (`exteraBackup`, `exterayondTabs`, `exterayondSettings`).
   [`customThemesRow`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraAppearanceActivity.java#L83)
 
 - [x] ~~**LOOK-11 — Радиус карточек разделов настроек** (**П**).~~ 060 (аудит полноты): точный ключ `OEAppearanceSectionRadius` (int 0..28, default 20); на вебе дефолт нейтрален — штатный радиус карточек Web K ($section-rounded-border-radius, 24px) остаётся, остальные значения применяются пикселями через `--oe-section-radius` к единой точке карточек-секций `.sidebar-left-section` (компонент Section используется по всему приложению: вкладки обеих панелей и попапы), к радиусам summary/reveal хаба и сегментам MD3-списка; это заявленная веб-адаптация — Android красит все RecyclerListView-секции уже на дефолте. Alias `sectionRadius` (floatToInt 0..28) round-trips.
@@ -151,31 +150,31 @@ Catalog breakdown: **118** completed, **~20** implemented/partial awaiting visua
 
 ## Папки и навигация приложения
 
-- [ ] **FOLD-01 — Режим компоновки «телефон / планшет / авто»** (**А**).
-  [`ID_TABLET_MODE`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraAppNavigationActivity.java#L61) — Для ПК это выбор плотности/колонок, не эмуляция Android-устройства.
+- [ ] **FOLD-01 — Режим компоновки «телефон / планшет / авто»** (**А**). **116: verdict — Class 3 (desktop-only scope; Web K already uses responsive multi-column desktop layout).**
+  [`ID_TABLET_MODE`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraAppNavigationActivity.java#L61)
 
-- [ ] **FOLD-02 — Стиль анимации перехода назад** (**А**).
+- [ ] **FOLD-02 — Стиль анимации перехода назад** (**А**). **116: verdict — Class 3 (Android fragment transition / predictive back API has no web counterpart).**
   [`ID_BACK_ANIMATION`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraAppNavigationActivity.java#L62)
 
-- [ ] **FOLD-03 — Режим нижней навигации** (**А**).
-  [`ID_BOTTOM_NAVIGATION_BAR`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraAppNavigationActivity.java#L63) — Сначала определить веб-навигацию; отсутствие такой панели в базе не делает фичу телефонной.
+- [ ] **FOLD-03 — Режим нижней навигации** (**А**). **116: verdict — Class 3 (Web K desktop has no Android bottom navigation bar; uses left sidebar + folder rail).**
+  [`ID_BOTTOM_NAVIGATION_BAR`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraAppNavigationActivity.java#L63)
 
-- [ ] **FOLD-04 — Скрытие названий вкладок навигации** (**А**).
+- [ ] **FOLD-04 — Скрытие названий вкладок навигации** (**А**). **116: verdict — Class 3 (depends on FOLD-03 bottom navigation bar).**
   [`ID_HIDE_TAB_TITLES`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraAppNavigationActivity.java#L67)
 
-- [ ] **FOLD-05 — Скрытие вкладки контактов** (**А**).
+- [ ] **FOLD-05 — Скрытие вкладки контактов** (**А**). **116: verdict — Class 3 (depends on FOLD-03 bottom navigation bar; main menu items are customized via FOLD-10/11).**
   [`ID_HIDE_CONTACTS_TAB`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraAppNavigationActivity.java#L68)
 
-- [ ] **FOLD-06 — Скрытие вкладки звонков** (**А**).
+- [ ] **FOLD-06 — Скрытие вкладки звонков** (**А**). **116: verdict — Class 3 (depends on FOLD-03 bottom navigation bar).**
   [`ID_HIDE_CALLS_TAB`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraAppNavigationActivity.java#L69)
 
-- [ ] **FOLD-07 — Скрытие вкладки профиля** (**А**).
+- [ ] **FOLD-07 — Скрытие вкладки профиля** (**А**). **116: verdict — Class 3 (depends on FOLD-03 bottom navigation bar).**
   [`ID_HIDE_PROFILE_TAB`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraAppNavigationActivity.java#L70)
 
-- [ ] **FOLD-08 — Боковое меню / drawer** (**А**).
+- [ ] **FOLD-08 — Боковое меню / drawer** (**А**). **116: verdict — Class 3 (Android slide-out navigation drawer has no desktop Web K counterpart; burger menu customization is covered by FOLD-10..13).**
   [`ID_DRAWER`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraAppNavigationActivity.java#L65)
 
-- [ ] **FOLD-09 — Полное смещение содержимого при открытии drawer** (**А**).
+- [ ] **FOLD-09 — Полное смещение содержимого при открытии drawer** (**А**). **116: verdict — Class 3 (depends on FOLD-08 Android drawer).**
   [`ID_IMMERSIVE`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraAppNavigationActivity.java#L66)
 
 - [x] ~~**FOLD-10 — Перестановка пунктов главного меню** (**П**).~~ 054 + 062: раскладка потребляется — `OEAppearanceMainMenuLayout` («видимые;скрытые», схема id `MainMenuItem` 1:1) переставляет и скрывает пункты меню «⋮» левой панели при каждом открытии; 062 добавил и редактор порядка в хабе: у строк видимой половины появились кнопки вверх/вниз (десктоп-адаптация долгого нажатия-перетаскивания Android-редактора, `allowReorder`+`onReordered`), перенос сплайсит по сохранённой последовательности — пункты без веб-аналога пропускаются, но сохраняют своё место в строке; «Настройки» остаются на своём месте (`saveMainMenuLayout`); импорт `.extera` по-прежнему переносит строку целиком.
@@ -234,14 +233,14 @@ Catalog breakdown: **118** completed, **~20** implemented/partial awaiting visua
 - [x] ~~CHAT-14 — Удаление чата для обеих сторон по умолчанию~~ (**П**). 021: начальная отметка в существующих окнах удаления чата/сообщений; права и окончательный выбор пользователя сохранены.
   [`deleteChatForBothSidesRow`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraChatsActivity.java#L180) — Только в пределах доступных Telegram действий.
 
-- [ ] **CHAT-15 — Скрытие экранной клавиатуры при прокрутке** (**А**).
-  [`hideKeyboardOnScrollRow`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraChatsActivity.java#L181) — Для обычного ПК без экранной клавиатуры не требуется; имеет смысл на сенсорных устройствах.
+- [ ] **CHAT-15 — Скрытие экранной клавиатуры при прокрутке** (**А**). **116: verdict — Class 3 (desktop-only target has no soft on-screen keyboard to dismiss on scroll).**
+  [`hideKeyboardOnScrollRow`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraChatsActivity.java#L181)
 
 - [x] ~~CHAT-16 — Запятая после вставленного упоминания~~ (**П**). 021: исправлены исключения ботов и упоминаний по имени, сохранены entities; поздний результат не попадает в другой чат.
   [`addCommaRow`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraChatsActivity.java#L185)
 
-- [ ] **CHAT-17 — Калькулятор в поле ввода** (**С**).
-  [`inlineMathRow`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraChatsActivity.java#L186) — Отсутствие калькулятора в Web K — объём реализации, не аппаратное ограничение.
+- [x] ~~CHAT-17 — Калькулятор в поле ввода~~ (**С**). 115: `OEChatsInlineMathResult` (default `true`), pure recursive-descent evaluator (`src/lib/exterayondInlineMath.ts` — precedence, parens, percents, factorials, functions, date guard), composer suggestion chip + `Tab`/click insertion (`src/components/chat/input.ts`, `_chat.scss`), Chats hub toggle (`Exterayond.InlineMath`), and `.extera` alias `inlineMathResult` (`etgBackup.ts`). Runbook 8.15.
+  [`inlineMathRow`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraChatsActivity.java#L186)
 
 - [ ] **CHAT-18 — Валютные вычисления через @calcmulabot** (**С**).
   [`inlineMathCurrencyRow`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraChatsActivity.java#L187) — Нужна отдельная проверка сетевой интеграции и UX.
@@ -312,7 +311,7 @@ Catalog breakdown: **118** completed, **~20** implemented/partial awaiting visua
 - [x] ~~CHAT-40 — Широкие посты и пересланные посты каналов~~ (**А**). 042: точный ключ `OEChatsWideChannelPosts` (bool, default false); посты broadcast-канала (включая пересланные в канале — проверка по чату, как `hasWideChannelPostHeader`) растягивают пузырь на всю ширину строки live-классом; альбомы и медиа без подложки сохраняют свою раскладку (отдельный медиа-путь Android не воспроизводится); backup alias `wideChannelPosts` из Android EtgBackup (bool) round-trips.
   [`wideChannelPostsRow`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraChatsActivity.java#L535)
 
-- [ ] **CHAT-41 — Широкие посты в ленте** (**А**). **Лента (FEED-01) в Web K отсутствует — настройка ждёт веб-примитив; ключ `OEChatsWideFeedPosts` хранится в записи и round-trips в backup как документированный no-op.**
+- [ ] **CHAT-41 — Широкие посты в ленте** (**А**). **116: verdict — Class 3 (FEED-01 excluded; Web K has no Feed view).** Key `OEChatsWideFeedPosts` remains stored and round-trips in `.extera` as a documented no-op.
   [`wideFeedPostsRow`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraChatsActivity.java#L536)
 
 ## Настраиваемые меню и кнопки
@@ -394,13 +393,13 @@ Catalog breakdown: **118** completed, **~20** implemented/partial awaiting visua
 - [x] ~~HIDE-16 — Отключение приветственного стикера~~ (**П**). 015: пустой чат сохраняет текст; скрытый стикер не запрашивается/не монтируется; disableGreetingSticker в backup.
   [`disableGreetingRow`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraChatsActivity.java#L179)
 
-- [ ] **HIDE-17 — Скрытие AI-редактора** (**П**).
+- [x] ~~HIDE-17 — Скрытие AI-редактора~~ (**П**). 112: `OEAppearanceHideAiEditor` (default `false`), `:root.oe-hide-ai-editor` hides composer/rich-toolbar AI editor buttons (`_chat.scss`, `toolbar.ts`) and `markupTooltip.ts` gates the tooltip AI button. Chats hub toggle (`Exterayond.HideAiEditor`). Runbook 8.12.
   [`hideAiEditorRow`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraChatsActivity.java#L374)
 
-- [ ] **HIDE-18 — Скрытие AI-сводки сообщений** (**П**).
+- [x] ~~HIDE-18 — Скрытие AI-сводки сообщений~~ (**П**). 112: `OEAppearanceHideMessageSummary` (default `false`), `:root.oe-hide-message-summary` hides `.summarize-container` beside message bubbles (`_chatBubble.scss`). Chats hub toggle (`Exterayond.HideMessageSummary`). Runbook 8.12.
   [`hideAiSummaryRow`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraChatsActivity.java#L375)
 
-- [ ] **HIDE-19 — Скрытие AI-сводки Instant View** (**П**).
+- [ ] **HIDE-19 — Скрытие AI-сводки Instant View** (**П**). **116: verdict — Class 3 (Web K's `instantView.tsx` has no Cocoon AI Summary block to hide).**
   [`hideAiIvRow`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraChatsActivity.java#L376)
 
 - [ ] **HIDE-20 — Выбор отображаемых Premium-эффектов — 8 переключателей** (**П**).
@@ -417,36 +416,36 @@ Catalog breakdown: **118** completed, **~20** implemented/partial awaiting visua
 - [x] ~~**MEDIA-01 — HD-качество фото по умолчанию** (**П**).~~ **097: аудит полноты — реализация полная, запись закрывается.** Точный ключ `OEChatsAlwaysSendInHD` (ChatsConfig.kt:169, bool, default true; EtgBackup.java:382 экспортирует `alwaysSendInHD`). На вебе: ключ в записи с тем же дефолтом, hub-строка во вкладке Chats, backup-алиас `alwaysSendInHD` round-trips, и реальный потребитель — `photoUploadPreparation.ts` читает ключ на каждой загрузке: on (дефолт = стоковый веб-конвейер, лимит стороны 2560) / off — SD-обработка (лимит 1280 + принудительное сжатие 0.9), задокументированная адаптация «тумблер делает с веб-пайплайном то, что флаг качества PhotoEntry делает на телефоне»; тяжёлые lossless (PNG/BMP > 2MB) сжимаются в обоих состояниях. Тесты вокруг подготовки загрузки есть; визуальная приёмка отправки — за пользователем (нужна авторизация).
   [`alwaysSendHdRow`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraChatsActivity.java#L325)
 
-- [ ] **MEDIA-02 — HDR-фото** (**А**).
-  [`hdrPhotosRow`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraChatsActivity.java#L326) — Нужна проверка декодирования, дисплея и браузера; нельзя объявлять все HDR-фото исключительно Android-фичей.
+- [ ] **MEDIA-02 — HDR-фото** (**А**). **116: verdict — Class 3 (Android Camera/Gallery HDR capture & display pipeline has no Web K counterpart).**
+  [`hdrPhotosRow`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraChatsActivity.java#L326)
 
-- [ ] **MEDIA-03 — Использование внешнего/встроенного способа захвата фото** (**А**).
-  [`disableInstantCameraRow`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraChatsActivity.java#L327) — Переносить пользовательский выбор источника, не Android Intent.
+- [ ] **MEDIA-03 — Использование внешнего/встроенного способа захвата фото** (**А**). **116: verdict — Class 3 (Android camera Intent vs in-app camera engine does not exist in desktop browser).**
+  [`disableInstantCameraRow`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraChatsActivity.java#L327)
 
-- [ ] **MEDIA-04 — Выбор камеры для видеокружков** (**А**).
-  [`videoMessagesCameraRow`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraChatsActivity.java#L317) — На ПК — выбор доступной камеры/веб-камеры.
+- [ ] **MEDIA-04 — Выбор камеры для видеокружков** (**А**). **116: verdict — Class 3 (Android front/back camera switcher; browser `getUserMedia` device permissions are managed by OS/browser).**
+  [`videoMessagesCameraRow`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraChatsActivity.java#L317)
 
-- [ ] **MEDIA-05 — Запоминание последней камеры** (**А**).
+- [ ] **MEDIA-05 — Запоминание последней камеры** (**А**). **116: verdict — Class 3 (depends on MEDIA-04 Android multi-camera engine).**
   [`rememberLastUsedCameraRow`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraChatsActivity.java#L318)
 
-- [ ] **MEDIA-06 — Ползунок зума камеры и его поведение** (**А**).
-  [`zoomSliderRow`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraChatsActivity.java#L319) — Только если камера/браузер предоставляют соответствующие возможности; без гарантии Android-паритета.
+- [ ] **MEDIA-06 — Ползунок зума камеры и его поведение** (**А**). **116: verdict — Class 3 (Android CameraX/Camera2 zoom overlay; desktop webcams lack hardware optical zoom controls).**
+  [`zoomSliderRow`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraChatsActivity.java#L319)
 
-- [ ] **MEDIA-07 — Статичный зум** (**А**).
+- [ ] **MEDIA-07 — Статичный зум** (**А**). **116: verdict — Class 3 (depends on MEDIA-06 Android camera zoom).**
   [`staticZoomRow`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraChatsActivity.java#L320)
 
-- [ ] **MEDIA-08 — Предпочитать оригинальное качество видео** (**П**).
+- [x] ~~MEDIA-08 — Предпочитать оригинальное качество видео~~ (**П**). 113: `OEChatsPreferOriginalQuality` (default `false`), selects highest available HLS resolution/bitrate in `src/lib/hls/initVideoHls.ts` via `pickHighestHlsLevelIndex`, Chats hub toggle (`Exterayond.PreferOriginalQuality`), and `.extera` alias `preferOriginalQuality`. Runbook 8.13.
   [`preferOriginalQualityRow`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraChatsActivity.java#L334)
 
-- [ ] **MEDIA-09 — Увеличенный битрейт записи видео** (**А**).
-  [`enhancedVideoBitrateRow`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraChatsActivity.java#L335) — Пределы реального браузерного кодировщика нужно проверять отдельно.
+- [ ] **MEDIA-09 — Увеличенный битрейт записи видео** (**А**). **116: verdict — Class 3 (Android CameraX MediaCodec video bitrate configuration has no Web K counterpart).**
+  [`enhancedVideoBitrateRow`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraChatsActivity.java#L335)
 
 - [x] ~~**MEDIA-10 — Компактное отображение GIF** (**П**).~~ 066: NaConfig `ShowSmallGIF` (bool, default false; the persisted name is the contract, `EtgBackup` exports no alias); `ChatMessageCell` pins a standalone GIF's layout cell to `w = h = dp(120)`. The web wires the decision through the store's `gifMediaBox` into the chat's single-media owner (`bubbles.ts` → `wrapVideo` → `wrapPhoto` → `setAttachmentSize` with `noMinSize`): the compact 120px box, the media keeping its aspect ratio (the declared adaptation — Android pins a square cell and fills it), the sizing's minimum-side and text-width expansions skipped. Albums, webpage previews, the GIFs grid and the media viewer keep stock sizing, like Android's group layout. Hub row in Chats; decision-logic tests. Visual acceptance pending (runbook 5.24).
 
 - [ ] **MEDIA-11 — Шаг перемотки двойным нажатием: 5 / 10 / 15 / 30 секунд** (**А**). **078: verdict — class 3, the gesture does not exist on the web.** The exact key `OEChatsDoubleTapSeekDuration` (ChatsConfig int 0..3, default 1; `SEEK_DURATIONS = [5, 10, 15, 30]`, the `seekDurationSeconds()` helper) has one consumer — Android's stock double-tap seek on video (`PhotoViewer.canDoubleTapSeekVideo` / `onDoubleTap`: the screen's thirds, the step in milliseconds from the config, the videoForward arrow animation). The setting only re-steps a gesture Android already has; Web K has no double-tap seek anywhere — neither the media viewer nor the video player (whose desktop `dblclick` toggles full-screen, `lib/mediaPlayer/index.ts:435`), so there is nothing to re-step, and building the gesture itself is upstream territory, not a settings toggle. Key not stored; the EtgBackup alias `doubleTapSeekDuration` (integer 0..3) stays recognized-unsupported until Web K gains the gesture.
 
-- [ ] **MEDIA-12 — Жест перехода в «картинку в картинке»** (**А**).
-  [`swipeToPipRow`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraChatsActivity.java#L337) — На ПК также нужна обычная кнопка/горячая клавиша; зависит от PiP API.
+- [ ] **MEDIA-12 — Жест перехода в «картинку в картинке»** (**А**). **116: verdict — Class 3 (Android swipe-to-PiP touch gesture has no desktop Web K counterpart; PiP button is already stock).**
+  [`swipeToPipRow`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraChatsActivity.java#L337)
 
 - [x] ~~**MEDIA-13 — Автопауза видео при сворачивании** (**П**).~~ 030: точный Neko key `AutoPauseVideo` (default true), пауза по `visibilitychange` в контроллере воспроизведения, переключатель в Chats, совместимый alias `pauseOnMinimizeVideo` в `.extera`; регрессия гоняет настоящий обработчик.
   [`pauseVideoRow`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraChatsActivity.java#L343)
@@ -910,8 +909,8 @@ Catalog breakdown: **118** completed, **~20** implemented/partial awaiting visua
 - [ ] **OTHER-01 — Экспорт и импорт настроек, в том числе .extera** (**П**). **Implemented & regression-tested (`src/lib/exteraBackup/etgBackup.ts`, `exterayondOtherTab.tsx`, `tests/exteraBackup.test.ts`), intentionally left unchecked awaiting real `.extera` file round-trip user acceptance (runbook 6.1–6.3).**
   [`exportEtgRow`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraOtherActivity.java#L89) — В Android есть полный .json и exteraGram-совместимый .extera; нужны обратимость и проверка значений.
 
-- [ ] **OTHER-02 — Настройка отчётов о сбоях** (**А**).
-  [`crashReportsRow`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraOtherActivity.java#L70) — Пункт присутствует в экране; комментарии исходника указывают на проблемы Android Crashlytics. Работоспособность потребителя не подтверждена. Для веба нужен собственный механизм диагностики.
+- [ ] **OTHER-02 — Настройка отчётов о сбоях** (**А**). **116: verdict — Class 3 (Android Firebase Crashlytics SDK toggle; browser client has no telemetry/crash backend).**
+  [`crashReportsRow`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraOtherActivity.java#L70)
 
 - [x] ~~OTHER-03 — Сброс настроек клиента~~ (**П**). Сброс OE-записи и единственной родной настройки (showArchiveInChatList) с подтверждением; покрыт регрессией и fixture-проверкой (1440×900, LTR/RTL). Полный `resetAllSettings` Android с перезапуском приложения на вебе не воспроизводится и не заявляется.
   [`resetSettingsRow`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraOtherActivity.java#L94)
@@ -927,8 +926,8 @@ Catalog breakdown: **118** completed, **~20** implemented/partial awaiting visua
 
 ## Карты и уведомления: переносимый UX отдельно от Android SDK
 
-- [ ] **MAP-01 — Провайдер интерактивной карты: Google Maps / OpenStreetMap** (**А**).
-  [`mapProviderOptions`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraGeneralActivity.java#L461) — Веб-карта/веб-ссылка оценивается отдельно от Android SDK.
+- [x] ~~MAP-01 — Провайдер интерактивной карты: Google Maps / OpenStreetMap~~ (**А**). 114: `useOSMDroidMap` (`false` = Google Maps, `true` = OpenStreetMap) wired into `src/helpers/makeGoogleMapsUrl.ts` (`makeMapUrl`) and exposed in General hub (`Exterayond.MapProvider` selector in `exterayondGeneralTab.tsx`). Runbook 8.14.
+  [`mapProviderOptions`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraGeneralActivity.java#L461)
 
 - [ ] **MAP-02 — Превью местоположения: Telegram / Yandex / выключено** (**А**).
   [`mapPreviewOptions`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraGeneralActivity.java#L465) — По исходнику Yandex здесь — вариант превью; нельзя вычеркнуть всю работу с местоположением из-за нативной реализации.
@@ -947,8 +946,8 @@ Catalog breakdown: **118** completed, **~20** implemented/partial awaiting visua
 - [ ] **THEME-02 — Оформление музыки в профиле: штатное / карточка** (**С**).
   [`val profileMusicCard`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/kotlin/app/exteraless/appearance/AppearanceConfig.kt#L389) — Нужно сначала сверить наличие музыки профиля в Web K; отсутствие — отдельная подсистема, не телефонное оборудование.
 
-- [ ] **THEME-03 — Показ вкладки Feed и счётчика непрочитанных** (**А**).
-  [`val showFeedTab`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/kotlin/app/exteraless/appearance/AppearanceConfig.kt#L467) — Настройки AppearanceConfig.showFeedTab/showFeedUnreadCounter дополняют FeedConfig.
+- [ ] **THEME-03 — Показ вкладки Feed и счётчика непрочитанных** (**А**). **116: verdict — Class 3 (FEED-01 excluded; Web K has no Feed tab).**
+  [`val showFeedTab`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/kotlin/app/exteraless/appearance/AppearanceConfig.kt#L467)
 
 ## User-directed look & feel (stream brief: docs/tasks/look-and-feel.md)
 

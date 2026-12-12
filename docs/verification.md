@@ -2169,3 +2169,48 @@ account or device — that part is yours; the steps mark where.
   exports cleanly.
 - **[AUTH · content: text, media, forwarded, and service messages]**
 - PASS/FAIL:
+
+### 8.12 HIDE-17 & HIDE-18 — Hide AI Editor and AI Message Summary (packet 112, appended)
+
+- Chats tab → **Interface** → **"Hide AI Editor"** (`OEAppearanceHideAiEditor`,
+  default off) and **"Hide AI Message Summary"** (`OEAppearanceHideMessageSummary`,
+  default off).
+- Toggle **"Hide AI Editor"** on: AI editor sparkle buttons in the composer,
+  formatting tooltip, and expanded rich editor toolbar disappear immediately.
+- Toggle **"Hide AI Message Summary"** on: the summarize button beside
+  eligible channel/message bubbles disappears immediately.
+- **[AUTH · content: a message eligible for AI summary and an active chat composer]**
+- PASS/FAIL:
+
+### 8.13 MEDIA-08 — Prefer Original Video Quality (packet 113, appended)
+
+- Chats tab → **Messages** → **"Prefer Original Video Quality"**
+  (`OEChatsPreferOriginalQuality`, default off).
+- With it on, opening an adaptive HLS video selects the highest available
+  resolution level once the manifest parses.
+- `.extera` backup round-trip: `exteraconfig.preferOriginalQuality` imports and
+  exports cleanly.
+- **[AUTH · content: a multi-resolution HLS video message]**
+- PASS/FAIL:
+
+### 8.14 MAP-01 — Map Provider: Google Maps / OpenStreetMap (packet 114, appended)
+
+- General tab → **"Map Provider"** (`useOSMDroidMap`, default "Google Maps").
+- Switch to **"OpenStreetMap"**: clicking a location attachment / venue link
+  opens `openstreetmap.org` coordinates instead of `maps.google.com`.
+- **[AUTH · content: a chat containing a geo-location message]**
+- PASS/FAIL:
+
+### 8.15 CHAT-17 — Inline Calculator in composer (packet 115, appended)
+
+- Chats tab → **Stickers & Input** → **"Inline Calculator"**
+  (`OEChatsInlineMathResult`, default on).
+- Type `2+2=` or `(12 + 8) * 3 =` in the composer: a pill chip showing the
+  computed result appears inside the composer accessories bar.
+- Clicking the chip or pressing `Tab` inserts the result; plain numbers (`5=`)
+  and dates (`2026-12-12=`) do not trigger the chip.
+- Toggle **"Inline Calculator"** off: typing `2+2=` shows no chip.
+- `.extera` backup round-trip: `exteraconfig.inlineMathResult` imports and
+  exports cleanly.
+- **[DESKTOP · LTR & RTL]**
+- PASS/FAIL:
