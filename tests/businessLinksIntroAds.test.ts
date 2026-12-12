@@ -1,4 +1,5 @@
 import AppBusinessManager, {toInputBusinessChatLink} from '@appManagers/appBusinessManager';
+import {AppChatsManager} from '@appManagers/appChatsManager';
 import {AppMessagesManager} from '@appManagers/appMessagesManager';
 import '@helpers/peerIdPolyfill';
 import deferredPromise from '@helpers/cancellablePromise';
@@ -338,28 +339,29 @@ describe('sponsored messages for Premium', () => {
 
   const BOT_PEER_ID = 5000;
 
-  test('asks for none once a Premium account hid them', async() => {
-    const {manager, apiManager} = makeMessagesManager({premium: true, userFull: makeUserFull()});
-
-    await expect(manager.getSponsoredMessage(BOT_PEER_ID)).resolves.toEqual({_: 'messages.sponsoredMessagesEmpty'});
-    expect(apiManager.invokeApiCacheable).not.toHaveBeenCalled();
-  });
-
-  test('asks the server while the choice is not known, or ads are on, or the account is free', async() => {
+  test('never fetches sponsored messages regardless of Premium status or sponsored_enabled flag', async() => {
     const cases = [
+      makeMessagesManager({premium: true, userFull: makeUserFull()}),
       makeMessagesManager({premium: true}),
       makeMessagesManager({premium: true, userFull: makeUserFull({sponsored_enabled: true})}),
       makeMessagesManager({premium: false, userFull: makeUserFull()})
     ];
 
     for(const {manager, apiManager} of cases) {
-      await manager.getSponsoredMessage(BOT_PEER_ID);
-      expect(apiManager.invokeApiCacheable).toHaveBeenCalledWith(
-        'messages.getSponsoredMessages',
-        {peer: {_: 'inputPeerChannel'}},
-        {cacheSeconds: 300}
-      );
+      await expect(manager.getSponsoredMessage(BOT_PEER_ID)).resolves.toEqual({_: 'messages.sponsoredMessagesEmpty'});
+      expect(apiManager.invokeApiCacheable).not.toHaveBeenCalled();
     }
+  });
+
+  test('never fetches sponsored peers in search', async() => {
+    const manager = new AppChatsManager();
+    const apiManager = {
+      invokeApiSingleProcess: vi.fn()
+    };
+    Object.assign(manager as any, {apiManager});
+
+    await expect(manager.getSponsoredPeers('test')).resolves.toEqual([]);
+    expect(apiManager.invokeApiSingleProcess).not.toHaveBeenCalled();
   });
 
   test('a toggle the server takes moves the own full user, forgets the cached answers and tells the open chats', async() => {
