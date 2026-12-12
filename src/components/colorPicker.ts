@@ -262,10 +262,13 @@ export default class ColorPicker {
       }
     }
 
-    // Set box directly in percentages so hidden/0x0 mounts never produce NaN%
-    const posX = clamp(color.s, 0, 100);
-    const denom = 100 - color.s / 2;
-    const posY = denom > 0 ? clamp(100 - (color.l / denom) * 100, 0, 100) : 100;
+    // Set box directly in percentages using HSV coordinates matching the SVG gradients
+    const sHsl = clamp(color.s, 0, 100) / 100;
+    const lHsl = clamp(color.l, 0, 100) / 100;
+    const v = lHsl + sHsl * Math.min(lHsl, 1 - lHsl);
+    const sHsv = v === 0 ? 0 : 2 * (1 - lHsl / v);
+    const posX = clamp(sHsv * 100, 0, 100);
+    const posY = clamp((1 - v) * 100, 0, 100);
     this.elements.boxDragger.setAttributeNS(null, 'x', posX + '%');
     this.elements.boxDragger.setAttributeNS(null, 'y', posY + '%');
 
@@ -355,15 +358,13 @@ export default class ColorPicker {
     boxDragger.setAttributeNS(null, 'x', posX + '%');
     boxDragger.setAttributeNS(null, 'y', posY + '%');
 
-    const saturation = clamp(posX, 0, 100);
+    const sHsv = clamp(posX, 0, 100) / 100;
+    const v = 1 - clamp(posY, 0, 100) / 100;
+    const l = v * (1 - sHsv / 2);
+    const sHsl = l === 0 || l === 1 ? 0 : (v - l) / Math.min(l, 1 - l);
 
-    const lightnessX = 100 - saturation / 2;
-    const lightnessY = 100 - clamp(posY, 0, 100);
-
-    const lightness = clamp(lightnessY / 100 * lightnessX, 0, 100);
-
-    this.saturation = saturation;
-    this.lightness = lightness;
+    this.saturation = clamp(sHsl * 100, 0, 100);
+    this.lightness = clamp(l * 100, 0, 100);
 
     if(update) {
       this.updatePicker();
