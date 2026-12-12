@@ -328,6 +328,14 @@
   }
 }
 
+// * HIDE-17 (`OEAppearanceHideAiEditor`): hide AI editor buttons in composer and toolbar
+:root.oe-hide-ai-editor {
+  .chat-input-ai-editor-button,
+  .message-input-editor-toolbar-ai {
+    display: none !important;
+  }
+}
+
 .ephemeral-context-about {
   pointer-events: none;
   cursor: default;

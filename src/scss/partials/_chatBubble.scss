@@ -4254,6 +4254,11 @@ $message-out-gradient-phases: 0, 1, 2, 3, 4, 5, 6, 7;
     inset-inline: var(--message-beside-button-margin) auto;
   }
 
+  // * HIDE-18 (`OEAppearanceHideMessageSummary`): hide per-message AI summary trigger
+  :root.oe-hide-message-summary & .summarize-container {
+    display: none !important;
+  }
+
   .bubble-beside-button {
     //transform: scaleX(-1);
 

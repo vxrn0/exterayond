@@ -570,7 +570,7 @@ export default class MarkupTooltip {
       'superscript'
     ] as const).some((type) => !hiddenTypes.has(type));
 
-    const aiAvailable = this.input.classList.contains('input-message-input');
+    const aiAvailable = !exterayondSettings.OEAppearanceHideAiEditor && this.input.classList.contains('input-message-input');
     this.aiButton.classList.toggle('hide', !aiAvailable);
     this.aiDelimiter.classList.toggle(
       'hide',

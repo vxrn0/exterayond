@@ -277,6 +277,16 @@ export const OE_DEFAULTS = {
    */
   HideDialogsSearchField: false,
   /**
+   * Android AppearanceConfig.hideAiEditor (default false): hides the AI
+   * editor button in the composer, rich editor toolbar, and formatting tooltip.
+   */
+  OEAppearanceHideAiEditor: false,
+  /**
+   * Android AppearanceConfig.hideMessageSummary (default false): hides the
+   * per-message AI summary button.
+   */
+  OEAppearanceHideMessageSummary: false,
+  /**
    * Android NaConfig.DisableGlobalSearch (default false): the chat list search
    * shows no server-wide results — only the user's own chats, contacts and
    * their messages (DialogsSearchAdapter.globalResultsAllowed).
@@ -1618,6 +1628,8 @@ if(typeof document !== 'undefined') {
       classList.toggle('oe-hide-channel-search-button', exterayondSettings.OEChatsHideChannelSearchButton);
       classList.toggle('oe-hide-stories', exterayondSettings.HideStoriesFromHeader);
       classList.toggle('oe-hide-dialogs-search-bar', exterayondSettings.HideDialogsSearchField);
+      classList.toggle('oe-hide-ai-editor', exterayondSettings.OEAppearanceHideAiEditor);
+      classList.toggle('oe-hide-message-summary', exterayondSettings.OEAppearanceHideMessageSummary);
       classList.toggle('oe-wide-posts', exterayondSettings.OEChatsWideChannelPosts);
       classList.toggle('oe-hide-reactions-private', exterayondSettings.OEChatsHideReactionsPrivate);
       classList.toggle('oe-hide-reactions-channels', exterayondSettings.OEChatsHideReactionsChannels);

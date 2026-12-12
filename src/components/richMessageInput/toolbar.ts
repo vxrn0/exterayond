@@ -413,6 +413,7 @@ export default class EditorToolbar {
       undefined,
       'Chat.Input.Editor.Toolbar.AI'
     );
+    aiButton.classList.add('message-input-editor-toolbar-ai');
     aiButton.append(createAiEditorIcon());
     aiButton.hidden = !this.options.onAi;
     const plusButton = this.createButton(
