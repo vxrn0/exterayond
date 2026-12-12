@@ -2115,3 +2115,57 @@ account or device — that part is yours; the steps mark where.
   exports cleanly.
 - **[AUTH · content: a group chat with recent active senders and private dialogs]**
 - PASS/FAIL:
+
+### 8.8 OTHER-05 — Account Sensitive Content toggle (packet 107, appended)
+
+- Other tab → **Experimental** → **"Disable filtering"**.
+- If the account restricts changing sensitive content (`sensitive_can_change = false`),
+  the toggle is disabled and matches the server setting.
+- If allowed (`sensitive_can_change = true`): toggling updates server state via
+  `account.setContentSettings`; enabling clears sensitive media spoilers.
+- **[AUTH · content: an account where `sensitive_can_change` is allowed]**
+- PASS/FAIL:
+
+### 8.9 HIDE-04 — "Hide Search Bar" in chat list header (packet 108, appended)
+
+- Chats tab → **Interface** → **"Hide Search Bar"** (`HideDialogsSearchField`,
+  default off).
+- With it off: the main sidebar search input renders normally.
+- Toggle **"Hide Search Bar"** on: the idle search field disappears while the
+  burger menu button and status/lock controls remain aligned. Pressing the
+  search shortcut (e.g. `Ctrl/Cmd+K` or `Ctrl/Cmd+F`) still opens active search
+  with the input visible, and closing search hides it again.
+- `.extera` backup round-trip: `exteraconfig.hideDialogsSearchBar` imports and
+  exports cleanly.
+- **[DESKTOP · LTR & RTL]**
+- PASS/FAIL:
+
+### 8.10 LOOK-26 — Folder "Tab Title Style" (packet 109, appended)
+
+- Appearance tab → **Notification counter / Tabs** → **"Tab Title Style"**
+  (`TabTitleType`, default "Text Only").
+- **Text Only (0):** horizontal `#folders-tabs` renders identical to stock Web K.
+- **Icons Only (1):** each folder tab displays its folder icon and badge only,
+  with the folder title available on hover (`title`) and for screen readers (`aria-label`).
+- **Text with Icons (2):** each folder tab displays icon + label + badge with
+  clean spacing in both LTR and RTL.
+- Vertical folder sidebar (`.folders-sidebar`) remains unaffected.
+- `.extera` backup round-trip: `exteraconfig.tabIcons` remaps `0 ↔ 2`, `1 ↔ 0`,
+  `2 ↔ 1`.
+- **[AUTH · content: account with ≥1 custom folder and horizontal folder tabs]**
+- PASS/FAIL:
+
+### 8.11 W-4 — "Details" in message context menu (packet 110, appended)
+
+- Chats tab → **Message menu** → **"Details"** (`showMessageDetails`, default off).
+- With it off: "Details" is absent from message context menus.
+- Toggle **"Details"** on: right-clicking any message or service message shows
+  **"Details"** (`info` icon). Clicking it opens the **Message Details** popup
+  listing message/peer/sender IDs, UTC+unix timestamps, forward/restriction/media
+  metadata, and a **"Copy JSON"** button.
+- Clicking any metadata row copies its value (`TextCopied` toast); clicking
+  **"Copy JSON"** copies valid formatted JSON (including BigInt IDs).
+- `.extera` backup round-trip: `exteraconfig.showDetailsButton` imports and
+  exports cleanly.
+- **[AUTH · content: text, media, forwarded, and service messages]**
+- PASS/FAIL:

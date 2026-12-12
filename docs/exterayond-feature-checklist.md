@@ -6,7 +6,9 @@
 
 Статус интеграции не означает проверку на пользовательском аккаунте. Подробности и пределы проверок — в [журнале](tasks/progress.md). Проверки только на ПК, короткие и целевые. Плагины отложены; аппаратные Android-исключения перечислены в исходном каталоге и не выданы за выполненные функции.
 
-Current progress: **115 completed entries out of 296** (Packet 106 closed `CHAT-25` and recorded `CHAT-29` as native Web K stock behavior). Plus **4** completed user-directed look & feel entries (`V-1..V-4`) and **5** completed `W` entries (`W-1..W-3, W-5, W-6`) in the user-directed sections below — outside the catalog count. Note that `BACKUP-01..05` (Cloud Sync) and `OTHER-01` (`.extera` import/export) are implemented and unit-tested, intentionally remaining unchecked pending user acceptance (`docs/verification.md` 8.5 and 6.1–6.3). Update this checklist after each integration; the original catalog remains the source reference.
+Current progress: **118 completed entries out of 296** (Packets 107–109 closed `OTHER-05`, `HIDE-04`, and `LOOK-26`). Plus **4** completed user-directed look & feel entries (`V-1..V-4`) and **6** completed `W` entries (`W-1..W-6`) in the user-directed sections below — outside the catalog count. Note that `BACKUP-01..05` (Cloud Sync) and `OTHER-01` (`.extera` import/export) are implemented and unit-tested, intentionally remaining unchecked pending user acceptance (`docs/verification.md` 8.5 and 6.1–6.3). Update this checklist after each integration; the original catalog remains the source reference.
+
+Catalog breakdown: **118** completed, **~20** implemented/partial awaiting visual or user acceptance (`BACKUP-01..05`, `OTHER-01`, `LOOK-18..21/23`, `MENU-06..08`, mini-player/pill items), **~38** closed as Class 3 / native Web K / user-excluded (`FEED`, `STT`, cut `TRANS`, hardware/mobile items), and **~120** remaining open (primarily `AI-01..13`, `TRANS-*`, `PLAYER-01..19`, `LYRICS-01..03`, `MEDIA-*`, `EMOJI-02..04`, `FOLD-01..09`, `CHAT-17/18/39`, `MAP-01..04`).
 
 Типы: **П** — переносимая логика, **А** — веб-адаптация, **С** — подсистема. Их отсутствие в Web K не является причиной вычёркивать строку.
 
@@ -141,7 +143,7 @@ Current progress: **115 completed entries out of 296** (Packet 106 closed `CHAT-
 - [ ] **LOOK-25 — iOS-подобная навигационная панель** (**А**).
   [`iosNavBarRow`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraAppearanceActivity.java#L123)
 
-- [ ] **LOOK-26 — Заголовки вкладок папок: текст / иконки / смешанный режим** (**П**).
+- [x] ~~LOOK-26 — Заголовки вкладок папок: текст / иконки / смешанный режим~~ (**П**). 109: `TabTitleType` (`0` text only = stock default, `1` icons only with `title`/`aria-label`, `2` text with icons) over horizontal `#folders-tabs` (`src/components/foldersTabs.tsx`, `_foldersSidebar.scss`), `Exterayond.TabTitleStyle` select row in Appearance (`exterayondAppearanceTab.tsx`), and Android `EtgBackup` `tabIcons` ↔ `TabTitleType` remap (`toOurs: [2, 0, 1]`, `toEtg: {0: 1, 1: 2, 2: 0}`). Runbook 8.10.
   [`tabTitleStyleRow`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraAppearanceActivity.java#L133)
 
 - [x] ~~LOOK-27 — Счётчик папок: все / кроме чатов без звука / выключен~~ (**П**). 034: точный ключ `IgnoreUnreadCount` (int 0..2, default 1), счётчики папок скрываются в режиме off, «все» считает и заглушённые; живое обновление; alias `tabCounter` из Android-бэкапа (bool: true=0, false=2).
@@ -353,7 +355,7 @@ Current progress: **115 completed entries out of 296** (Packet 106 closed `CHAT-
 - [x] ~~HIDE-03 — Скрытие плавающей кнопки нового чата~~ (**П**). 005: только FAB, альтернативное создание чата через меню.
   [`hideFloatingButtonRow`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraChatsActivity.java#L364)
 
-- [ ] **HIDE-04 — Скрытие строки поиска** (**П**).
+- [x] ~~HIDE-04 — Скрытие строки поиска~~ (**П**). 108: `HideDialogsSearchField` (default `false`), root class `.oe-hide-dialogs-search-bar` hides idle `.item-main:not(.is-search-active) .main-search-sidebar-header .input-search` while keeping keyboard/shortcut search usable, Chats hub toggle (`Exterayond.HideSearchBar`), and `.extera` alias `hideDialogsSearchBar`. Runbook 8.9.
   [`hideSearchBarRow`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraChatsActivity.java#L365) — Нужен альтернативный доступ к поиску с клавиатуры.
 
 - [x] ~~HIDE-05 — Скрытие вкладки «Все чаты»~~ (**П**). 040: точный ключ `HideAllTab` (NekoConfig bool, default false); вкладка «Все чаты» уходит из панели папок и боковой рейки, пока остаются настоящие папки (пустая панель не оставляется), выбор живой уходит в первую видимую папку общим кликом, обратное включение восстанавливает вкладку из фильтров; backup alias `hideAllChats` из Android EtgBackup (bool) round-trips.
@@ -917,7 +919,7 @@ Current progress: **115 completed entries out of 296** (Packet 106 closed `CHAT-
 - [ ] **OTHER-04 — Локальное отображение Premium-возможностей** (**А**).
   [`localPremiumRow`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraOtherActivity.java#L79) — Не серверная подписка и не разблокировка платных серверных действий.
 
-- [ ] **OTHER-05 — Системная настройка фильтрации чувствительного контента аккаунта** (**А**).
+- [x] ~~OTHER-05 — Системная настройка фильтрации чувствительного контента аккаунта~~ (**А**). 107: `Exterayond.Experimental` section in Other tab (`src/components/sidebarLeft/tabs/exterayondOtherTab.tsx`) wired to `useContentSettings()` + `appPrivacyManager.getContentSettings(true)` / `setContentSettings({sensitive_enabled})`, gated by `sensitive_can_change` with error rollback and lazy age-verification/spoiler clear. Runbook 8.8.
   [`sensitiveContentRow`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/app/exteraless/settings/OpenExteraOtherActivity.java#L83) — Зависит от того, разрешает ли сервер изменить её этому аккаунту.
 
 - [ ] **OTHER-06 — Удаление аккаунта** (**П**).
@@ -979,7 +981,7 @@ where Android's `EtgBackup` exports one.
 - [x] ~~W-3 — `showReport`~~. 055: NekoConfig bool, default false; the stock per-message "Report" item (channels only in Web K) also shows for incoming messages outside channels — Android's condition (a real incoming message in a chat or with a bot) mapped onto the existing `showMessageReport` popup; backup alias `showReportButton` (bool) round-trips. Hub row in Chats.
   [`ChatActivity.java:50200`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java#L50200)
 
-- [ ] **W-4 — `showMessageDetails`** (**С**). 055: NekoConfig bool, default false (the user leaves it off); the web has no message-details surface (Android's popup shows ids, dates, forwards, signature) — the key is stored and round-trips, an imported true is a documented no-op; waits on a web details view, never faked. Backup alias `showDetailsButton` stays recognized-but-unsupported.
+- [x] ~~W-4 — `showMessageDetails`~~. 110: `NekoConfig.showMessageDetails` (default `false`) wired end-to-end: pure metadata/JSON helper (`src/lib/exterayondMessageDetails.ts`), Solid popup with click-to-copy rows & BigInt/circular-safe "Copy JSON" (`src/components/popups/exterayondMessageDetails.tsx`), `Exterayond.MenuDetails` context-menu item (`info` icon, `contextMenu.ts`), Chats hub toggle (`exterayondChatsTab.tsx`), and `.extera` alias `showDetailsButton` (`etgBackup.ts`). Runbook 8.11.
   [`ChatActivity.java:51064`](https://github.com/exteraless/exteraless/blob/8b7ec40ecada6ab3cfcc24e9f3d8ae262c02de63/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java#L51064)
 
 - [x] ~~W-5 — `showViewHistory`~~. 105: verified against Android (`ChatActivity.java:48310, 50237, 50722`) — `NekoConfig.showViewHistory` (default false) is NOT AyuMoments' `AyuMessageHistory`; it adds "History" (`ViewHistory`) to the message context menu in non-broadcast default-mode groups/discussions (`allowViewHistory`, excluding thread-starter posts) and invokes in-chat search filtered by the message sender (`this.chat.initSearch({filterPeerId})`). Wired end-to-end via `verifyViewHistoryContext` (`src/stores/exterayondSettings.ts`), `contextMenu.ts`, Chats hub `Exterayond.MenuHistory` toggle (`exterayondChatsTab.tsx`), settings search index, and `.extera` alias `showHistoryButton` (`etgBackup.ts`). Unit + context-menu integration tests green; runbook 8.6.
