@@ -68,6 +68,18 @@ defineStories('exterayond', [
         ]
       });
     }
+  },
+  {
+    id: 'exterayondMessageDetails',
+    title: 'Message details',
+    open: async(ctx) => {
+      const {default: showExterayondMessageDetailsPopup} = await import('@components/popups/exterayondMessageDetails');
+      const peerId = ctx.peer('private');
+      const message = ctx.message('private');
+      if(message) {
+        showExterayondMessageDetailsPopup({peerId, message});
+      }
+    }
   }
 ]);
 

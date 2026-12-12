@@ -1349,6 +1349,7 @@ describe('the Experimental sensitive content toggle in the Other tab (OTHER-05, 
     expect(setContentSettings).toHaveBeenCalledWith({sensitive_enabled: true});
     await vi.waitFor(() => {
       expect(checkbox.checked).toBe(true);
+      expect(checkbox.disabled).toBe(false);
     });
 
     checkbox.click();
@@ -1356,6 +1357,7 @@ describe('the Experimental sensitive content toggle in the Other tab (OTHER-05, 
       expect(setContentSettings).toHaveBeenCalledWith({sensitive_enabled: false});
       expect(mocks.toast).toHaveBeenCalledWith({langPackKey: 'Error.AnError'});
       expect(checkbox.checked).toBe(true);
+      expect(checkbox.disabled).toBe(false);
     });
   });
 });
