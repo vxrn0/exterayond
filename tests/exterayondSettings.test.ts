@@ -61,6 +61,7 @@ describe('exterayond settings store', () => {
       OEAppearanceM3ListItems: false,
       OEAppearanceMd3Dialogs: false,
       IgnoreUnreadCount: 1,
+      TabTitleType: 0,
       OEAppearanceMd3Player: true,
       OEAppearanceMd3MiniPlayer: true,
       OEPlayerCoverStyle: 0,
@@ -1165,6 +1166,23 @@ describe('exteraless settings application (jsdom)', () => {
     resetExterayondSettings();
     await flush();
     expect(root.classList.contains('oe-hide-dialogs-search-bar')).toBe(false);
+  });
+
+  test('TabTitleType clamps between 0 and 2 and defaults to 0 (LOOK-26)', async() => {
+    const {exterayondSettings, setExterayondSetting, resetExterayondSettings} = await loadStore();
+    expect(exterayondSettings.TabTitleType).toBe(0);
+
+    setExterayondSetting('TabTitleType', 2);
+    expect(exterayondSettings.TabTitleType).toBe(2);
+
+    setExterayondSetting('TabTitleType', 99 as any);
+    expect(exterayondSettings.TabTitleType).toBe(2);
+
+    setExterayondSetting('TabTitleType', -3 as any);
+    expect(exterayondSettings.TabTitleType).toBe(0);
+
+    resetExterayondSettings();
+    expect(exterayondSettings.TabTitleType).toBe(0);
   });
 
   test('reaction visibility updates live and reset clears all three categories', async() => {

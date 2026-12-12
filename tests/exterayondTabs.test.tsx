@@ -292,6 +292,7 @@ describe('the exteraless Appearance tab', () => {
       {title: 'Exterayond.Player.Mini.Cover', value: 'Exterayond.Player.Mini.Cover.Rounded'},
       {title: 'Exterayond.Player.Mini.Shape', value: 'Exterayond.Player.Mini.Shape.Rounded'},
       {title: 'Exterayond.Player.Mini.Progress', value: 'Exterayond.Player.Mini.Progress.Ring'},
+      {title: 'Exterayond.TabTitleStyle', value: 'Exterayond.TabTitleStyle.TextOnly'},
       {title: 'Exterayond.TabCounter', value: 'Exterayond.TabCounter.Unmuted'},
       {title: 'Exterayond.GlassOutline', value: 'Exterayond.GlassOutline.Glare'}
     ]);
@@ -317,6 +318,20 @@ describe('the exteraless Appearance tab', () => {
     expect(selectRowValue(glassOutlineRow)).toBe('Exterayond.GlassOutline.Solid');
 
     setExterayondSetting('OEAppearanceGlassOutlineStyle', OE_DEFAULTS.OEAppearanceGlassOutlineStyle);
+
+    const tabTitleRow = selectRows.find((row) => selectRowTitle(row) === 'Exterayond.TabTitleStyle')!;
+    tabTitleRow.click();
+    await Promise.resolve();
+    await Promise.resolve();
+    const tabTitleOptions = [...document.querySelectorAll<HTMLElement>('.btn-menu-select.active .btn-menu-item')];
+    expect(tabTitleOptions.map((item) => item.querySelector('.btn-menu-item-text')?.textContent)).toEqual([
+      'Exterayond.TabTitleStyle.TextWithIcons',
+      'Exterayond.TabTitleStyle.TextOnly',
+      'Exterayond.TabTitleStyle.IconsOnly'
+    ]);
+    dispatchMenuClick(tabTitleOptions[2]);
+    expect(useExterayondSettings()[0].TabTitleType).toBe(1);
+    setExterayondSetting('TabTitleType', OE_DEFAULTS.TabTitleType);
     vi.restoreAllMocks();
   });
 

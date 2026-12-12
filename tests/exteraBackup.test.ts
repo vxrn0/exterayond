@@ -688,3 +688,31 @@ describe('hide dialogs search bar backup (HIDE-04)', () => {
     setExterayondSetting('HideDialogsSearchField', OE_DEFAULTS.HideDialogsSearchField);
   });
 });
+
+describe('folder tab title style backup remap (LOOK-26)', () => {
+  it('remaps tabIcons <-> TabTitleType across all three modes and rejects out-of-range values', () => {
+    const pairs: Array<[tabIcons: number, tabTitleType: number]> = [
+      [0, 2],
+      [1, 0],
+      [2, 1]
+    ];
+
+    for(const [etg, ours] of pairs) {
+      setExterayondSetting('TabTitleType', ours);
+      const exported = JSON.parse(etgBackup.buildBackup(false, exterayondSettings as typeof OE_DEFAULTS & Record<string, boolean | number>));
+      expect(exported.exteraconfig.tabIcons).toBe(etg);
+
+      setExterayondSetting('TabTitleType', (ours + 1) % 3);
+      const result = applyExteraBackup({exteraconfig: {tabIcons: etg}});
+      expect(result.unsupported).not.toContain('tabIcons');
+      expect(exterayondSettings.TabTitleType).toBe(ours);
+    }
+
+    setExterayondSetting('TabTitleType', 1);
+    for(const invalid of [-1, 3, '0', true, null]) {
+      applyExteraBackup({exteraconfig: {tabIcons: invalid}});
+      expect(exterayondSettings.TabTitleType).toBe(1);
+    }
+    setExterayondSetting('TabTitleType', OE_DEFAULTS.TabTitleType);
+  });
+});
