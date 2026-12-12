@@ -754,3 +754,22 @@ describe('inline math backup (CHAT-17)', () => {
     setExterayondSetting('OEChatsInlineMathResult', OE_DEFAULTS.OEChatsInlineMathResult);
   });
 });
+
+describe('custom themes backup (LOOK-10)', () => {
+  it('round-trips customThemes and rejects non-booleans', () => {
+    setExterayondSetting('OEAppearanceCustomThemes', false);
+    const backup = etgBackup.buildBackup(false, exterayondSettings as typeof OE_DEFAULTS & Record<string, boolean | number>);
+    expect(JSON.parse(backup).exteraconfig.customThemes).toBe(false);
+
+    setExterayondSetting('OEAppearanceCustomThemes', true);
+    const result = applyExteraBackup(JSON.parse(backup));
+    expect(result.unsupported).not.toContain('customThemes');
+    expect(exterayondSettings.OEAppearanceCustomThemes).toBe(false);
+
+    for(const invalid of [0, 1, 'false', null]) {
+      applyExteraBackup({exteraconfig: {customThemes: invalid}});
+      expect(exterayondSettings.OEAppearanceCustomThemes).toBe(false);
+    }
+    setExterayondSetting('OEAppearanceCustomThemes', OE_DEFAULTS.OEAppearanceCustomThemes);
+  });
+});

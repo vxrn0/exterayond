@@ -434,6 +434,18 @@ describe('the exteraless Appearance tab', () => {
     setExterayondSetting('OEAppearanceThemePalette', OE_DEFAULTS.OEAppearanceThemePalette);
   });
 
+  it('the custom themes toggle flips OEAppearanceCustomThemes (LOOK-10)', () => {
+    expect(useExterayondSettings()[0].OEAppearanceCustomThemes).toBe(true);
+
+    const row = [...document.querySelectorAll<HTMLElement>('.row')]
+    .find((row) => row.textContent.includes('Exterayond.CustomThemes'));
+    expect(row).toBeTruthy();
+    row.querySelector<HTMLInputElement>('input').click();
+    expect(useExterayondSettings()[0].OEAppearanceCustomThemes).toBe(false);
+
+    setExterayondSetting('OEAppearanceCustomThemes', OE_DEFAULTS.OEAppearanceCustomThemes);
+  });
+
   it('renders the centered title and system font rows of Android\'s appearance group', () => {
     const rowTitles = () => [...document.querySelectorAll<HTMLElement>('.row .row-title')].map((el) => el.textContent);
     expect(rowTitles()).toContain('Exterayond.CenterTitle');
