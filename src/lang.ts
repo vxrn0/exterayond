@@ -7311,6 +7311,8 @@ const lang = {
   'Exterayond.ShowOnlineStatus': 'Show Online Indicator',
   'Exterayond.ShowOnlineStatus.Info': 'Show the online status of other people next to their profile photo in groups.',
   'Exterayond.HideSearchBar': 'Hide Search Bar',
+  'Exterayond.HideAiEditor': 'Hide AI Editor',
+  'Exterayond.HideMessageSummary': 'Hide AI Message Summary',
   'Exterayond.Experimental': 'Experimental',
   'Exterayond.BottomButton': 'Bottom Button',
   'Exterayond.BottomButton.Hide': 'Hide',
