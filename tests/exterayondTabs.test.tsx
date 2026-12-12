@@ -519,6 +519,7 @@ describe('the exteraless Chats tab', () => {
       'Exterayond.ReplyColors',
       'Exterayond.ReplyEmoji',
       'Exterayond.ReplyBackground',
+      'Exterayond.InlineMath',
       'Exterayond.DisableGreetingSticker',
       'Exterayond.DisableTrending',
       'Exterayond.HideGroupSticker',
@@ -651,6 +652,13 @@ describe('the exteraless Chats tab', () => {
       expect(useExterayondSettings()[0][key]).toBe(true);
       setExterayondSetting(key, OE_DEFAULTS[key]);
     }
+
+    const mathRow = [...document.querySelectorAll<HTMLElement>('.row')]
+    .find((el) => el.querySelector<HTMLElement>('.row-title')?.textContent === 'Exterayond.InlineMath');
+    expect(mathRow).toBeTruthy();
+    mathRow.querySelector<HTMLInputElement>('.row-checkbox-toggle input').click();
+    expect(useExterayondSettings()[0].OEChatsInlineMathResult).toBe(false);
+    setExterayondSetting('OEChatsInlineMathResult', OE_DEFAULTS.OEChatsInlineMathResult);
   });
 
   it('updates a Chats select setting through ExterayondSelectRow', async() => {

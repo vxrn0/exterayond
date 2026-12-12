@@ -90,6 +90,7 @@ describe('exterayond settings store', () => {
       OEChatsBottomButton: 1,
       OEChatsAlwaysSendInHD: true,
       OEChatsPreferOriginalQuality: false,
+      OEChatsInlineMathResult: true,
       useOSMDroidMap: false,
       OEChatsHideCameraTile: false,
       OEChatsStickerTimeSide: false,

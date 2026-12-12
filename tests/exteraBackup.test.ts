@@ -735,3 +735,22 @@ describe('prefer original video quality backup (MEDIA-08)', () => {
     setExterayondSetting('OEChatsPreferOriginalQuality', OE_DEFAULTS.OEChatsPreferOriginalQuality);
   });
 });
+
+describe('inline math backup (CHAT-17)', () => {
+  it('round-trips inlineMathResult and rejects non-booleans', () => {
+    setExterayondSetting('OEChatsInlineMathResult', false);
+    const backup = etgBackup.buildBackup(false, exterayondSettings as typeof OE_DEFAULTS & Record<string, boolean | number>);
+    expect(JSON.parse(backup).exteraconfig.inlineMathResult).toBe(false);
+
+    setExterayondSetting('OEChatsInlineMathResult', true);
+    const result = applyExteraBackup(JSON.parse(backup));
+    expect(result.unsupported).not.toContain('inlineMathResult');
+    expect(exterayondSettings.OEChatsInlineMathResult).toBe(false);
+
+    for(const invalid of [0, 1, 'false', null]) {
+      applyExteraBackup({exteraconfig: {inlineMathResult: invalid}});
+      expect(exterayondSettings.OEChatsInlineMathResult).toBe(false);
+    }
+    setExterayondSetting('OEChatsInlineMathResult', OE_DEFAULTS.OEChatsInlineMathResult);
+  });
+});
