@@ -136,6 +136,7 @@ const ExterayondChats = () => {
         <ToggleRow settingKey="HidePremiumSection" title="Exterayond.HidePremiumSection" />
         <ToggleRow settingKey="HideHelpSection" title="Exterayond.HideHelpSection" />
         <ToggleRow settingKey="HideStoriesFromHeader" title="Exterayond.HideStories" subtitle="Exterayond.HideStories.Info" />
+        <ToggleRow settingKey="HideDialogsSearchField" title="Exterayond.HideSearchBar" />
         <ToggleRow settingKey="DisableDialogsFloatingButton" title="Exterayond.HideFloatingButton" />
         <ToggleRow settingKey="HideAllTab" title="Exterayond.HideAllChats" />
       </Section>

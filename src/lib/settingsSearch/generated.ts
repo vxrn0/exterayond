@@ -374,6 +374,7 @@ const generated: GeneratedSettingsSearchData = {
     {id: 'AppExterayondChatsTab:Exterayond.HideReactions.Channels', sectionId: 'AppExterayondChatsTab', kind: 'option', titleLangKey: 'Exterayond.HideReactions.Channels'},
     {id: 'AppExterayondChatsTab:Exterayond.HideReactions.Groups', sectionId: 'AppExterayondChatsTab', kind: 'option', titleLangKey: 'Exterayond.HideReactions.Groups'},
     {id: 'AppExterayondChatsTab:Exterayond.HideReactions.Private', sectionId: 'AppExterayondChatsTab', kind: 'option', titleLangKey: 'Exterayond.HideReactions.Private'},
+    {id: 'AppExterayondChatsTab:Exterayond.HideSearchBar', sectionId: 'AppExterayondChatsTab', kind: 'toggle', titleLangKey: 'Exterayond.HideSearchBar'},
     {id: 'AppExterayondChatsTab:Exterayond.HideSearchButton', sectionId: 'AppExterayondChatsTab', kind: 'toggle', titleLangKey: 'Exterayond.HideSearchButton'},
     {id: 'AppExterayondChatsTab:Exterayond.HideSendAsPeer', sectionId: 'AppExterayondChatsTab', kind: 'toggle', titleLangKey: 'Exterayond.HideSendAsPeer'},
     {id: 'AppExterayondChatsTab:Exterayond.HideShareButton', sectionId: 'AppExterayondChatsTab', kind: 'toggle', titleLangKey: 'Exterayond.HideShareButton'},
