@@ -552,6 +552,7 @@ describe('the exteraless Chats tab', () => {
       'Exterayond.MenuCopyPhoto',
       'Exterayond.MenuHistory',
       'Exterayond.MenuReport',
+      'Exterayond.MenuDetails',
       'KeyboardShortcuts.Action.Bold',
       'KeyboardShortcuts.Action.Italic',
       'KeyboardShortcuts.Action.Underline',
@@ -581,7 +582,8 @@ describe('the exteraless Chats tab', () => {
       'Exterayond.MenuAddToSaved',
       'Exterayond.MenuCopyPhoto',
       'Exterayond.MenuHistory',
-      'Exterayond.MenuReport'
+      'Exterayond.MenuReport',
+      'Exterayond.MenuDetails'
     ]);
 
     const selectTitles = [...document.querySelectorAll<HTMLElement>('.exterayond-select-row')]
@@ -625,6 +627,13 @@ describe('the exteraless Chats tab', () => {
     searchBarRow.querySelector<HTMLInputElement>('.row-checkbox-toggle input').click();
     expect(useExterayondSettings()[0].HideDialogsSearchField).toBe(true);
     setExterayondSetting('HideDialogsSearchField', OE_DEFAULTS.HideDialogsSearchField);
+
+    const detailsRow = [...document.querySelectorAll<HTMLElement>('.row')]
+    .find((el) => el.querySelector<HTMLElement>('.row-title')?.textContent === 'Exterayond.MenuDetails');
+    expect(detailsRow).toBeTruthy();
+    detailsRow.querySelector<HTMLInputElement>('.row-checkbox-toggle input').click();
+    expect(useExterayondSettings()[0].showMessageDetails).toBe(true);
+    setExterayondSetting('showMessageDetails', OE_DEFAULTS.showMessageDetails);
   });
 
   it('updates a Chats select setting through ExterayondSelectRow', async() => {

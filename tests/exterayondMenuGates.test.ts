@@ -43,6 +43,11 @@ vi.mock('@helpers/contextMenuController', () => ({
   }
 }));
 
+const openDetailsPopupMock = vi.hoisted(() => vi.fn());
+vi.mock('@components/popups/exterayondMessageDetails', () => ({
+  default: openDetailsPopupMock
+}));
+
 // * the reactions strip component is stubbed; the strip's creation CONDITION
 // * (the MENU-05 gate under test) lives in contextMenu.ts itself
 vi.mock('@components/chat/reactionsMenu', () => ({
@@ -486,5 +491,62 @@ describe('W-5 — showViewHistory message context menu gate', () => {
     });
     const serviceOpen = await openContextMenu(contextMenu, makeBubble(container, serviceNoActor));
     expect(serviceOpen.rows).not.toContain('Exterayond.MenuViewHistory');
+  });
+});
+
+describe('W-4 — showMessageDetails message context menu gate', () => {
+  let container: HTMLElement;
+  let contextMenu: ChatContextMenu;
+  let chatMock: any;
+
+  beforeEach(() => {
+    openDetailsPopupMock.mockClear();
+    rootScopeMock.myId = (999 as UserId).toPeerId(false);
+    container = document.createElement('div');
+    document.body.append(container);
+    chatMock = makeChat();
+    contextMenu = new ChatContextMenu(chatMock, managersStub);
+    contextMenu.attachTo(container);
+
+    managerOverrides.appMessagesManager = {
+      getGroupsFirstMessage: (message: any) => Promise.resolve(message),
+      canForward: () => Promise.resolve(true)
+    };
+    managerOverrides.appPeersManager = {
+      isChannel: () => Promise.resolve(false),
+      isAnyChat: () => Promise.resolve(false),
+      getPeerUsername: () => Promise.resolve(undefined)
+    };
+    delete managerOverrides.acknowledged;
+    setExterayondSetting('showMessageDetails', false);
+  });
+
+  afterEach(() => {
+    contextMenu.destroy();
+    container.remove();
+    setExterayondSetting('showMessageDetails', false);
+  });
+
+  it('hides Details at default false and opens the Message Details popup when enabled and clicked', async() => {
+    const msg = makeMessage();
+    const target = makeBubble(container, msg);
+
+    const closed = await openContextMenu(contextMenu, target);
+    expect(closed.rows).not.toContain('Exterayond.MenuDetails');
+
+    setExterayondSetting('showMessageDetails', true);
+    const opened = await openContextMenu(contextMenu, target);
+    expect(opened.rows).toContain('Exterayond.MenuDetails');
+
+    const item = [...opened.element.querySelectorAll('button')].find(
+      (btn) => btn.textContent?.includes('Exterayond.MenuDetails')
+    );
+    expect(item).toBeDefined();
+    item!.click();
+
+    await vi.waitFor(() => {
+      expect(openDetailsPopupMock).toHaveBeenCalledTimes(1);
+      expect(openDetailsPopupMock).toHaveBeenCalledWith({peerId: chatPeerId, message: msg});
+    });
   });
 });
