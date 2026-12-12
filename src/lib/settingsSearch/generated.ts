@@ -397,6 +397,7 @@ const generated: GeneratedSettingsSearchData = {
     {id: 'AppExterayondChatsTab:Exterayond.PauseRound', sectionId: 'AppExterayondChatsTab', kind: 'option', titleLangKey: 'Exterayond.PauseRound'},
     {id: 'AppExterayondChatsTab:Exterayond.PauseVideo', sectionId: 'AppExterayondChatsTab', kind: 'option', titleLangKey: 'Exterayond.PauseVideo'},
     {id: 'AppExterayondChatsTab:Exterayond.PauseVoice', sectionId: 'AppExterayondChatsTab', kind: 'option', titleLangKey: 'Exterayond.PauseVoice'},
+    {id: 'AppExterayondChatsTab:Exterayond.PreferOriginalQuality', sectionId: 'AppExterayondChatsTab', kind: 'toggle', titleLangKey: 'Exterayond.PreferOriginalQuality'},
     {id: 'AppExterayondChatsTab:Exterayond.RemoveMessageTail', sectionId: 'AppExterayondChatsTab', kind: 'toggle', titleLangKey: 'Exterayond.RemoveMessageTail'},
     {id: 'AppExterayondChatsTab:Exterayond.ReplyBackground', sectionId: 'AppExterayondChatsTab', kind: 'toggle', titleLangKey: 'Exterayond.ReplyBackground'},
     {id: 'AppExterayondChatsTab:Exterayond.ReplyColors', sectionId: 'AppExterayondChatsTab', kind: 'toggle', titleLangKey: 'Exterayond.ReplyColors'},

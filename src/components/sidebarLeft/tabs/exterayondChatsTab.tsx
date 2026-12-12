@@ -115,6 +115,7 @@ const ExterayondChats = () => {
         <ToggleRow settingKey="OEChatsShowResultsBeforeVoting" title="Exterayond.ShowResultsBeforeVoting" subtitle="Exterayond.ShowResultsBeforeVoting.Info" />
         <ToggleRow settingKey="ShowOnlineStatus" title="Exterayond.ShowOnlineStatus" subtitle="Exterayond.ShowOnlineStatus.Info" />
         <ToggleRow settingKey="OEChatsAlwaysSendInHD" title="Exterayond.AlwaysSendInHD" />
+        <ToggleRow settingKey="OEChatsPreferOriginalQuality" title="Exterayond.PreferOriginalQuality" />
         <ToggleRow settingKey="DontAutoPlayNextVoice" title="Exterayond.DontAutoPlayNextVoice" />
       </Section>
       <Section name="Exterayond.Chats.Replies">

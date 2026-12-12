@@ -7319,6 +7319,7 @@ const lang = {
   'Exterayond.BottomButton.Mute': 'Mute',
   'Exterayond.BottomButton.Discuss': 'Discuss',
   'Exterayond.AlwaysSendInHD': 'Always Send in HD',
+  'Exterayond.PreferOriginalQuality': 'Prefer Original Video Quality',
   'Exterayond.StripTracking': 'Remove tracking from links',
   'Exterayond.StripTrackingOnOpen': 'When opening links',
   'Exterayond.StripTrackingOnPaste': 'When pasting links',
