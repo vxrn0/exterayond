@@ -243,7 +243,7 @@ export function changeColorAccent(baseHsv: number[], accentHsv: number[], color:
 
   const dist = baseHsv[1] ? Math.min(1.5 * colorHsv[1] / baseHsv[1], 1) : 0;
 
-  colorHsv[0] = Math.min(360, colorHsv[0] + accentHsv[0] - baseHsv[0]);
+  colorHsv[0] = ((colorHsv[0] + accentHsv[0] - baseHsv[0]) % 360 + 360) % 360;
   colorHsv[1] = baseHsv[1] ? Math.min(1, colorHsv[1] * accentHsv[1] / baseHsv[1]) : 0;
   colorHsv[2] = baseHsv[2] ? Math.min(1, colorHsv[2] * (1 - dist + dist * accentHsv[2] / baseHsv[2])) : 0;
 
@@ -255,7 +255,7 @@ export function changeColorAccent(baseHsv: number[], accentHsv: number[], color:
   // We need to keep colors lighter in dark themes and darker in light themes
   const needRevertBrightness = isDarkTheme ? origBrightness > newBrightness : origBrightness < newBrightness;
 
-  if(needRevertBrightness) {
+  if(needRevertBrightness && newBrightness > 0) {
     const amountOfNew = 0.6;
     const fallbackAmount = (1 - amountOfNew) * origBrightness / newBrightness + amountOfNew;
     newColor = changeBrightness(newColor, fallbackAmount);

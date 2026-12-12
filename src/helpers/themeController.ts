@@ -960,15 +960,17 @@ export class ThemeController {
       tintedSurfaceRgb          = hexToRgb(mainBackgroundColor);
     }
 
-    // For tinted use the iOS-style accent (raw, brightness-clamped) for --primary-color directly —
-    // bypasses tweb's `changeColorAccent` HSV adapter, which would shift e.g. cyan #00c2ed into
-    // #00b2da. iOS `customizePresentationTheme` for nightAccent uses the clamped accent verbatim.
-    const newAccentRgb = tintedAccentRgb ?? changeColorAccent(
-      hsvTemp1,
-      hsvTemp2,
-      hexToRgb(baseColors['primary-color']),
-      !isNight
-    );
+    // For tinted or explicit accent preset picks (`preset:*`), use the accent verbatim —
+    // bypasses tweb's `changeColorAccent` HSV adapter so picked accents keep their chosen shade.
+    const isPresetTheme = String((theme as {id?: unknown})?.id ?? '').startsWith('preset:');
+    const newAccentRgb = tintedAccentRgb ?? (isPresetTheme ?
+      getRgbColorFromTelegramColor(themeSettings.accent_color) :
+      changeColorAccent(
+        hsvTemp1,
+        hsvTemp2,
+        hexToRgb(baseColors['primary-color']),
+        isNight
+      ));
     const newAccentHex = rgbaToHexa(newAccentRgb);
 
     // Default mixColor for every light-filled-* in this pass. For tinted use the iOS-derived
