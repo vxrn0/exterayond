@@ -382,6 +382,7 @@ const generated: GeneratedSettingsSearchData = {
     {id: 'AppExterayondChatsTab:Exterayond.HideSendAsPeer', sectionId: 'AppExterayondChatsTab', kind: 'toggle', titleLangKey: 'Exterayond.HideSendAsPeer'},
     {id: 'AppExterayondChatsTab:Exterayond.HideShareButton', sectionId: 'AppExterayondChatsTab', kind: 'toggle', titleLangKey: 'Exterayond.HideShareButton'},
     {id: 'AppExterayondChatsTab:Exterayond.HideStories', sectionId: 'AppExterayondChatsTab', kind: 'toggle', titleLangKey: 'Exterayond.HideStories'},
+    {id: 'AppExterayondChatsTab:Exterayond.InlineMath', sectionId: 'AppExterayondChatsTab', kind: 'toggle', titleLangKey: 'Exterayond.InlineMath'},
     {id: 'AppExterayondChatsTab:Exterayond.MediaViewerMenu', sectionId: 'AppExterayondChatsTab', kind: 'subsection', titleLangKey: 'Exterayond.MediaViewerMenu'},
     {id: 'AppExterayondChatsTab:Exterayond.MediaViewerMenu.Forward', sectionId: 'AppExterayondChatsTab', kind: 'toggle', titleLangKey: 'Exterayond.MediaViewerMenu.Forward'},
     {id: 'AppExterayondChatsTab:Exterayond.MenuAddToSaved', sectionId: 'AppExterayondChatsTab', kind: 'toggle', titleLangKey: 'Exterayond.MenuAddToSaved'},

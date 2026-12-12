@@ -7323,6 +7323,8 @@ const lang = {
   'Exterayond.BottomButton.Discuss': 'Discuss',
   'Exterayond.AlwaysSendInHD': 'Always Send in HD',
   'Exterayond.PreferOriginalQuality': 'Prefer Original Video Quality',
+  'Exterayond.InlineMath': 'Inline Calculator',
+  'Exterayond.InlineMath.Info': 'Evaluate arithmetic expressions ending with “=” directly in the message field.',
   'Exterayond.StripTracking': 'Remove tracking from links',
   'Exterayond.StripTrackingOnOpen': 'When opening links',
   'Exterayond.StripTrackingOnPaste': 'When pasting links',
