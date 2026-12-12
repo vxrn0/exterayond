@@ -297,6 +297,7 @@ const generated: GeneratedSettingsSearchData = {
     {id: 'AppExterayondAppearanceTab:Exterayond.SingleCornerRadius', sectionId: 'AppExterayondAppearanceTab', kind: 'toggle', titleLangKey: 'Exterayond.SingleCornerRadius'},
     {id: 'AppExterayondAppearanceTab:Exterayond.SquareFab', sectionId: 'AppExterayondAppearanceTab', kind: 'toggle', titleLangKey: 'Exterayond.SquareFab'},
     {id: 'AppExterayondAppearanceTab:Exterayond.TabCounter', sectionId: 'AppExterayondAppearanceTab', kind: 'subsection', titleLangKey: 'Exterayond.TabCounter'},
+    {id: 'AppExterayondAppearanceTab:Exterayond.TabTitleStyle', sectionId: 'AppExterayondAppearanceTab', kind: 'row', titleLangKey: 'Exterayond.TabTitleStyle'},
     {id: 'AppExterayondAppearanceTab:Exterayond.ThemePalette', sectionId: 'AppExterayondAppearanceTab', kind: 'subsection', titleLangKey: 'Exterayond.ThemePalette'},
     {id: 'AppExterayondAppearanceTab:Exterayond.UseSystemFonts', sectionId: 'AppExterayondAppearanceTab', kind: 'toggle', titleLangKey: 'Exterayond.UseSystemFonts'},
     {id: 'AppExterayondAppearanceTab:Exterayond.WallpaperPattern', sectionId: 'AppExterayondAppearanceTab', kind: 'toggle', titleLangKey: 'Exterayond.WallpaperPattern'},

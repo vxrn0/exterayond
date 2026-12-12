@@ -555,6 +555,16 @@ const ExterayondAppearance = () => {
       </Section>
       <Section name="Exterayond.TabCounter" caption="Exterayond.TabCounter.Info">
         <ExterayondSelectRow
+          title="Exterayond.TabTitleStyle"
+          value={exterayondSettings.TabTitleType}
+          options={[
+            {value: 2, label: 'Exterayond.TabTitleStyle.TextWithIcons'},
+            {value: 0, label: 'Exterayond.TabTitleStyle.TextOnly'},
+            {value: 1, label: 'Exterayond.TabTitleStyle.IconsOnly'}
+          ]}
+          onChange={(value) => setExterayondSetting('TabTitleType', value)}
+        />
+        <ExterayondSelectRow
           title="Exterayond.TabCounter"
           value={exterayondSettings.IgnoreUnreadCount}
           options={[

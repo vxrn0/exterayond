@@ -6291,6 +6291,10 @@
 "Exterayond.HashtagSearch.Chats" = "Default hashtag page in chats";
 "Exterayond.HashtagSearch.Channels" = "Default hashtag page in channels";
 "Exterayond.HashtagSearch.SearchKeywords" = "hashtag, search, tag, scope, channel, chat, filter";
+"Exterayond.TabTitleStyle" = "Tab Title Style";
+"Exterayond.TabTitleStyle.TextWithIcons" = "Text with Icons";
+"Exterayond.TabTitleStyle.TextOnly" = "Text Only";
+"Exterayond.TabTitleStyle.IconsOnly" = "Icons Only";
 "Exterayond.TabCounter" = "Notification counter";
 "Exterayond.TabCounter.Info" = "The unread badges of the folder bar. Applies to the next count update.";
 "Exterayond.TabCounter.All" = "All chats";
