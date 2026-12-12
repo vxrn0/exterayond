@@ -93,6 +93,7 @@ import AutocompleteHelperController from '@components/chat/autocompleteHelperCon
 import AutocompleteHelper from '@components/chat/autocompleteHelper';
 import MentionsHelper from '@components/chat/mentionsHelper';
 import {exterayondSettings} from '@stores/exterayondSettings';
+import {getInlineMathSuggestion, InlineMathSuggestion} from '@lib/exterayondInlineMath';
 import {applyPagePreviewRules} from '@lib/linkCleaner/pagePreviewRules';
 import fixSafariStickyInput from '@helpers/dom/fixSafariStickyInput';
 import ReplyKeyboard from '@components/chat/replyKeyboard';
@@ -457,6 +458,8 @@ export default class ChatInput {
 
   private btnAutoDeletePeriod: HTMLElement;
   private btnSendGift: HTMLButtonElement;
+  private inlineMathBtn: HTMLButtonElement;
+  private inlineMathSuggestion: InlineMathSuggestion | null = null;
 
   private sendMenu: SendMenu;
 
@@ -1773,6 +1776,29 @@ export default class ChatInput {
     this.fileInput.multiple = true;
     this.fileInput.style.display = 'none';
 
+    this.inlineMathBtn = document.createElement('button');
+    this.inlineMathBtn.type = 'button';
+    this.inlineMathBtn.className = 'btn-icon oe-inline-math-chip hide';
+    attachClickEvent(this.inlineMathBtn, (e) => {
+      cancelEvent(e);
+      this.applyInlineMathSuggestion();
+    }, {listenerSetter: this.listenerSetter});
+
+    this.listenerSetter.add(this.messageInput)('keydown', (e: KeyboardEvent) => {
+      if(
+        !Modes.a11y &&
+        e.key === 'Tab' &&
+        !e.shiftKey &&
+        !e.ctrlKey &&
+        !e.altKey &&
+        !e.metaKey &&
+        this.inlineMathSuggestion
+      ) {
+        cancelEvent(e);
+        this.applyInlineMathSuggestion();
+      }
+    });
+
     this.richMessageInput.mountAccessories([this.botCommandsToggle, this.attachMenu].filter(Boolean), [
       this.btnScheduled,
       this.btnToggleReplyMarkup,
@@ -1780,6 +1806,7 @@ export default class ChatInput {
       this.btnAutoDeletePeriod,
       this.btnSendGift,
       this.btnReaction,
+      this.inlineMathBtn,
       this.btnToggleEmoticons,
       this.fileInput
     ].filter(Boolean));
@@ -3138,6 +3165,8 @@ export default class ChatInput {
   }
 
   public cleanup(helperToo = true) {
+    this.inlineMathSuggestion = null;
+    this.inlineMathBtn?.classList.add('hide');
     this.setMessageInputExpanded(false);
     // what is under way in the chat left goes on there, and holds up nothing in the next one
     this.sendingMessage = undefined;
@@ -4554,10 +4583,35 @@ export default class ChatInput {
     }
 
     this.checkAutocomplete(richValue, caretPos, entities);
-
+    this.updateInlineMathSuggestion(richValue, caretPos);
 
     this.updateSendBtn();
   };
+
+  private updateInlineMathSuggestion(text: string, caret: number) {
+    if(!this.inlineMathBtn) return;
+    const suggestion = exterayondSettings.OEChatsInlineMathResult ?
+      getInlineMathSuggestion(text, caret >= 0 ? caret : text.length) :
+      null;
+    this.inlineMathSuggestion = suggestion;
+    if(!suggestion) {
+      this.inlineMathBtn.classList.add('hide');
+      this.inlineMathBtn.textContent = '';
+      return;
+    }
+
+    this.inlineMathBtn.textContent = suggestion.value;
+    this.inlineMathBtn.setAttribute('aria-label', suggestion.value);
+    this.inlineMathBtn.classList.remove('hide');
+  }
+
+  private applyInlineMathSuggestion() {
+    const suggestion = this.inlineMathSuggestion;
+    if(!suggestion) return;
+    this.inlineMathSuggestion = null;
+    this.inlineMathBtn?.classList.add('hide');
+    this.insertAtCaret(suggestion.insertText, undefined, false);
+  }
 
   private processWebPage(
     richValue: string,

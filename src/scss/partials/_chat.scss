@@ -336,6 +336,28 @@
   }
 }
 
+// * CHAT-17 (`OEChatsInlineMathResult`): inline calculator suggestion chip in composer
+.oe-inline-math-chip {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  width: auto !important;
+  height: 1.75rem !important;
+  padding: 0 .625rem !important;
+  margin-inline: .125rem;
+  border-radius: 999px !important;
+  background-color: var(--light-filled-primary-color);
+  color: var(--primary-color) !important;
+  font-size: var(--font-size-13, .8125rem) !important;
+  font-weight: var(--font-weight-bold);
+  line-height: 1;
+  white-space: nowrap;
+
+  &.hide {
+    display: none !important;
+  }
+}
+
 .ephemeral-context-about {
   pointer-events: none;
   cursor: default;

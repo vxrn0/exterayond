@@ -124,6 +124,7 @@ const ExterayondChats = () => {
         <ToggleRow settingKey="OEChatsReplyBackground" title="Exterayond.ReplyBackground" />
       </Section>
       <Section name="Exterayond.Chats.StickersAndInput">
+        <ToggleRow settingKey="OEChatsInlineMathResult" title="Exterayond.InlineMath" subtitle="Exterayond.InlineMath.Info" />
         <ToggleRow settingKey="DontSendGreetingSticker" title="Exterayond.DisableGreetingSticker" subtitle="Exterayond.DisableGreetingSticker.Info" />
         <ToggleRow settingKey="DisableTrending" title="Exterayond.DisableTrending" subtitle="Exterayond.DisableTrending.Info" />
         <ToggleRow settingKey="hideGroupSticker" title="Exterayond.HideGroupSticker" subtitle="Exterayond.HideGroupSticker.Info" />
