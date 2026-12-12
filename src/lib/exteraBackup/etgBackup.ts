@@ -54,7 +54,6 @@ export const KNOWN_UNSUPPORTED_KEYS: string[] = [
   // * full-width header has no honest web surface — class 3
   'newChatHeaderStyle',
   'doNotUseProxy',
-  'hideDialogsSearchBar',
   'iosNavigationBarStyle', 'iosChatHeader', 'profileMusicCard',
   'gooeyAvatarAnimation', 'navigationDrawer', 'immersiveDrawerAnimation', 'showFeedTab',
   'hideKeyboardOnScroll', 'inlineMathResult',
@@ -158,6 +157,7 @@ const SUPPORTED: SupportedEntry[] = [
   {section: SECTION_EXTERA, key: 'hideActionBarStatus', kind: 'bool', storeKey: 'OEAppearanceHideActionBarStatus'},
   // * Android exports NaConfig.getHideStoriesFromHeader() under this alias (EtgBackup.java:326)
   {section: SECTION_EXTERA, key: 'hideStories', kind: 'bool', storeKey: 'HideStoriesFromHeader'},
+  {section: SECTION_EXTERA, key: 'hideDialogsSearchBar', kind: 'bool', storeKey: 'HideDialogsSearchField'},
   {section: SECTION_EXTERA, key: 'hideFloatingButton', kind: 'bool', storeKey: 'DisableDialogsFloatingButton'},
   {section: SECTION_EXTERA, key: 'senderMiniAvatars', kind: 'bool', storeKey: 'OEAppearanceSenderMiniAvatars'},
   {section: SECTION_EXTERA, key: 'squareFab', kind: 'bool', storeKey: 'OEAppearanceSquareFab'},

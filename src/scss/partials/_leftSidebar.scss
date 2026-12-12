@@ -1012,6 +1012,12 @@
   display: none;
 }
 
+// * exteraless `HideDialogsSearchField` (`HIDE-04`): hide the chat list
+// * search input when idle while keeping active keyboard/shortcut search usable.
+:root.oe-hide-dialogs-search-bar .item-main:not(.is-search-active) .main-search-sidebar-header .input-search {
+  display: none;
+}
+
 .chat-folders-container {
   .btn-control {
     margin-bottom: 1rem;

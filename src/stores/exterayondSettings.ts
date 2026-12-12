@@ -267,6 +267,11 @@ export const OE_DEFAULTS = {
    */
   HideStoriesFromHeader: true,
   /**
+   * Android NaConfig.HideDialogsSearchField (default false): hides the chat
+   * list search bar when idle; active search still reveals it on desktop.
+   */
+  HideDialogsSearchField: false,
+  /**
    * Android NaConfig.DisableGlobalSearch (default false): the chat list search
    * shows no server-wide results — only the user's own chats, contacts and
    * their messages (DialogsSearchAdapter.globalResultsAllowed).
@@ -1597,6 +1602,7 @@ if(typeof document !== 'undefined') {
       classList.toggle('oe-hide-send-as', exterayondSettings.hideSendAsChannel);
       classList.toggle('oe-hide-channel-search-button', exterayondSettings.OEChatsHideChannelSearchButton);
       classList.toggle('oe-hide-stories', exterayondSettings.HideStoriesFromHeader);
+      classList.toggle('oe-hide-dialogs-search-bar', exterayondSettings.HideDialogsSearchField);
       classList.toggle('oe-wide-posts', exterayondSettings.OEChatsWideChannelPosts);
       classList.toggle('oe-hide-reactions-private', exterayondSettings.OEChatsHideReactionsPrivate);
       classList.toggle('oe-hide-reactions-channels', exterayondSettings.OEChatsHideReactionsChannels);
