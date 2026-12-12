@@ -430,6 +430,7 @@ const generated: GeneratedSettingsSearchData = {
     {id: 'AppExterayondGeneralTab:Exterayond.HideArchive', sectionId: 'AppExterayondGeneralTab', kind: 'toggle', titleLangKey: 'Exterayond.HideArchive'},
     {id: 'AppExterayondGeneralTab:Exterayond.HidePhone', sectionId: 'AppExterayondGeneralTab', kind: 'toggle', titleLangKey: 'Exterayond.HidePhone'},
     {id: 'AppExterayondGeneralTab:Exterayond.IdDcType', sectionId: 'AppExterayondGeneralTab', kind: 'row', titleLangKey: 'Exterayond.IdDcType'},
+    {id: 'AppExterayondGeneralTab:Exterayond.MapProvider', sectionId: 'AppExterayondGeneralTab', kind: 'row', titleLangKey: 'Exterayond.MapProvider'},
     {id: 'AppExterayondGeneralTab:Exterayond.RelativeLastSeen', sectionId: 'AppExterayondGeneralTab', kind: 'toggle', titleLangKey: 'Exterayond.RelativeLastSeen'},
     {id: 'AppExterayondGeneralTab:Exterayond.SortByUnread', sectionId: 'AppExterayondGeneralTab', kind: 'toggle', titleLangKey: 'Exterayond.SortByUnread'},
     {id: 'AppExterayondGeneralTab:Exterayond.ZalgoFilter', sectionId: 'AppExterayondGeneralTab', kind: 'toggle', titleLangKey: 'Exterayond.ZalgoFilter'},

@@ -27,6 +27,15 @@ const General = () => {
         ]}
         onChange={(value) => setExterayondSetting('IdDcType', value)}
       />
+      <ExterayondSelectRow
+        title="Exterayond.MapProvider"
+        value={exterayondSettings.useOSMDroidMap ? 1 : 0}
+        options={[
+          {value: 0, label: 'Exterayond.MapProvider.Google'},
+          {value: 1, label: 'Exterayond.MapProvider.OSM'}
+        ]}
+        onChange={(value) => setExterayondSetting('useOSMDroidMap', value === 1)}
+      />
       <Row>
         <Row.CheckboxFieldToggle>
           <CheckboxFieldTsx

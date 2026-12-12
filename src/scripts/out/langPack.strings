@@ -6493,6 +6493,9 @@
 "Exterayond.IdDcType.Hidden" = "Hidden";
 "Exterayond.IdDcType.TelegramApi" = "Telegram API";
 "Exterayond.IdDcType.BotApi" = "Bot API";
+"Exterayond.MapProvider" = "Map Provider";
+"Exterayond.MapProvider.Google" = "Google Maps";
+"Exterayond.MapProvider.OSM" = "OpenStreetMap";
 "Exterayond.ProfileId.Dc" = "Telegram ID · DC %1$s";
 "Exterayond.ProfileId.DcUnknown" = "Telegram ID · data center unknown";
 "Exterayond.HidePhone.Info" = "Hide your number locally in your profile. This does not change your Telegram privacy settings.";
