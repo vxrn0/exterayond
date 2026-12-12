@@ -11,9 +11,8 @@ import themeController from '@helpers/themeController';
 import {subscribeOn} from '@helpers/solid/subscribeOn';
 import {useSuperTab} from '@components/solidJsTabs/superTabProvider';
 import {hotReloadGuard} from '@lib/solidjs/hotReloadGuardProvider';
-import {accentPresetFromColor, materialWallpaperFromAccent} from '@config/themePresets';
+import {accentPresetFromColor} from '@config/themePresets';
 import type {AccentPreset} from '@config/themePresets';
-import type {WallPaper} from '@layer';
 import {
   OE_AVATAR_CORNERS_MAX,
   OE_PLAYER_COVER_RADIUS_MAX,
@@ -38,8 +37,8 @@ import {applyCurrentPalette} from '@stores/exterayondThemePalette';
  */
 
 // * how long after the last picked color the custom accent commits through
-// * the full applyAccentPreset pipeline (persist + background + transition)
-const ACCENT_COMMIT_DELAY = 800;
+// * the full applyAccentPreset pipeline (persist + transition)
+const ACCENT_COMMIT_DELAY = 250;
 
 /**
  * V-4 ladder 2 — a per-theme accent color picker. The stock General tab's
@@ -52,33 +51,14 @@ const ACCENT_COMMIT_DELAY = 800;
  * objects in `SETTINGS_INIT`. Reset sends the current theme back to its
  * factory entry, the stock picker's "Default" swatch.
  *
- * Acceptance round 1 (F-3): while the theme-palette toggle is on, the accent
- * goes Material-You — the committed preset carries an accent-hued wallpaper
- * with the shared pattern (the background follows the accent and keeps its
- * material elements), and the palette tints every surface with the accent's
- * hue. An explicit background pick (a "Set a color" choice, an upload, a grid
- * pick) is never replaced.
+ * The custom accent acts as a pure seed color (accent, outgoing bubbles, and
+ * palette surface tint while `Theme Palette` is on) without forcing a
+ * wallpaper onto the chat.
  */
-
-/**
- * Whether the current theme's wallpaper belongs to the user rather than to
- * the theme/preset pipeline: `pFlags.default` marks the factory record and
- * the preset pipeline's own builds, everything else — a "Set a color" pick,
- * an upload, a grid pick — is an explicit user choice that the accent's
- * material wallpaper must not replace.
- */
-const isUserOwnedWallpaper = () => {
-  const wallPaper = themeController.getThemeSettings(themeController.getTheme())?.wallpaper as WallPaper.wallPaper | undefined;
-  return !!wallPaper && !wallPaper.pFlags?.default;
-};
 
 const buildCustomAccentPreset = (accentColor: number): AccentPreset => {
   const base = themeController.getBaseThemeForName(themeController.getTheme().name);
-  const preset = accentPresetFromColor(accentColor, base);
-  if(exterayondSettings.OEAppearanceThemePalette && !isUserOwnedWallpaper()) {
-    preset.wallpaper = materialWallpaperFromAccent(accentColor, base);
-  }
-  return preset;
+  return accentPresetFromColor(accentColor, base);
 };
 
 export const accentIntToHex = (accent: number | undefined): string =>
@@ -138,7 +118,10 @@ const AccentColorSection = (props: {registerPendingAccent?: (api: PendingAccentA
     // * the preview's applyTheme writes the whole surface family inline and
     // * dispatches nothing — the palette would sit out the drag until the
     // * commit's theme_changed; re-apply it on top with the dragged hex
-    applyCurrentPalette(hex);
+    // * unless an explicit background color outranks it
+    const wallPaper = themeController.getThemeSettings(themeController.getTheme())?.wallpaper;
+    const hasExplicitBgColor = wallPaper?._ === 'wallPaperNoFile' && typeof wallPaper.settings?.background_color === 'number';
+    applyCurrentPalette(hasExplicitBgColor ? undefined : hex);
   };
 
   const commit = () => {
