@@ -106,10 +106,10 @@ const ExterayondOther = () => {
         createAgeVerification().then((verified) => {
           if(verified) {
             setSensitiveChecked(true);
-            import('@components/wrappers/mediaSpoiler').then(({clearSensitiveSpoilers}) => clearSensitiveSpoilers());
+            import('@components/wrappers/mediaSpoiler').then(({clearSensitiveSpoilers}) => clearSensitiveSpoilers(), noop);
           }
-        });
-      });
+        }, noop);
+      }, noop);
       return;
     }
 
@@ -125,7 +125,7 @@ const ExterayondOther = () => {
       sensitive_enabled: newEnabled
     })).then(() => {
       if(newEnabled) {
-        import('@components/wrappers/mediaSpoiler').then(({clearSensitiveSpoilers}) => clearSensitiveSpoilers());
+        import('@components/wrappers/mediaSpoiler').then(({clearSensitiveSpoilers}) => clearSensitiveSpoilers(), noop);
       }
     }, () => {
       toastNew({langPackKey: 'Error.AnError'});

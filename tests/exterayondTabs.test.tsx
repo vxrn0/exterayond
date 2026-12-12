@@ -50,6 +50,7 @@ vi.mock('@components/confirmationPopup', () => ({default: mocks.confirmation}));
 vi.mock('@components/lottieAnimation', () => ({default: (): null => null}));
 vi.mock('@components/toast', () => ({toastNew: mocks.toast}));
 vi.mock('@components/popups/pickUser', () => ({default: mocks.pickUser}));
+vi.mock('@components/wrappers/mediaSpoiler', () => ({clearSensitiveSpoilers: vi.fn()}));
 vi.mock('@components/emoticonsDropdown/tabs/SuperStickerRenderer', () => ({
   default: class SuperStickerRenderer {}
 }));
