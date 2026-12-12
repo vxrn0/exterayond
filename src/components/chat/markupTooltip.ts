@@ -570,11 +570,12 @@ export default class MarkupTooltip {
       'superscript'
     ] as const).some((type) => !hiddenTypes.has(type));
 
-    const aiAvailable = !exterayondSettings.OEAppearanceHideAiEditor && this.input.classList.contains('input-message-input');
-    this.aiButton.classList.toggle('hide', !aiAvailable);
+    const aiAvailable = this.input.classList.contains('input-message-input');
+    const showAi = aiAvailable && !exterayondSettings.OEAppearanceHideAiEditor;
+    this.aiButton.classList.toggle('hide', !showAi);
     this.aiDelimiter.classList.toggle(
       'hide',
-      !aiAvailable || !(hasBasicFormatting || hasDateOrLink || hasExtendedFormatting)
+      !showAi || !(hasBasicFormatting || hasDateOrLink || hasExtendedFormatting)
     );
     this.dateLinkDelimiter.classList.toggle(
       'hide',
@@ -582,7 +583,7 @@ export default class MarkupTooltip {
     );
     this.extendedDelimiter.classList.toggle(
       'hide',
-      !hasExtendedFormatting || !(aiAvailable || hasBasicFormatting || hasDateOrLink)
+      !hasExtendedFormatting || !(showAi || hasBasicFormatting || hasDateOrLink)
     );
 
     const isFirstShow = this.container.classList.contains('hide');

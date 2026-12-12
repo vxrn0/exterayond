@@ -101,6 +101,7 @@ export function looksLikeDate(text: string): boolean {
 
 class MathParser {
   private pos = 0;
+  private fnArgDepth = 0;
 
   constructor(private readonly src: string) {}
 
@@ -255,7 +256,16 @@ class MathParser {
       if(ch >= '0' && ch <= '9') {
         hasDigit = true;
         this.pos++;
-      } else if((ch === '.' || ch === ',') && !hasDecimal) {
+      } else if(
+        !hasDecimal &&
+        (ch === '.' || (
+          ch === ',' &&
+          this.fnArgDepth === 0 &&
+          this.pos + 1 < this.src.length &&
+          this.src[this.pos + 1] >= '0' &&
+          this.src[this.pos + 1] <= '9'
+        ))
+      ) {
         hasDecimal = true;
         this.pos++;
       } else {
@@ -282,20 +292,25 @@ class MathParser {
       if(!fn) return null;
       this.pos++;
       const args: number[] = [];
-      while(true) {
-        const arg = this.parseAddSub();
-        if(!arg) return null;
-        args.push(arg.value);
-        const sep = this.peek();
-        if(sep === ',' || sep === ';') {
-          this.pos++;
-          continue;
+      this.fnArgDepth++;
+      try {
+        while(true) {
+          const arg = this.parseAddSub();
+          if(!arg) return null;
+          args.push(arg.value);
+          const sep = this.peek();
+          if(sep === ',' || sep === ';') {
+            this.pos++;
+            continue;
+          }
+          if(sep === ')') {
+            this.pos++;
+            break;
+          }
+          return null;
         }
-        if(sep === ')') {
-          this.pos++;
-          break;
-        }
-        return null;
+      } finally {
+        this.fnArgDepth--;
       }
       if(args.length < fn.min || args.length > fn.max) return null;
       return {value: fn.apply(args), hasOperation: true, isPercent: false};
