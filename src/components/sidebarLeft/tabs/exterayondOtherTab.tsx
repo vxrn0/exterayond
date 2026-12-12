@@ -83,11 +83,11 @@ const ExterayondOther = () => {
   const [tab] = useSuperTab();
   const [exterayondSettings, setExterayondSetting] = useExterayondSettings();
   const contentSettings = useContentSettings();
-  const sensitiveSignal = createSignal(contentSettings.sensitiveEnabled());
+  const [sensitiveChecked, setSensitiveChecked] = createSignal(contentSettings.sensitiveEnabled());
   const [pendingSensitive, setPendingSensitive] = createSignal(false);
 
   createEffect(() => {
-    sensitiveSignal[1](contentSettings.sensitiveEnabled());
+    setSensitiveChecked(contentSettings.sensitiveEnabled());
   });
 
   onMount(() => {
@@ -96,16 +96,16 @@ const ExterayondOther = () => {
 
   const onSensitiveChange = (newEnabled: boolean) => {
     if(pendingSensitive() || !contentSettings.sensitiveCanChange()) {
-      sensitiveSignal[1](!newEnabled);
+      setSensitiveChecked(!newEnabled);
       return;
     }
 
     if(newEnabled && contentSettings.needAgeVerification()) {
-      sensitiveSignal[1](false);
+      setSensitiveChecked(false);
       import('@components/popups/ageVerification').then(({default: createAgeVerification}) => {
         createAgeVerification().then((verified) => {
           if(verified) {
-            sensitiveSignal[1](true);
+            setSensitiveChecked(true);
             import('@components/wrappers/mediaSpoiler').then(({clearSensitiveSpoilers}) => clearSensitiveSpoilers());
           }
         });
@@ -115,10 +115,11 @@ const ExterayondOther = () => {
 
     const setContentSettings = tab.managers?.appPrivacyManager?.setContentSettings;
     if(!setContentSettings) {
-      sensitiveSignal[1](!newEnabled);
+      setSensitiveChecked(!newEnabled);
       return;
     }
 
+    setSensitiveChecked(newEnabled);
     setPendingSensitive(true);
     Promise.resolve(setContentSettings.call(tab.managers.appPrivacyManager, {
       sensitive_enabled: newEnabled
@@ -128,7 +129,7 @@ const ExterayondOther = () => {
       }
     }, () => {
       toastNew({langPackKey: 'Error.AnError'});
-      sensitiveSignal[1](!newEnabled);
+      setSensitiveChecked(!newEnabled);
     }).finally(() => {
       setPendingSensitive(false);
     });
@@ -312,7 +313,7 @@ const ExterayondOther = () => {
           <Row.CheckboxFieldToggle>
             <CheckboxFieldTsx
               toggle
-              signal={sensitiveSignal}
+              checked={sensitiveChecked()}
               disabled={!contentSettings.sensitiveCanChange() || pendingSensitive()}
               onChange={onSensitiveChange}
             />
