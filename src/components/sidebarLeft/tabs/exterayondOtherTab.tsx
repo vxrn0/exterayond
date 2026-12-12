@@ -2,13 +2,14 @@ import Row from '@components/rowTsx';
 import Section from '@components/section';
 import CheckboxFieldTsx from '@components/checkboxFieldTsx';
 import {GhostLockButton} from '@components/exterayondGhostLockButton';
-import type {JSX} from 'solid-js';
+import {createEffect, createSignal, onMount, type JSX} from 'solid-js';
 import {i18n} from '@lib/langPack';
 import {toastNew} from '@components/toast';
 import confirmationPopup from '@components/confirmationPopup';
 import {useSuperTab} from '@components/solidJsTabs/superTabProvider';
 import {hotReloadGuard} from '@lib/solidjs/hotReloadGuardProvider';
 import noop from '@helpers/noop';
+import useContentSettings from '@stores/contentSettings';
 import {resetExterayondPreferences} from '@stores/exterayondPreferences';
 import {
   GHOST_FLAG_KEYS,
@@ -81,6 +82,57 @@ const GhostEssentialRow = (props: {
 const ExterayondOther = () => {
   const [tab] = useSuperTab();
   const [exterayondSettings, setExterayondSetting] = useExterayondSettings();
+  const contentSettings = useContentSettings();
+  const sensitiveSignal = createSignal(contentSettings.sensitiveEnabled());
+  const [pendingSensitive, setPendingSensitive] = createSignal(false);
+
+  createEffect(() => {
+    sensitiveSignal[1](contentSettings.sensitiveEnabled());
+  });
+
+  onMount(() => {
+    tab.managers?.appPrivacyManager?.getContentSettings?.(true)?.catch?.(noop);
+  });
+
+  const onSensitiveChange = (newEnabled: boolean) => {
+    if(pendingSensitive() || !contentSettings.sensitiveCanChange()) {
+      sensitiveSignal[1](!newEnabled);
+      return;
+    }
+
+    if(newEnabled && contentSettings.needAgeVerification()) {
+      sensitiveSignal[1](false);
+      import('@components/popups/ageVerification').then(({default: createAgeVerification}) => {
+        createAgeVerification().then((verified) => {
+          if(verified) {
+            sensitiveSignal[1](true);
+            import('@components/wrappers/mediaSpoiler').then(({clearSensitiveSpoilers}) => clearSensitiveSpoilers());
+          }
+        });
+      });
+      return;
+    }
+
+    const setContentSettings = tab.managers?.appPrivacyManager?.setContentSettings;
+    if(!setContentSettings) {
+      sensitiveSignal[1](!newEnabled);
+      return;
+    }
+
+    setPendingSensitive(true);
+    Promise.resolve(setContentSettings.call(tab.managers.appPrivacyManager, {
+      sensitive_enabled: newEnabled
+    })).then(() => {
+      if(newEnabled) {
+        import('@components/wrappers/mediaSpoiler').then(({clearSensitiveSpoilers}) => clearSensitiveSpoilers());
+      }
+    }, () => {
+      toastNew({langPackKey: 'Error.AnError'});
+      sensitiveSignal[1](!newEnabled);
+    }).finally(() => {
+      setPendingSensitive(false);
+    });
+  };
 
   // * Android's "%d/5": how many essentials currently sit in their ghost state
   const ghostCount = () => GHOST_FLAG_KEYS.filter(
@@ -251,6 +303,21 @@ const ExterayondOther = () => {
             />
           </Row.CheckboxFieldToggle>
           <Row.Title>{i18n('Exterayond.Ghost.Indicator')}</Row.Title>
+        </Row>
+      </Section>
+      {/* OTHER-05 — Android OpenExteraOtherActivity.sensitiveContentRow:
+          account-level sensitive content filtering toggle */}
+      <Section name="Exterayond.Experimental" caption="PrivacyAndSecurity.SensitiveDesc">
+        <Row>
+          <Row.CheckboxFieldToggle>
+            <CheckboxFieldTsx
+              toggle
+              signal={sensitiveSignal}
+              disabled={!contentSettings.sensitiveCanChange() || pendingSensitive()}
+              onChange={onSensitiveChange}
+            />
+          </Row.CheckboxFieldToggle>
+          <Row.Title>{i18n('PrivacyAndSecurity.SensitiveText')}</Row.Title>
         </Row>
       </Section>
       <Section caption="Exterayond.Backup.Info">

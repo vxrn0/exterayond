@@ -7303,6 +7303,7 @@ const lang = {
   'Exterayond.ShowResultsBeforeVoting.Info': 'Results of public polls will be visible without casting a vote.',
   'Exterayond.ShowOnlineStatus': 'Show Online Indicator',
   'Exterayond.ShowOnlineStatus.Info': 'Show the online status of other people next to their profile photo in groups.',
+  'Exterayond.Experimental': 'Experimental',
   'Exterayond.BottomButton': 'Bottom Button',
   'Exterayond.BottomButton.Hide': 'Hide',
   'Exterayond.BottomButton.Mute': 'Mute',

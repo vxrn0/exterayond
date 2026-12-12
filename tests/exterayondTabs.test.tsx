@@ -15,6 +15,7 @@ import ExterayondOther from '@components/sidebarLeft/tabs/exterayondOtherTab';
 import ExterayondSelectRow from '@components/exterayondSelectRow';
 import {CLICK_EVENT_NAME} from '@helpers/dom/clickEvent';
 import {appSettings, setAppSettingsSilent} from '@stores/appSettings';
+import {setAppStateSilent} from '@stores/appState';
 import {SETTINGS_INIT} from '@config/state';
 import rootScope from '@lib/rootScope';
 import {
@@ -1250,5 +1251,79 @@ describe('the AyuMoments hub entry and tab (AYU Phase 1)', () => {
     } finally {
       vi.restoreAllMocks();
     }
+  });
+});
+
+describe('the Experimental sensitive content toggle in the Other tab (OTHER-05, packet 107)', () => {
+  let dispose: () => void;
+  const originalManagers = rootScope.managers;
+  const originalTabManagers = mocks.tab.managers;
+
+  const sensitiveCheckbox = () => document
+  .querySelector<HTMLElement>('.section[data-name="Exterayond.Experimental"]')
+  ?.querySelector<HTMLInputElement>('.row-checkbox-toggle input');
+
+  beforeEach(() => {
+    mocks.toast.mockClear();
+    rootScope.managers = {appStateManager: {setByKey: vi.fn(() => Promise.resolve())}} as any;
+    setAppStateSilent({
+      appConfig: {ignore_restriction_reasons: []} as any,
+      accountContentSettings: {
+        value: {_: 'account.contentSettings', pFlags: {}},
+        timestamp: 0
+      } as any
+    });
+  });
+
+  afterEach(() => {
+    dispose?.();
+    mocks.tab.managers = originalTabManagers;
+    rootScope.managers = originalManagers;
+    resetExterayondSettings();
+    document.body.replaceChildren();
+  });
+
+  it('disables the toggle when sensitive_can_change is false and refreshes on mount', () => {
+    const getContentSettings = vi.fn(() => Promise.resolve());
+    mocks.tab.managers = {appPrivacyManager: {getContentSettings}} as any;
+
+    dispose = mount(() => <ExterayondOther />);
+    expect(getContentSettings).toHaveBeenCalledWith(true);
+
+    const checkbox = sensitiveCheckbox();
+    expect(checkbox).toBeTruthy();
+    expect(checkbox.checked).toBe(false);
+    expect(checkbox.disabled).toBe(true);
+  });
+
+  it('toggles sensitive_enabled via appPrivacyManager and rolls back on failure', async() => {
+    setAppStateSilent('accountContentSettings', {
+      value: {_: 'account.contentSettings', pFlags: {sensitive_can_change: true}},
+      timestamp: 0
+    } as any);
+
+    const getContentSettings = vi.fn(() => Promise.resolve());
+    const setContentSettings = vi.fn()
+    .mockResolvedValueOnce(undefined)
+    .mockRejectedValueOnce(new Error('network'));
+    mocks.tab.managers = {appPrivacyManager: {getContentSettings, setContentSettings}} as any;
+
+    dispose = mount(() => <ExterayondOther />);
+    const checkbox = sensitiveCheckbox();
+    expect(checkbox.disabled).toBe(false);
+    expect(checkbox.checked).toBe(false);
+
+    checkbox.click();
+    expect(setContentSettings).toHaveBeenCalledWith({sensitive_enabled: true});
+    await vi.waitFor(() => {
+      expect(checkbox.checked).toBe(true);
+    });
+
+    checkbox.click();
+    await vi.waitFor(() => {
+      expect(setContentSettings).toHaveBeenCalledWith({sensitive_enabled: false});
+      expect(mocks.toast).toHaveBeenCalledWith({langPackKey: 'Error.AnError'});
+      expect(checkbox.checked).toBe(true);
+    });
   });
 });
