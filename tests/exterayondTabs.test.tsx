@@ -513,6 +513,7 @@ describe('the exteraless Chats tab', () => {
       'Exterayond.HidePremiumSection',
       'Exterayond.HideHelpSection',
       'Exterayond.HideStories',
+      'Exterayond.HideSearchBar',
       'Exterayond.HideFloatingButton',
       'Exterayond.HideAllChats',
       'Exterayond.DeleteChatForBothSides',
@@ -602,6 +603,13 @@ describe('the exteraless Chats tab', () => {
     onlineRow.querySelector<HTMLInputElement>('.row-checkbox-toggle input').click();
     expect(useExterayondSettings()[0].ShowOnlineStatus).toBe(true);
     setExterayondSetting('ShowOnlineStatus', OE_DEFAULTS.ShowOnlineStatus);
+
+    const searchBarRow = [...document.querySelectorAll<HTMLElement>('.row')]
+    .find((el) => el.querySelector<HTMLElement>('.row-title')?.textContent === 'Exterayond.HideSearchBar');
+    expect(searchBarRow).toBeTruthy();
+    searchBarRow.querySelector<HTMLInputElement>('.row-checkbox-toggle input').click();
+    expect(useExterayondSettings()[0].HideDialogsSearchField).toBe(true);
+    setExterayondSetting('HideDialogsSearchField', OE_DEFAULTS.HideDialogsSearchField);
   });
 
   it('updates a Chats select setting through ExterayondSelectRow', async() => {

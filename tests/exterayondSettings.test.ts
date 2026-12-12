@@ -161,6 +161,7 @@ describe('exterayond settings store', () => {
       OEChatsWideChannelPosts: false,
       OEChatsWideFeedPosts: false,
       HideStoriesFromHeader: true,
+      HideDialogsSearchField: false,
       SearchHashtagDefaultPageChat: 0,
       SearchHashtagDefaultPageChannel: 0,
       OEPillActivePills: '5,6',
@@ -1149,6 +1150,21 @@ describe('exteraless settings application (jsdom)', () => {
     resetExterayondSettings();
     await flush();
     expect(root.classList.contains('oe-hide-stories')).toBe(true);
+  });
+
+  test('the dialogs search bar class toggles live and resets off (HIDE-04)', async() => {
+    const {setExterayondSetting, resetExterayondSettings} = await loadStore();
+    const root = document.documentElement;
+
+    expect(root.classList.contains('oe-hide-dialogs-search-bar')).toBe(false);
+
+    setExterayondSetting('HideDialogsSearchField', true);
+    await flush();
+    expect(root.classList.contains('oe-hide-dialogs-search-bar')).toBe(true);
+
+    resetExterayondSettings();
+    await flush();
+    expect(root.classList.contains('oe-hide-dialogs-search-bar')).toBe(false);
   });
 
   test('reaction visibility updates live and reset clears all three categories', async() => {

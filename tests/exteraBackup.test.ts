@@ -669,3 +669,22 @@ describe('online indicator backup (CHAT-25)', () => {
     setExterayondSetting('ShowOnlineStatus', OE_DEFAULTS.ShowOnlineStatus);
   });
 });
+
+describe('hide dialogs search bar backup (HIDE-04)', () => {
+  it('round-trips hideDialogsSearchBar and rejects non-booleans', () => {
+    setExterayondSetting('HideDialogsSearchField', true);
+    const backup = etgBackup.buildBackup(false, exterayondSettings as typeof OE_DEFAULTS & Record<string, boolean | number>);
+    expect(JSON.parse(backup).exteraconfig.hideDialogsSearchBar).toBe(true);
+
+    setExterayondSetting('HideDialogsSearchField', false);
+    const result = applyExteraBackup(JSON.parse(backup));
+    expect(result.unsupported).not.toContain('hideDialogsSearchBar');
+    expect(exterayondSettings.HideDialogsSearchField).toBe(true);
+
+    for(const invalid of [0, 1, 'true', null]) {
+      applyExteraBackup({exteraconfig: {hideDialogsSearchBar: invalid}});
+      expect(exterayondSettings.HideDialogsSearchField).toBe(true);
+    }
+    setExterayondSetting('HideDialogsSearchField', OE_DEFAULTS.HideDialogsSearchField);
+  });
+});
