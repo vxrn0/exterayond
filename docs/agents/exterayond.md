@@ -93,24 +93,20 @@ features underneath it.
 
 ## Work and verification
 
-- **Resume a session.** Start with `docs/ROADMAP.md` (prioritized view incl. `DW-*`
-  Desktop/Web-exclusives), `docs/tasks/CURRENT.md`, `docs/exterayond-feature-checklist.md`,
-  and `git status`. Read the latest relevant section of the progress log and inspect
-  the actual code before choosing work. Update `docs/ROADMAP.md`, `CURRENT.md`, and
-  the checklist after each integration; leave partial work unchecked.
+- **Resume a session.** Start with `TODO.md` and `git status`, and inspect the
+  actual code before choosing work. Keep `TODO.md` updated after each integration
+  and leave partial/unverified work unchecked.
   Commit or push only when explicitly requested — except the scheduled
   housekeeping pass (user instruction, 2026-11-01): it may commit fully
   documented packets in small commits and push them, skipping any in-flight or
   half-documented state.
 
-- **Feature scope (user instruction).** The Android feature backlog lives in
-  `docs/exterayond-feature-checklist.md` (all 296 original catalog IDs), paired
-  with the prioritized Desktop/Web track (`DW-*`) in `docs/ROADMAP.md` (Plugins /
-  Elyx pinned **last**). Choose work from the roadmap, from small integrations to
-  larger ones; do not invent unrequested feature work. Keep partial/native-but-unverified
-  entries unchecked. After integrating a feature, check and strike through its entry
-  and record material limits in `docs/tasks/progress.md`. Keep source links and
-  pending entries intact; do not mark exclusions as completed work.
+- **Feature scope (user instruction).** The single prioritized backlog lives in
+  `TODO.md` (covering exteraGram/exteraless features and the `DW-*` Desktop/Web-exclusive
+  track, with Plugins / Elyx pinned **last**). Choose work from `TODO.md`, from
+  small integrations to larger ones; do not invent unrequested feature work. Keep
+  partial/native-but-unverified entries unchecked, and keep exclusions separate
+  from completed work.
 
 - **Model budget.** Delegate routine implementation to free OpenCode DeepSeek
   (`opencode/deepseek-v4.1-flash-free`); if unavailable, use free GLM

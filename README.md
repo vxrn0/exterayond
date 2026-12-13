@@ -4,7 +4,7 @@ Unofficial web client inspired by [exteraless](https://github.com/exteraless/ext
 
 ![exterayond — the app](.github/preview.webp)
 
-The port is in progress. See the [unified roadmap](docs/ROADMAP.md), [feature checklist](docs/exterayond-feature-checklist.md), [source inventory](docs/exteraless-feature-inventory.md), [task log](docs/tasks/README.md), and [current state](docs/tasks/CURRENT.md).
+The port is in progress. See [TODO.md](TODO.md) for current progress, upcoming features, and the Desktop/Web roadmap.
 
 Updates: [@exterayond](https://t.me/exterayond).
 
