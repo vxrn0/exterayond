@@ -1,12 +1,17 @@
 # Current state and session handoff
 
 This is the entry point for a new session without conversation history. Read
-the root [AGENTS.md](../../AGENTS.md), this file, and the
-[feature checklist](../exterayond-feature-checklist.md). Inspect `git status`
-and the relevant code before making changes. The checklist, not this note, is
-the source of truth for completion counts and pending feature IDs.
+the root [AGENTS.md](../../AGENTS.md), the [unified roadmap](../ROADMAP.md),
+this file, and the [feature checklist](../exterayond-feature-checklist.md).
+Inspect `git status` and the relevant code before making changes.
+`docs/ROADMAP.md` is the prioritized view; the checklist remains the 296-ID audit archive.
 
 ## Priority
+
+**Post-116 updates (2026-12-12..13, Unconditional Ad Removal, Accent Color Fix & Unified Roadmap).**
+- **Unconditional Ad Removal (`a4d377ac3`, `510e2cc45` — `DW-01`):** stubbed `appMessagesManager.getSponsoredMessage` (`messages.sponsoredMessagesEmpty`) and `appChatsManager.getSponsoredPeers` (`[]`), removed sponsored bubble loading in `src/components/chat/bubbles.ts`, disabled sponsored plates in `src/components/chat/topbarSponsored.tsx`, removed sponsored peer rows in `src/components/appSearchSuper.ts`, and removed `SponsoredToggle` from `src/components/premium/promoSlide.tsx`.
+- **Accent Color & `applyNewTheme` Fixes (`766561a4d`..`00ee96b03` — `V-4` / `DW-03`):** added `onBeforeApply` in `AppBackgroundTab.setBackgroundDocument` so `themeController.applyNewTheme()` persists `themes` before `applyCurrentTheme()` runs; converted `ColorPicker` box positioning & pointer math to HSV; fixed `changeColorAccent` `isDarkTheme` inversion + black `#000000` divide-by-zero `NaN` while applying `preset:*` accents verbatim; removed forced `materialWallpaperFromAccent` on custom accent picks so Accent Color acts as a pure Material seed color; fixed picker top dragger clipping; added unit tests in `tests/exterayondAccentColor.test.ts` (CI `49018989210` & Cloudflare Pages `6d5083e3` green).
+- **Unified Roadmap (`docs/ROADMAP.md`):** consolidated `exteraGram`/`exteraless` progress, pending-acceptance queue, Tier 1–3 backlog (Plugins pinned last), cut/excluded/Class-3 summary, and the new **Desktop / Web-Exclusive (`DW-01..13`)** track into a single document.
 
 **Packets 112–116 (2026-12-12, `HIDE-17`, `HIDE-18`, `MEDIA-08`, `MAP-01`, `CHAT-17`, `LOOK-10` + Class-3 sweep).**
 - **Packet 112 (`HIDE-17`, `HIDE-18`, `HIDE-19` verdict):** added `OEAppearanceHideAiEditor` and `OEAppearanceHideMessageSummary` (both default `false`, `:root.oe-hide-ai-editor` and `:root.oe-hide-message-summary`) in `src/stores/exterayondSettings.ts`, gated `markupTooltip.ts` + rich toolbar `aiButton` + `.chat-input-ai-editor-button` (`_chat.scss`) and `.summarize-container` (`_chatBubble.scss`), exposed both toggles in `exterayondChatsTab.tsx`, updated lang/search index, and added unit tests (`exterayondSettings`, `exterayondTabs`). Recorded `HIDE-19` as Class 3 (no Cocoon AI summary in Web K Instant View). Runbook 8.12.
