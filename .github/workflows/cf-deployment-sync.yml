@@ -8,11 +8,11 @@ jobs:
   sync-deployment:
     if: >-
       github.event.check_run.app.slug == 'cloudflare-workers-and-pages' &&
-      github.event.check_run.conclusion == 'success' &&
-      github.event.check_run.check_suite.head_repository.full_name == github.repository
+      github.event.check_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
+      checks: read
       deployments: write
     steps:
       - name: Create GitHub Deployment
@@ -22,7 +22,22 @@ jobs:
             const {owner, repo} = context.repo;
             const checkRun = context.payload.check_run;
             const defaultBranch = context.payload.repository.default_branch;
-            const headBranch = checkRun.check_suite?.head_branch;
+
+            let suite = checkRun.check_suite;
+            if (!suite?.head_branch && suite?.id) {
+              suite = (await github.rest.checks.getSuite({
+                owner,
+                repo,
+                check_suite_id: suite.id
+              })).data;
+            }
+
+            if (suite?.head_repository?.full_name && suite.head_repository.full_name !== `${owner}/${repo}`) {
+              core.info('Skipping fork check suite');
+              return;
+            }
+
+            const headBranch = suite?.head_branch;
             const isMain = headBranch === defaultBranch;
 
             const summary = checkRun.output?.summary || '';
