@@ -24,11 +24,8 @@
   margin-top: calc(-.5em - 2px);
   pointer-events: none;
   background-color: currentColor;
-  background-clip: content-box;
   -webkit-mask-origin: content-box;
   mask-origin: content-box;
-  -webkit-mask-clip: content-box;
-  mask-clip: content-box;
   -webkit-mask-size: 100% 100%;
   mask-size: 100% 100%;
   -webkit-mask-repeat: no-repeat;
