@@ -51,6 +51,26 @@ vi.mock('@components/lottieAnimation', () => ({default: (): null => null}));
 vi.mock('@components/toast', () => ({toastNew: mocks.toast}));
 vi.mock('@components/popups/pickUser', () => ({default: mocks.pickUser}));
 vi.mock('@components/wrappers/mediaSpoiler', () => ({clearSensitiveSpoilers: vi.fn()}));
+vi.mock('@components/colorPicker', () => ({
+  default: class ColorPicker {
+    public container = document.createElement('div');
+    public onChange?: (color: {hex: string}) => void;
+    public attachAutoResize() {
+      return () => {};
+    }
+    public setColor() {}
+    public getCurrentColor() {
+      return {hex: '#8774e1'};
+    }
+  }
+}));
+vi.mock('@lib/apiManagerProxy', () => ({
+  default: {
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+    getState: vi.fn(() => Promise.resolve({}))
+  }
+}));
 vi.mock('@components/emoticonsDropdown/tabs/SuperStickerRenderer', () => ({
   default: class SuperStickerRenderer {}
 }));
