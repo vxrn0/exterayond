@@ -531,7 +531,8 @@
         // * styles; nothing else is rendered inside the pill
       }
 
-      &.oe-pill-ghost.is-active {
+      &.oe-pill-ghost.is-active,
+      &.oe-pill-lastSeen.is-active {
         background-color: color-mix(in srgb, var(--green-color) 9%, transparent);
         color: var(--green-color);
       }
@@ -540,7 +541,8 @@
         background-color: var(--surface-color);
         color: var(--secondary-text-color);
 
-        &.oe-pill-ghost.is-active {
+        &.oe-pill-ghost.is-active,
+        &.oe-pill-lastSeen.is-active {
           color: var(--green-color);
         }
       }

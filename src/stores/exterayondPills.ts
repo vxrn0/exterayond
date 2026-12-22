@@ -42,7 +42,7 @@ export const PILL_IDS = {
 export const PILL_DEFAULT_ACTIVE = '5,6';
 
 /** The pills a web registration can really render today. */
-export type WebPillKind = 'cache' | 'ghost';
+export type WebPillKind = 'cache' | 'ghost' | 'lastSeen';
 
 export type WebPillRegistration = {
   id: number,
@@ -56,16 +56,17 @@ export type WebPillRegistration = {
  * Verdicts for the rest, all recorded in docs/tasks/progress.md (packet 052):
  * WEATHER and the rate pills (GRAM/BTC/USD/GOLD/ETH/EUR) wait on an external
  * data source the hub has no provider for (PILLS-05/11); PROXY waits on a
- * proxy subsystem the browser client has none of (PILLS-07); LAST_SEEN waits
- * on its pill wiring (PILLS-09); RAM/CPU/NET_SPEED are OS-bound (a page has no
- * such counters); DC_PING waits on a manager-level ping primitive (PILLS-10).
- * None are faked.
+ * proxy subsystem the browser client has none of (PILLS-07); RAM/CPU/NET_SPEED
+ * are OS-bound (a page has no such counters); DC_PING waits on a manager-level
+ * ping primitive (PILLS-10). None are faked.
  */
 export const WEB_PILL_REGISTRY: readonly WebPillRegistration[] = [
   // * Android registers the cache pill under R.string.StorageUsage
   {id: PILL_IDS.CACHE, kind: 'cache', nameKey: 'Exterayond.PillStack.CacheName'},
   // * Android registers the ghost pill under R.string.GhostMode (PILLS-08)
-  {id: PILL_IDS.GHOST, kind: 'ghost', nameKey: 'Exterayond.Ghost.Title'}
+  {id: PILL_IDS.GHOST, kind: 'ghost', nameKey: 'Exterayond.Ghost.Title'},
+  // * Android registers the last-seen pill under PillType.LAST_SEEN (PILLS-09)
+  {id: PILL_IDS.LAST_SEEN, kind: 'lastSeen', nameKey: 'Exterayond.PillStack.LastSeenName'}
 ];
 
 export const getRegisteredPill = (id: number): WebPillRegistration | undefined =>

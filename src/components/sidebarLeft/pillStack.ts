@@ -1,9 +1,14 @@
 import {createGhostIcon} from '@components/exterayondGhostIcon';
 import Icon from '@components/icon';
 import type InputSearch from '@components/inputSearch';
+import getUserStatusString from '@components/wrappers/getUserStatusString';
 import {attachClickEvent} from '@helpers/dom/clickEvent';
+import {formatTime} from '@helpers/date';
 import type {Middleware} from '@helpers/middleware';
 import formatBytes from '@helpers/formatBytes';
+import tsNow from '@helpers/tsNow';
+import type {User} from '@layer';
+import {bindManagersToSession} from '@lib/accounts/bindManagersToAccount';
 import {I18n, i18n} from '@lib/langPack';
 import type {LangPackKey} from '@lib/langPack';
 import rootScope from '@lib/rootScope';
@@ -37,6 +42,8 @@ import {
 
 /** Android `CachePill.getRefreshInterval` (3 minutes). */
 const CACHE_REFRESH_INTERVAL = 3 * 60 * 1000;
+/** Android `LastSeenPill.getRefreshInterval` (1 minute). */
+const LAST_SEEN_REFRESH_INTERVAL = 60 * 1000;
 /** One wheel notch = one switch; a trackpad burst is collapsed. */
 const WHEEL_SWITCH_COOLDOWN = 300;
 
@@ -121,9 +128,100 @@ const ghostPillRenderer: PillRendererFn = (button, valueEl, nameKey) => {
   };
 };
 
+/**
+ * Android `LastSeenPill` (PILLS-09): fetches the current user's own status,
+ * shows Online (tinted green) or the exact/local last-seen time, and refreshes
+ * on click or every minute.
+ */
+const lastSeenPillRenderer: PillRendererFn = (button, valueEl, nameKey) => {
+  let disposed = false;
+  let inflight = false;
+  let timer: ReturnType<typeof setInterval> | undefined = undefined;
+
+  const setPlaceholder = () => {
+    valueEl.textContent = '—';
+    button.classList.remove('is-active');
+    button.setAttribute('aria-label', `${I18n.format(nameKey, true)}: —`);
+  };
+
+  const isSameDay = (seconds: number) => {
+    const now = new Date();
+    const then = new Date(seconds * 1000);
+    return now.getFullYear() === then.getFullYear() &&
+      now.getMonth() === then.getMonth() &&
+      now.getDate() === then.getDate();
+  };
+
+  const refresh = async() => {
+    if(inflight) return;
+    if(!rootScope.managers) {
+      setPlaceholder();
+      return;
+    }
+    const managers = bindManagersToSession(rootScope.managers);
+
+    inflight = true;
+    try {
+      const users = await managers.appUsersManager.getApiUsers([{_: 'inputUserSelf'}]);
+      if(disposed) return;
+      const user = users?.find((u): u is User.user => u?._ === 'user' && !!u.pFlags?.self) ??
+        users?.find((u): u is User.user => u?._ === 'user');
+      if(!user?.status) {
+        setPlaceholder();
+        return;
+      }
+
+      const now = tsNow(true);
+      const isOnline = user.status._ === 'userStatusOnline' && user.status.expires > now;
+      let label: Node;
+      if(isOnline) {
+        label = i18n('Online');
+      } else {
+        const offlineTs = user.status._ === 'userStatusOffline' && user.status.was_online > 0 && user.status.was_online <= now ?
+          user.status.was_online :
+          0;
+        const localTs = !offlineTs && exterayondSettings.SaveLocalLastSeen ?
+          ((user as User.user & {exterayondLastSeen?: number}).exterayondLastSeen ?? await managers.appUsersManager.getAyuLastSeen(user.id) ?? 0) :
+          0;
+        const lastSeen = offlineTs || localTs;
+        if(disposed) return;
+        if(lastSeen > 0 && isSameDay(lastSeen)) {
+          label = formatTime(new Date(lastSeen * 1000));
+        } else {
+          const statusUser = localTs && !(user as User.user & {exterayondLastSeen?: number}).exterayondLastSeen ?
+            {...user, exterayondLastSeen: localTs} :
+            user;
+          label = getUserStatusString(statusUser);
+        }
+      }
+
+      valueEl.replaceChildren(label);
+      button.classList.toggle('is-active', isOnline);
+      button.setAttribute('aria-label', `${I18n.format(nameKey, true)}: ${valueEl.textContent}`);
+    } catch(e) {
+      if(!disposed) setPlaceholder();
+    } finally {
+      inflight = false;
+    }
+  };
+
+  setPlaceholder();
+  void refresh();
+  timer = setInterval(() => void refresh(), LAST_SEEN_REFRESH_INTERVAL);
+
+  return {
+    onClick: () => void refresh(),
+    dispose: () => {
+      disposed = true;
+      clearInterval(timer);
+    }
+  };
+};
+
 const PILL_RENDERERS: Record<WebPillKind, PillRendererFn> = {
   cache: cachePillRenderer,
-  ghost: ghostPillRenderer
+  ghost: ghostPillRenderer,
+  lastSeen: lastSeenPillRenderer
 };
 
 const createPillIcon = (kind: WebPillKind): HTMLElement => {
@@ -131,7 +229,7 @@ const createPillIcon = (kind: WebPillKind): HTMLElement => {
     return createGhostIcon('oe-pill-icon');
   }
 
-  return Icon('data_filled', 'oe-pill-icon');
+  return Icon(kind === 'lastSeen' ? 'recent' : 'data_filled', 'oe-pill-icon');
 };
 
 export type PillStackStrip = {

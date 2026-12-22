@@ -7121,6 +7121,7 @@ const lang = {
   'Exterayond.PillStack.ResetToDefault': 'Reset to Default',
   'Exterayond.PillStack.ResetDone': 'Pill layout has been reset',
   'Exterayond.PillStack.CacheName': 'Storage Usage',
+  'Exterayond.PillStack.LastSeenName': 'Last Seen',
   'Exterayond.MainMenu': 'Main Menu',
   'Exterayond.MainMenu.Info': 'Which items the burger menu shows, in which order, and where the dividers sit. Move an item with its up and down buttons; the "Add a divider" row appends one, tapping a divider row removes it again.',
   'Exterayond.MainMenu.SearchKeywords': 'main menu, burger, drawer, items, hide, order, layout, divider',
