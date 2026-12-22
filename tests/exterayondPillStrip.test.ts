@@ -47,7 +47,14 @@ vi.mock('@lib/langPack', () => ({
     return el;
   },
   I18n: {
-    format: (key: string) => key
+    format: (key: string) => key,
+    IntlDateElement: class {
+      public element: HTMLElement;
+      constructor({date}: {date: Date}) {
+        this.element = document.createElement('span');
+        this.element.textContent = date.toISOString();
+      }
+    }
   }
 }));
 
@@ -215,6 +222,40 @@ describe('the ghost pill (PILLS-08, GhostPill)', () => {
     expect(isExterayondGhostModeActive()).toBe(false);
     expect(pill.classList.contains('is-active')).toBe(false);
     expect(pill.getAttribute('aria-pressed')).toBe('false');
+  });
+});
+
+describe('the last-seen pill (PILLS-09, LastSeenPill)', () => {
+  it('displays online state and falls back to saved local last seen', async() => {
+    const getApiUsers = vi.fn().mockResolvedValueOnce([{
+      _: 'user',
+      id: 1,
+      pFlags: {self: true},
+      status: {_: 'userStatusOnline', expires: Math.floor(Date.now() / 1000) + 300}
+    }]);
+    const getAyuLastSeen = vi.fn().mockResolvedValueOnce(Math.floor(Date.now() / 1000) - 60);
+    rootScope.managers = {appUsersManager: {getApiUsers, getAyuLastSeen}} as any;
+    setExterayondSetting('OEPillActivePills', `${PILL_IDS.LAST_SEEN}`);
+
+    const {strip} = attachStrip();
+    await flush();
+    const pill = strip.container.querySelector('.oe-pill-lastSeen') as HTMLButtonElement;
+    expect(pill).toBeTruthy();
+    expect(pill.classList.contains('is-active')).toBe(true);
+    expect(pill.querySelector('.oe-pill-value')?.textContent).toBe('Online');
+
+    setExterayondSetting('SaveLocalLastSeen', true);
+    getApiUsers.mockResolvedValueOnce([{
+      _: 'user',
+      id: 1,
+      pFlags: {self: true},
+      status: {_: 'userStatusRecently'}
+    }]);
+    pill.click();
+    await flush();
+    expect(getAyuLastSeen).toHaveBeenCalledWith(1);
+    expect(pill.classList.contains('is-active')).toBe(false);
+    expect(pill.querySelector('.oe-pill-value')?.textContent).not.toBe('—');
   });
 });
 
