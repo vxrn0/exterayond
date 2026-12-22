@@ -32,6 +32,8 @@ const collectors = vi.hoisted(() => ({
   files: vi.fn(),
   chunks: vi.fn()
 }));
+vi.mock('@components/toast', () => ({toastNew: vi.fn()}));
+
 vi.mock('@components/sidebarLeft/tabs/dataAndStorage/cachedSizes', () => ({
   collectCachedFilesSizes: collectors.files,
   collectCachedVideoStreamChunksSize: collectors.chunks
@@ -55,7 +57,8 @@ import type {MiddlewareHelper} from '@helpers/middleware';
 import type InputSearch from '@components/inputSearch';
 import {attachPillStackStrip} from '@components/sidebarLeft/pillStack';
 import type {PillStackStrip} from '@components/sidebarLeft/pillStack';
-import {OE_DEFAULTS, exterayondSettings, setExterayondSetting} from '@stores/exterayondSettings';
+import {PILL_IDS} from '@stores/exterayondPills';
+import {OE_DEFAULTS, exterayondSettings, isExterayondGhostModeActive, setExterayondGhostMode, setExterayondSetting} from '@stores/exterayondSettings';
 
 const originalManagers = rootScope.managers;
 let middlewareHelper: MiddlewareHelper;
@@ -179,13 +182,39 @@ describe('the pill strip mount (PillStackController.attach)', () => {
   });
 
   it('the switch persists the new pill id when the layout carries more than one', () => {
-    // * a dormant second registration is not possible today — the switch is
-    // * driven through nextPillIndex, covered in exterayondPills.test.ts;
-    // * here the wheel path must at least not throw and must not persist
+    setExterayondSetting('OEPillActivePills', `${PILL_IDS.CACHE},${PILL_IDS.GHOST}`);
     const {strip} = attachStrip();
+    const pills = [...strip.container.querySelectorAll('.oe-pill')] as HTMLButtonElement[];
+    expect(pills).toHaveLength(2);
+    expect(pills[0].classList.contains('is-hidden-pill')).toBe(false);
+    expect(pills[1].classList.contains('is-hidden-pill')).toBe(true);
+
     const wheel = new WheelEvent('wheel', {deltaY: -100, cancelable: true});
     strip.container.dispatchEvent(wheel);
-    expect(exterayondSettings.OEPillLastActiveId).toBe(-1);
+    expect(exterayondSettings.OEPillLastActiveId).toBe(PILL_IDS.GHOST);
+    expect(pills[0].classList.contains('is-hidden-pill')).toBe(true);
+    expect(pills[1].classList.contains('is-hidden-pill')).toBe(false);
+  });
+});
+
+describe('the ghost pill (PILLS-08, GhostPill)', () => {
+  it('reflects ghost mode state live and toggles on click', async() => {
+    setExterayondSetting('OEPillActivePills', `${PILL_IDS.GHOST}`);
+    const {strip} = attachStrip();
+    const pill = strip.container.querySelector('.oe-pill-ghost') as HTMLButtonElement;
+    expect(pill).toBeTruthy();
+    expect(pill.classList.contains('is-active')).toBe(false);
+    expect(pill.getAttribute('aria-pressed')).toBe('false');
+
+    setExterayondGhostMode(true);
+    expect(pill.classList.contains('is-active')).toBe(true);
+    expect(pill.getAttribute('aria-pressed')).toBe('true');
+
+    pill.click();
+    await flush();
+    expect(isExterayondGhostModeActive()).toBe(false);
+    expect(pill.classList.contains('is-active')).toBe(false);
+    expect(pill.getAttribute('aria-pressed')).toBe('false');
   });
 });
 

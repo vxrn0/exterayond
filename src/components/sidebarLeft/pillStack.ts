@@ -1,14 +1,20 @@
+import {createGhostIcon} from '@components/exterayondGhostIcon';
 import Icon from '@components/icon';
 import type InputSearch from '@components/inputSearch';
 import {attachClickEvent} from '@helpers/dom/clickEvent';
 import type {Middleware} from '@helpers/middleware';
 import formatBytes from '@helpers/formatBytes';
-import {I18n} from '@lib/langPack';
+import {I18n, i18n} from '@lib/langPack';
 import type {LangPackKey} from '@lib/langPack';
 import rootScope from '@lib/rootScope';
-import {getVisiblePillIds, getRegisteredPill, nextPillIndex, PILL_IDS} from '@stores/exterayondPills';
+import {getVisiblePillIds, getRegisteredPill, nextPillIndex} from '@stores/exterayondPills';
 import type {WebPillKind} from '@stores/exterayondPills';
-import {exterayondSettings, setExterayondSetting} from '@stores/exterayondSettings';
+import {
+  exterayondSettings,
+  isExterayondGhostModeActive,
+  setExterayondGhostMode,
+  setExterayondSetting
+} from '@stores/exterayondSettings';
 
 /**
  * The pill stack strip (PILLS-01..04), ported from Android
@@ -34,11 +40,12 @@ const CACHE_REFRESH_INTERVAL = 3 * 60 * 1000;
 /** One wheel notch = one switch; a trackpad burst is collapsed. */
 const WHEEL_SWITCH_COOLDOWN = 300;
 
-const CACHE_NAME_KEY: LangPackKey = 'Exterayond.PillStack.CacheName';
-
 type PillRenderer = {
-  dispose?: () => void
+  dispose?: () => void,
+  onClick?: () => void
 };
+
+type PillRendererFn = (button: HTMLButtonElement, valueEl: HTMLElement, nameKey: LangPackKey) => PillRenderer;
 
 /** Android `CachePill.onUpdateData`: the client's cached bytes, refreshed on its interval. */
 const cachePillRenderer = (button: HTMLButtonElement, valueEl: HTMLElement, nameKey: LangPackKey): PillRenderer => {
@@ -79,12 +86,52 @@ const cachePillRenderer = (button: HTMLButtonElement, valueEl: HTMLElement, name
   };
 };
 
-const PILL_RENDERERS: Record<WebPillKind, (button: HTMLButtonElement, valueEl: HTMLElement, nameKey: LangPackKey) => PillRenderer> = {
-  cache: cachePillRenderer
+/**
+ * Android `GhostPill` (PILLS-08): shows the ghost pictogram + label, tints
+ * active when Ghost Mode is on, and toggles Ghost Mode on click.
+ */
+const ghostPillRenderer: PillRendererFn = (button, valueEl, nameKey) => {
+  valueEl.replaceChildren(i18n(nameKey));
+
+  const sync = () => {
+    const active = isExterayondGhostModeActive();
+    button.classList.toggle('is-active', active);
+    button.setAttribute('aria-pressed', active ? 'true' : 'false');
+    button.setAttribute('aria-label', I18n.format(nameKey, true));
+  };
+
+  const onGhostChanged = () => sync();
+  rootScope.addEventListener('exterayond_ghost_mode_changed', onGhostChanged);
+  sync();
+
+  return {
+    onClick: () => {
+      const next = !isExterayondGhostModeActive();
+      const changed = setExterayondGhostMode(next);
+      sync();
+      if(changed) {
+        void import('@components/toast').then(({toastNew}) => {
+          toastNew({langPackKey: next ? 'Exterayond.Ghost.Enabled' : 'Exterayond.Ghost.Disabled'});
+        });
+      }
+    },
+    dispose: () => {
+      rootScope.removeEventListener('exterayond_ghost_mode_changed', onGhostChanged);
+    }
+  };
 };
 
-const PILL_ICONS: Record<WebPillKind, Parameters<typeof Icon>[0]> = {
-  cache: 'data_filled'
+const PILL_RENDERERS: Record<WebPillKind, PillRendererFn> = {
+  cache: cachePillRenderer,
+  ghost: ghostPillRenderer
+};
+
+const createPillIcon = (kind: WebPillKind): HTMLElement => {
+  if(kind === 'ghost') {
+    return createGhostIcon('oe-pill-icon');
+  }
+
+  return Icon('data_filled', 'oe-pill-icon');
 };
 
 export type PillStackStrip = {
@@ -107,6 +154,7 @@ export const attachPillStackStrip = (
   container.className = 'oe-pill-stack';
   const input = inputSearch.input;
   let pills: HTMLButtonElement[] = [];
+  let pillIds: number[] = [];
   let pillRenderers: PillRenderer[] = [];
   let currentIndex = 0;
 
@@ -145,7 +193,7 @@ export const attachPillStackStrip = (
     const next = nextPillIndex(currentIndex, pills.length, direction, exterayondSettings.OEPillInfiniteScrolling);
     if(next === currentIndex) return;
     showPill(next, direction);
-    setExterayondSetting('OEPillLastActiveId', getVisiblePillIds()[next] ?? -1);
+    setExterayondSetting('OEPillLastActiveId', pillIds[next] ?? -1);
   };
 
   let lastWheelSwitch = 0;
@@ -175,13 +223,13 @@ export const attachPillStackStrip = (
     // * one list drives both rendering and persistence — the strip can only
     // * render the kinds it owns, and indexing two differently filtered
     // * arrays would persist the wrong id on switch
-    const ids = getVisiblePillIds().filter((id) => {
+    pillIds = getVisiblePillIds().filter((id) => {
       const registration = getRegisteredPill(id);
-      return !!registration && registration.kind === 'cache';
+      return !!registration && registration.kind in PILL_RENDERERS;
     });
     pills = [];
-    container.classList.toggle('has-pills', ids.length > 0);
-    for(const id of ids) {
+    container.classList.toggle('has-pills', pillIds.length > 0);
+    for(const id of pillIds) {
       const registration = getRegisteredPill(id);
       const nameKey = registration.nameKey;
       const button = document.createElement('button');
@@ -189,17 +237,15 @@ export const attachPillStackStrip = (
       button.className = `oe-pill oe-pill-${registration.kind}`;
       button.setAttribute('aria-label', I18n.format(nameKey, true));
 
-      const icon = Icon(PILL_ICONS[registration.kind], 'oe-pill-icon');
+      const icon = createPillIcon(registration.kind);
       const valueEl = document.createElement('span');
       valueEl.className = 'oe-pill-value';
-      // * Android's CachePill carries the size alone — the name lives in the
-      // * pill editor and the long-press options, never inside the pill
       button.append(icon, valueEl);
 
       const renderer = PILL_RENDERERS[registration.kind](button, valueEl, nameKey);
       pillRenderers.push(renderer);
 
-      attachClickEvent(button, onOpenPillSettings);
+      attachClickEvent(button, renderer.onClick ?? onOpenPillSettings);
 
       // * the keyboard equivalent of the vertical swipe (PILLS-03)
       button.addEventListener('keydown', (e: KeyboardEvent) => {
@@ -220,7 +266,7 @@ export const attachPillStackStrip = (
 
     // * Android restores the last active pill on rebuild (rebuildContents)
     const lastId = exterayondSettings.OEPillLastActiveId;
-    const restored = ids.indexOf(lastId);
+    const restored = pillIds.indexOf(lastId);
     showPill(restored >= 0 ? restored : 0);
 
     updateVisibility();

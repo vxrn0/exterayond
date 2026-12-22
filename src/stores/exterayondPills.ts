@@ -41,8 +41,8 @@ export const PILL_IDS = {
 /** Android `PillStackConfig.DEFAULT_ACTIVE` — the pills that need no network. */
 export const PILL_DEFAULT_ACTIVE = '5,6';
 
-/** The pill a web registration can really render today. */
-export type WebPillKind = 'cache';
+/** The pills a web registration can really render today. */
+export type WebPillKind = 'cache' | 'ghost';
 
 export type WebPillRegistration = {
   id: number,
@@ -56,14 +56,16 @@ export type WebPillRegistration = {
  * Verdicts for the rest, all recorded in docs/tasks/progress.md (packet 052):
  * WEATHER and the rate pills (GRAM/BTC/USD/GOLD/ETH/EUR) wait on an external
  * data source the hub has no provider for (PILLS-05/11); PROXY waits on a
- * proxy subsystem the browser client has none of (PILLS-07); GHOST and
- * LAST_SEEN wait on their owning subsystems (GHOST-01, AYU-09); RAM/CPU/
- * NET_SPEED are OS-bound (a page has no such counters); DC_PING waits on a
- * manager-level ping primitive (PILLS-10). None are faked.
+ * proxy subsystem the browser client has none of (PILLS-07); LAST_SEEN waits
+ * on its pill wiring (PILLS-09); RAM/CPU/NET_SPEED are OS-bound (a page has no
+ * such counters); DC_PING waits on a manager-level ping primitive (PILLS-10).
+ * None are faked.
  */
 export const WEB_PILL_REGISTRY: readonly WebPillRegistration[] = [
   // * Android registers the cache pill under R.string.StorageUsage
-  {id: PILL_IDS.CACHE, kind: 'cache', nameKey: 'Exterayond.PillStack.CacheName'}
+  {id: PILL_IDS.CACHE, kind: 'cache', nameKey: 'Exterayond.PillStack.CacheName'},
+  // * Android registers the ghost pill under R.string.GhostMode (PILLS-08)
+  {id: PILL_IDS.GHOST, kind: 'ghost', nameKey: 'Exterayond.Ghost.Title'}
 ];
 
 export const getRegisteredPill = (id: number): WebPillRegistration | undefined =>
@@ -121,16 +123,21 @@ export const getVisiblePillIds = (
 /**
  * The hub screen's groups (Android `PillStackSettingsActivity.updateRows`
  * reads the same layout through `sanitizePills`, which drops ids the registry
- * does not know): registered pills only, active first in display order.
+ * does not know and appends newly registered ids to hidden): registered pills
+ * only, active first in display order.
  */
 export const getHubPillGroups = (
   settings: Pick<ExterayondSettings, 'OEPillActivePills' | 'OEPillHiddenPills'> = exterayondSettings
 ): PillLayout => {
   const layout = resolvePillLayout(settings);
-  return {
-    active: layout.active.filter(isRegisteredPill),
-    hidden: layout.hidden.filter(isRegisteredPill)
-  };
+  const active = layout.active.filter(isRegisteredPill);
+  const hidden = layout.hidden.filter(isRegisteredPill);
+  for(const pill of WEB_PILL_REGISTRY) {
+    if(!active.includes(pill.id) && !hidden.includes(pill.id)) {
+      hidden.push(pill.id);
+    }
+  }
+  return {active, hidden};
 };
 
 const persistPillLayout = (active: number[], hidden: number[]) => {
