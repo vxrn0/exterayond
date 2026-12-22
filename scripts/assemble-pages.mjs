@@ -2,9 +2,10 @@
 // static host): Vite sets `copyPublicDir: false`, so `dist/` alone omits fonts,
 // logos, service assets and `version` that live in `public/`.
 import assert from 'node:assert/strict';
-import {cpSync, existsSync, rmSync, writeFileSync} from 'node:fs';
+import {cpSync, existsSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {formatDeployVersion, resolveDeploySha} from './deploy-version.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const distDir = path.join(root, 'dist');
@@ -27,6 +28,14 @@ cpSync(distDir, target, {
   recursive: true,
   filter: (source) => !source.endsWith('.map')
 });
+
+const versionPath = path.join(publicDir, 'version');
+const baseVersion = existsSync(versionPath) ? readFileSync(versionPath, 'utf8') : '';
+const deploySha = resolveDeploySha(root);
+const stampedVersion = formatDeployVersion(baseVersion, deploySha);
+if(stampedVersion) {
+  writeFileSync(path.join(target, 'version'), stampedVersion, 'utf8');
+}
 
 // Cloudflare Pages defaults to `max-age=0, must-revalidate` on every asset,
 // forcing 120+ conditional revalidations on cold/non-SW loads. Cache hashed
@@ -125,4 +134,4 @@ for(const required of [
   assert(existsSync(path.join(target, required)), `Missing assembled asset: ${required}`);
 }
 
-console.log('Assembled dist-pages (public + dist, no sourcemaps, with _headers) for static hosting');
+console.log(`Assembled dist-pages (public + dist, no sourcemaps, with _headers${stampedVersion ? `, version ${stampedVersion}` : ''}) for static hosting`);

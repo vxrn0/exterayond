@@ -16,6 +16,7 @@ import settingsSearchPlugin from './scripts/settings-search-plugin.mjs';
 import watchTransformCache from './scripts/watch-transform-cache.mjs';
 import hotReloadPlugin from './scripts/hot-reload-plugin.mjs';
 import widgetSandboxPlugin, {widgetSandboxBundlesPlugin, widgetSandboxQuickjsPlugin} from './scripts/widget-sandbox-plugin.mjs';
+import {resolveDeploySha} from './scripts/deploy-version.mjs';
 import path from 'path';
 import {createRequire} from 'module';
 import {fileURLToPath} from 'url';
@@ -40,6 +41,7 @@ if(existsSync(NODE_MODULES_PATH)) {
 }
 
 const isDEV = process.env.NODE_ENV === 'development';
+const deploySha = isDEV || process.env.VITEST || process.env.TWEB_PREVIEW ? '' : resolveDeploySha(rootDir);
 const generateDevCssModuleScopedName = (name: string, filename: string) => {
   const relativePath = path.relative(rootDir, filename).split(path.sep).join('/');
   const fileHash = createHash('sha1').update(relativePath).digest('hex').slice(0, 10);
@@ -260,6 +262,9 @@ function __waitForPreloadedCss(link, dep) {
 }
 
 export default defineConfig({
+  define: {
+    'import.meta.env.VITE_DEPLOY_SHA': JSON.stringify(deploySha)
+  },
   plugins: [
     // devtools({
     //   /* features options - all disabled by default */

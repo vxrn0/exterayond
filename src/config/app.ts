@@ -12,13 +12,15 @@ export const MAIN_DOMAINS = ['web.telegram.org', 'webk.telegram.org'];
 export const DEFAULT_BACKGROUND_SLUG = 'pattern';
 
 const threads = Math.min(4, navigator.hardwareConcurrency ?? 4);
+const baseVersionFull = import.meta.env.VITE_VERSION_FULL;
+const deploySha = import.meta.env.VITE_DEPLOY_SHA;
 
 const App = {
   id: +import.meta.env.VITE_API_ID,
   hash: import.meta.env.VITE_API_HASH,
   pushServerKey: import.meta.env.VITE_PUSH_SERVER_KEY,
   version: import.meta.env.VITE_VERSION,
-  versionFull: import.meta.env.VITE_VERSION_FULL,
+  versionFull: baseVersionFull && deploySha ? `${baseVersionFull}+${deploySha}` : baseVersionFull,
   build: +import.meta.env.VITE_BUILD,
   langPackVersion: +import.meta.env.VITE_LANG_PACK_VERSION,
   langPack: 'webk',

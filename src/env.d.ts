@@ -21,6 +21,8 @@ interface ImportMetaEnv {
   // injected via `define` by scripts/vite.preview.config.ts when start-preview.sh is
   // invoked with --no-worker; Modes.noWorker honours it without ?noWorker=1.
   readonly VITE_NO_WORKER?: boolean;
+  // injected via `define` by vite.config.ts on production builds; matches dist-pages/version
+  readonly VITE_DEPLOY_SHA?: string;
 }
 
 interface ImportMeta {
