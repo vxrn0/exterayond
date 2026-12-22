@@ -1,14 +1,14 @@
 # exterayond TODO
 
-Single source of truth for **exterayond** progress, ported **exteraGram / exteraless** features, **Desktop / Web-exclusive (`DW-*`)** track, and recent changes (updated 2026-12-13, live at `https://exterayond.pages.dev`).
+Single source of truth for **exterayond** progress, ported **exteraGram / exteraless** features, **Desktop / Web-exclusive (`DW-*`)** track, and recent changes (updated 2026-12-22, live at `https://exterayond.pages.dev`).
 
 ## Overview & Progress
 
 | Track | Completed | Implemented / Pending Acceptance | Open / Remaining | Excluded / Class 3 / Native |
 | --- | --- | --- | --- | --- |
-| **exteraGram / exteraless Catalog (296)** | **124** | ~30 (`BACKUP`, `OTHER-01`, `LOOK-18..23`, `PLAYER-*`, `PILLS-02..04`, `MENU-06..08`, `CHAT-37`) | ~57 (Tier 1–2 + `PLAYER`/`LYRICS`, `EMOJI-02..04`, `AI-01..13`) | ~85 (`TRANS`, `STT`, `FEED`, `FOLD-01..09`, Class 3) |
+| **exteraGram / exteraless Catalog (296)** | **126** | ~30 (`BACKUP`, `OTHER-01`, `LOOK-18..23`, `PLAYER-*`, `PILLS-02..04`, `MENU-06..08`, `CHAT-37`) | ~55 (Tier 1–2 + `PLAYER`/`LYRICS`, `EMOJI-02..04`, `AI-01..13`) | ~85 (`TRANS`, `STT`, `FEED`, `FOLD-01..09`, Class 3) |
 | **User-Directed (`V-1..V-4`, `W-1..W-7`)** | **10** (`V-1..V-4`, `W-1..W-6`) | — | **1** (`W-7` Canvas decorations) | — |
-| **Desktop / Web-Exclusive (`DW-01..13`)** | **3** (`DW-01..03`) | — | **10** (`DW-04..13`) | — |
+| **Desktop / Web-Exclusive (`DW-01..13`)** | **4** (`DW-01..04`) | — | **9** (`DW-05..13`) | — |
 | **Plugins & Elyx Compatibility** | Runtime scaffold (`src/plugins/runtime.ts`) | — | Deferred **last** by user decision | Android JNI/reflection hooks surfaced unsupported |
 
 **Locked rules:** browser-only desktop client (Linux, BSD, macOS, Windows; zero extra backend), Telegram Web K + Solid foundation, `off = stock` for ported toggles, `.extera` (`EtgBackup`) key compatibility, and **Plugins / Elyx pinned last**.
@@ -26,7 +26,7 @@ Single source of truth for **exterayond** progress, ported **exteraGram / extera
 - **Ghost Mode (`GHOST-01..12`):** read/typing/online/story packet suppression, locked flags, send-offline/without-reading, topbar indicator.
 - **AyuMoments (`AYU-01..05, 07..14, 17..21`):** IndexedDB `exterayond_ayu_db` deleted/edited message history, saved last seen & read dates, exception filters, JSON export/import/clear, story open confirmation.
 - **Icon Packs (`ICONS-01..06`):** `.icons` ZIP import/export, IndexedDB pack store, custom pack creation, searchable in-app Icon Pack Editor, priority ordering.
-- **Pill Stack (`PILLS-01, 06, 12`):** search bar pill strip, live `CachePill`, reset to default.
+- **Pill Stack (`PILLS-01, 06, 08, 09, 12`):** search bar pill strip, live `CachePill`, `GhostPill`, `LastSeenPill`, reset to default.
 
 ---
 
@@ -47,8 +47,6 @@ Wired and unit-tested in `main`; pending live account or desktop visual sign-off
 ## 3. Next Up — exteraGram / exteraless Features
 
 ### Tier 1 — Quick Wins
-- [ ] **`PILLS-08` — Ghost Mode Pill:** register toggle pill in `exterayondPills.ts` (unblocked by `GHOST-01..12`).
-- [ ] **`PILLS-09` — Local Last Seen Pill:** register pill in `exterayondPills.ts` (unblocked by `AYU-09`).
 - [ ] **`HIDE-20` — Premium Effects Visibility (8 toggles):** granular toggles for animated/premium message effects.
 - [ ] **`LOOK-13` — Section Dividers:** hidden / hairlines / segmented card spacing.
 - [ ] **`MENU-07` & `MENU-08` — Media Viewer & Multi-Select Action Menus:** complete remaining menu toggles (1/6 and 1/5 wired).
@@ -82,7 +80,7 @@ Tailored to desktop browsers, tiling/floating WMs, keyboard workflows, and Web A
 - [x] **DW-01 — Unconditional Ad Removal:** disables sponsored channel messages, bot sponsored topbars, search sponsored peers, and Premium ad toggles regardless of Premium status (`a4d377ac3`, `510e2cc45`).
 - [x] **DW-02 — Floating / Attached Left Sidebar (`V-2`):** `OEAppearanceAttachedSidebar` toggles drawer margins/corners and synced column widths.
 - [x] **DW-03 — Wallpaper-Free Seed-Color Accent Picker & Material Palette (`V-4`):** HSV `ColorPicker`, immediate `applyNewTheme` persistence, and near-black Material tinting without forcing pattern wallpapers.
-- [ ] **DW-04 — Auto Deploy Version Stamp & PWA Update Prompt:** write commit/build stamp into `dist-pages/version` during [scripts/assemble-pages.mjs](scripts/assemble-pages.mjs) so [src/lib/exterayondUpdates.ts](src/lib/exterayondUpdates.ts) triggers reload prompts on new Cloudflare Pages deploys.
+- [x] **DW-04 — Auto Deploy Version Stamp & PWA Update Prompt:** stamps `VITE_DEPLOY_SHA` / `App.versionFull` and `dist-pages/version` via [scripts/deploy-version.mjs](scripts/deploy-version.mjs) + [scripts/assemble-pages.mjs](scripts/assemble-pages.mjs), and compares `+<sha>` deploy stamps in [src/lib/exterayondUpdates.ts](src/lib/exterayondUpdates.ts) (`b8213de96`, `712c27b69`).
 - [ ] **DW-05 — Keyboard-First Command Palette (`Ctrl+K` / `Cmd+K`):** instant launcher across chats, folders, Exterayond settings, Ghost Mode, and theme switching.
 - [ ] **DW-06 — Wide-Desktop Split View / Dual-Chat Pane:** optional side-by-side second chat or Saved Messages pane on wide displays (`>= 1440px`).
 - [ ] **DW-07 — Multi-Account Quick Switcher (`Alt+1..4`), Privacy Tab Title & App Badging:** keyboard account switching, `navigator.setAppBadge` / dynamic unread favicon, and generic work-safe window title toggle.
@@ -111,6 +109,7 @@ Tailored to desktop browsers, tiling/floating WMs, keyboard workflows, and Web A
 
 ## 6. Recent Changes
 
+- **2026-12-22 (`7e1e2e843`..`712c27b69`):** registered `GhostPill` (`PILLS-08`) and `LastSeenPill` (`PILLS-09`) in the search pill strip; added commit-SHA deploy version stamping and comparison (`DW-04`).
 - **2026-12-13 (`5f8c84719`..`b7b860853`, `0b2da3100`):** synced Cloudflare Pages deployments to GitHub Deployments/check runs; removed content-box clip causing rotated outline on sending clock.
 - **2026-12-13 (`766561a4d`..`00ee96b03`):** fixed `Appearance > Accent Color` (`applyNewTheme` ordering via `onBeforeApply`, HSV `ColorPicker` math, `changeColorAccent` `isDarkTheme` + `#000000` `NaN`, verbatim `preset:*` accents, removed forced `materialWallpaperFromAccent`, fixed top dragger clipping, added tests).
 - **2026-12-12 (`a4d377ac3`, `510e2cc45`):** unconditional ad removal across channels, bots, global search, and promo UI.
