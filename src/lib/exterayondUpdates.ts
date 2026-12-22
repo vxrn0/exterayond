@@ -29,19 +29,22 @@ const fetchText = (url: string): Promise<string | undefined> => {
   .catch((): string | undefined => undefined);
 };
 
-const parseVersion = (version: string | undefined): {parts: number[], build: number} | null => {
+const parseVersion = (version: string | undefined): {parts: number[], build: number, sha?: string} | null => {
   if(!version) return null;
-  const match = version.trim().match(/^(\d+(?:\.\d+)*)(?:\s*\((\d+)\))?$/);
+  const match = version.trim().match(/^(\d+(?:\.\d+)*)(?:\s*\((\d+)\))?(?:\+([0-9a-f]{4,40}))?$/i);
   if(!match) return null;
   return {
     parts: match[1].split('.').map(Number),
-    build: match[2] ? parseInt(match[2], 10) : 0
+    build: match[2] ? parseInt(match[2], 10) : 0,
+    sha: match[3]?.toLowerCase()
   };
 };
 
 /**
- * Compares two version strings like `"2.2 (681)"` against `"2.2 (680)"`.
- * Returns `> 0` when `remote` is strictly newer, `0` when equal, `< 0` when older.
+ * Compares two version strings like `"2.2 (681)"` against `"2.2 (680)"`, or
+ * deploy-stamped variants like `"2.3 (687)+abc1234"`.
+ * Returns `> 0` when `remote` is strictly newer (or a different deploy stamp
+ * on the same build), `0` when equal, `< 0` when older.
  */
 export const compareVersions = (remote: string | undefined, current: string | undefined): number => {
   const a = parseVersion(remote);
@@ -58,6 +61,8 @@ export const compareVersions = (remote: string | undefined, current: string | un
   }
 
   if(a.build !== b.build) return a.build > b.build ? 1 : -1;
+  if(a.sha && b.sha) return a.sha === b.sha ? 0 : 1;
+  if(a.sha && !b.sha) return 1;
   return 0;
 };
 

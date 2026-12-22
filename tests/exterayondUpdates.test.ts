@@ -115,4 +115,25 @@ describe('checkForUpdates (the UpdaterSheet port)', () => {
       App.versionFull = origVersion;
     }
   });
+
+  it('treats a changed deploy SHA stamp on the same build as an available update', async() => {
+    expect(compareVersions('2.3 (687)+def5678', '2.3 (687)+abc1234')).toBe(1);
+    expect(compareVersions('2.3 (687)+abc1234', '2.3 (687)+abc1234')).toBe(0);
+    expect(compareVersions('2.3 (687)+abc1234', '2.3 (687)+ABC1234')).toBe(0);
+    expect(compareVersions('2.3 (687)+abc1234', '2.3 (687)')).toBe(1);
+    expect(compareVersions('2.3 (687)', '2.3 (687)+abc1234')).toBe(0);
+    expect(compareVersions('2.2 (680)+def5678', '2.3 (687)+abc1234')).toBeLessThan(0);
+
+    const origVersion = App.versionFull;
+    App.versionFull = '2.3 (687)+abc1234';
+    try {
+      stubFetch((url) => url === 'version' ? textResponse('2.3 (687)+def5678') : textResponse('notes'));
+      const result = await checkForUpdates();
+      expect(result.state).toBe('available');
+      expect(result.newVersion).toBe('2.3 (687)+def5678');
+      expect(global.fetch).toHaveBeenCalledWith('changelogs/en_2.3.md', {cache: 'no-cache'});
+    } finally {
+      App.versionFull = origVersion;
+    }
+  });
 });
