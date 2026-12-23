@@ -306,13 +306,17 @@ describe('the exteraless Appearance tab', () => {
       value: selectRowValue(row)
     }))).toEqual([
       {title: 'Exterayond.Player.Cover.Style', value: 'Exterayond.Player.Cover.Card'},
+      {title: 'Exterayond.Player.Colors', value: 'Exterayond.Player.Colors.Cover'},
+      {title: 'Exterayond.Player.Background', value: 'Exterayond.Player.Background.Solid'},
       {title: 'Exterayond.Player.TitleAlign', value: 'Exterayond.Player.Align.Start'},
       {title: 'Exterayond.Player.TitleSize', value: 'Exterayond.Player.Size.Medium'},
       {title: 'Exterayond.Player.TitlePosition', value: 'Exterayond.Player.Title.Below'},
+      {title: 'Exterayond.Player.Order', value: 'Exterayond.Player.Block.Progress'},
       {title: 'Exterayond.Player.ControlsSize', value: 'Exterayond.Player.Controls.Normal'},
       {title: 'Exterayond.Player.Mini.Cover', value: 'Exterayond.Player.Mini.Cover.Rounded'},
       {title: 'Exterayond.Player.Mini.Shape', value: 'Exterayond.Player.Mini.Shape.Rounded'},
       {title: 'Exterayond.Player.Mini.Progress', value: 'Exterayond.Player.Mini.Progress.Ring'},
+      {title: 'Exterayond.Player.Mini.Colors', value: 'Exterayond.Player.Colors.Theme'},
       {title: 'Exterayond.TabTitleStyle', value: 'Exterayond.TabTitleStyle.TextOnly'},
       {title: 'Exterayond.TabCounter', value: 'Exterayond.TabCounter.Unmuted'},
       {title: 'Exterayond.GlassOutline', value: 'Exterayond.GlassOutline.Glare'}

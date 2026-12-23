@@ -152,7 +152,7 @@ describe('the popup wiring (source contract)', () => {
     // * a cover style outside card/disc, or slotted playback (no next to
     // * switch to), or the key off — the store read is inside the callback,
     // * so the toggle applies live
-    expect(source).toMatch(/allowed: \(\) => !coverAnimating && framed\(\) && !details\(\)\.isSlotted && !!exterayondSettings\.OEPlayerCoverSwipe/);
+    expect(source).toMatch(/allowed: \(\) => !coverAnimating && panel\(\) === 'none' && framed\(\) && !details\(\)\.isSlotted && !!exterayondSettings\.OEPlayerCoverSwipe/);
     // * the track switch goes through the playback controller under the
     // * session guard, the same path the next/previous buttons take
     expect(source).toMatch(/const switchTrack = \(next: boolean\) => run\(\(\) => next \? controller\.next\(\) : controller\.previous\(\)\);/);
@@ -172,7 +172,7 @@ describe('the popup wiring (source contract)', () => {
     // * the class follows the same gate reactively...
     expect(source).toMatch(/'is-swipeable'\]\]: framed\(\) && exterayondSettings\.OEPlayerCoverSwipe/);
     // * ...and the stylesheet scopes pan-y under it, so off = the stock cover
-    expect(scss).toMatch(/&\.is-swipeable \{\s*touch-action: pan-y;\s*\}/);
+    expect(scss).toMatch(/&\.is-swipeable \{\s*touch-action: pan-y;[^}]*\}/);
     expect(scss.match(/touch-action:/g)).toHaveLength(1);
   });
 
