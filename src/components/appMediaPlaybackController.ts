@@ -171,12 +171,14 @@ export class AppMediaPlaybackController extends EventListenerBase<{
   public playbackRate: number;
   public loop: boolean;
   public round: boolean;
+  public shuffle: boolean;
   private _volume: number;
   private _boost: number;
   private _muted: boolean;
   private _playbackRate: number;
   private _loop: boolean;
   private _round: boolean;
+  private _shuffle = false;
   private lockedSwitchers: boolean;
   private playbackRates: Record<PlaybackMediaType, number> = {
     voice: 1,
@@ -273,7 +275,8 @@ export class AppMediaPlaybackController extends EventListenerBase<{
       'muted' as const,
       'playbackRate' as const,
       'loop' as const,
-      'round' as const
+      'round' as const,
+      'shuffle' as const
     ];
     keys.forEach((key) => {
       const _key = ('_' + key) as `_${typeof key}`;
@@ -292,7 +295,7 @@ export class AppMediaPlaybackController extends EventListenerBase<{
 
           // @ts-ignore
           this[_key] = value;
-          if(this.playingMedia && (key !== 'loop' || this.playingMediaType === 'audio') && key !== 'round') {
+          if(this.playingMedia && (key !== 'loop' || this.playingMediaType === 'audio') && key !== 'round' && key !== 'shuffle') {
             if(key === 'volume' || key === 'muted' || key === 'boost') {
               this.applyVolumeToMedia(this.playingMedia, this.getVolumeForType(this.playingMediaType), this.muted, this.playingMediaType);
             } else {
@@ -412,7 +415,7 @@ export class AppMediaPlaybackController extends EventListenerBase<{
   }
 
   public getPlaybackParams() {
-    const {volume, boost, muted, playbackRate, playbackRates, loop, round} = this;
+    const {volume, boost, muted, playbackRate, playbackRates, loop, round, shuffle} = this;
     return {
       volume,
       boost,
@@ -420,7 +423,8 @@ export class AppMediaPlaybackController extends EventListenerBase<{
       playbackRate,
       playbackRates,
       loop,
-      round
+      round,
+      shuffle
     };
   }
 
@@ -435,6 +439,7 @@ export class AppMediaPlaybackController extends EventListenerBase<{
     this._playbackRate = params.playbackRate;
     this._loop = params.loop;
     this._round = params.round;
+    this._shuffle = Boolean(params.shuffle);
   }
 
   public seekBackward = (details: MediaSessionActionDetails, media = this.playingMedia) => {
@@ -1121,6 +1126,39 @@ export class AppMediaPlaybackController extends EventListenerBase<{
     } else this.loop = true;
   }
 
+  public toggleShuffle() {
+    this.shuffle = !this.shuffle;
+  }
+
+  public getQueue(): {items: Array<{peerId: PeerId, mid: number, message?: Message.message, doc?: MyDocument, current: boolean}>, currentIndex: number} {
+    const listLoader = this.listLoader;
+    if(!listLoader) return {items: [], currentIndex: -1};
+    const previous = listLoader.getPrevious(false) ?? [];
+    const current = listLoader.current;
+    const next = listLoader.getNext(false) ?? [];
+    const resolve = (item: MediaItem, isCurrent: boolean) => {
+      const message = listLoader.getMessage?.(item) ??
+        apiManagerProxy.getMessageByPeerOrScheduled(item.peerId, item.mid, this.searchContext?.isScheduled) as Message.message;
+      const doc = message ? getMediaFromMessage(message, true) as MyDocument : undefined;
+      return {peerId: item.peerId, mid: item.mid, message, doc, current: isCurrent};
+    };
+    const items = [
+      ...previous.map((item) => resolve(item, false)),
+      ...(current ? [resolve(current, true)] : []),
+      ...next.map((item) => resolve(item, false))
+    ];
+    return {items, currentIndex: current ? previous.length : -1};
+  }
+
+  public jumpToQueueItem(peerId: PeerId, mid: number) {
+    const {items, currentIndex} = this.getQueue();
+    if(currentIndex < 0) return false;
+    const targetIdx = items.findIndex((item) => item.peerId === peerId && item.mid === mid);
+    if(targetIdx < 0 || targetIdx === currentIndex) return false;
+    this.go(targetIdx - currentIndex);
+    return true;
+  }
+
   /**
    * Slider value for the global-only selector (pinned audio plate) bound to whatever is
    * playing: voice shows `volume + boost` (its 0–200% range), everything else the shared
@@ -1250,6 +1288,16 @@ export class AppMediaPlaybackController extends EventListenerBase<{
     }
 
     if(this.playingMediaType === 'audio') {
+      if(this.shuffle && length === 1 && dispatchJump !== false) {
+        const previous = listLoader.getPrevious(false) ?? [];
+        const next = listLoader.getNext(false) ?? [];
+        const total = previous.length + next.length;
+        if(total > 0) {
+          const pick = Math.floor(Math.random() * total);
+          const offset = pick < previous.length ? pick - previous.length : pick - previous.length + 1;
+          return listLoader.goRound(offset, dispatchJump);
+        }
+      }
       return listLoader.goRound(length, dispatchJump);
     } else {
       return listLoader.go(length, dispatchJump);

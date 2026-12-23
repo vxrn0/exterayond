@@ -584,7 +584,8 @@ export const SETTINGS_INIT: StateSettings = {
       audio: 1
     },
     loop: false,
-    round: false
+    round: false,
+    shuffle: false
   },
   chatContextMenuHintWasShown: false,
   seenTooltips: {
