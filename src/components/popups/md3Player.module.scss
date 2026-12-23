@@ -1,32 +1,44 @@
 @use "../../scss/shared" as *;
 
+$md3-ease: cubic-bezier(.2, 0, 0, 1);
+$md3-spring: cubic-bezier(.34, 1.56, .64, 1);
+
 .popup :global(.popup-container) {
-  --oe-p-surface: color-mix(in srgb, var(--primary-color) 5%, var(--surface-color));
-  --oe-p-surface-low: color-mix(in srgb, var(--primary-color) 7%, var(--surface-color));
-  --oe-p-surface-container: color-mix(in srgb, var(--primary-color) 10%, var(--surface-color));
-  --oe-p-surface-high: color-mix(in srgb, var(--primary-color) 14%, var(--surface-color));
+  --oe-p-surface: color-mix(in srgb, var(--primary-color) 6%, var(--surface-color));
+  --oe-p-surface-low: color-mix(in srgb, var(--primary-color) 8%, var(--surface-color));
+  --oe-p-surface-container: color-mix(in srgb, var(--primary-color) 12%, var(--surface-color));
+  --oe-p-surface-high: color-mix(in srgb, var(--primary-color) 16%, var(--surface-color));
   --oe-p-on-surface: var(--primary-text-color);
   --oe-p-on-surface-variant: var(--secondary-text-color);
   --oe-p-primary: var(--primary-color);
   --oe-p-on-primary: var(--white);
-  --oe-p-primary-container: color-mix(in srgb, var(--primary-color) 16%, var(--surface-color));
+  --oe-p-primary-container: color-mix(in srgb, var(--primary-color) 18%, var(--surface-color));
   --oe-p-on-primary-container: var(--primary-color);
-  --oe-p-secondary-container: color-mix(in srgb, var(--primary-color) 14%, var(--surface-color));
+  --oe-p-secondary-container: color-mix(in srgb, var(--primary-color) 16%, var(--surface-color));
   --oe-p-on-secondary-container: var(--primary-color);
 
   position: relative;
   overflow: hidden;
-  width: min(420px, calc(100vw - 48px));
-  max-width: 420px;
-  border-radius: 28px;
+  width: min(400px, calc(100vw - 32px));
+  max-width: 400px;
+  padding: 0;
+  border-radius: 32px;
   background: var(--oe-p-surface);
   color: var(--oe-p-on-surface);
-  transition: background-color 280ms ease, color 280ms ease;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.42);
+  transition: background-color 360ms ease, color 360ms ease;
+  animation: md3-sheet-in 380ms $md3-ease both;
+}
 
-  :global(.popup-header) {
-    position: relative;
-    z-index: 2;
-    color: var(--oe-p-on-surface);
+@keyframes md3-sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(26px) scale(0.92);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
   }
 }
 
@@ -37,8 +49,10 @@
   flex-direction: column;
   align-items: center;
   gap: 18px;
-  padding: 6px 24px 24px;
+  padding: 16px 24px 24px;
   color: var(--oe-p-on-surface);
+  box-sizing: border-box;
+  width: 100%;
 }
 
 .backdrop {
@@ -52,47 +66,94 @@
 .backdropGradient {
   background: linear-gradient(
     to bottom,
-    color-mix(in srgb, var(--oe-p-primary-container) 82%, transparent) 0%,
-    transparent 70%
+    color-mix(in srgb, var(--oe-p-primary-container) 90%, transparent) 0%,
+    transparent 68%
   );
+  transition: background 360ms ease;
 }
 
 .backdropImg {
   position: absolute;
-  inset: -24px;
-  width: calc(100% + 48px);
-  height: calc(100% + 48px);
+  inset: -28px;
+  width: calc(100% + 56px);
+  height: calc(100% + 56px);
   object-fit: cover;
-  filter: blur(42px) saturate(1.25);
+  filter: blur(44px) saturate(1.3);
   transform: scale(1.08);
-  opacity: 0.72;
+  opacity: 0.8;
+  transition: opacity 360ms ease;
 }
 
 .backdropScrim {
   position: absolute;
   inset: 0;
-  background: color-mix(in srgb, var(--oe-p-surface) 66%, transparent);
+  background: color-mix(in srgb, var(--oe-p-surface) 64%, transparent);
 }
 
+// * Unified MD3 header bar inside the card (replaces stock PopupElement.Header)
 .topRow {
+  position: relative;
+  z-index: 3;
   display: flex;
   align-items: center;
   gap: 8px;
   width: 100%;
-  min-height: 32px;
+  min-height: 40px;
+}
+
+.topIconBtn {
+  flex: 0 0 40px;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  color: var(--oe-p-on-surface);
+  cursor: pointer;
+  transition: background-color 180ms ease, transform 160ms $md3-spring;
+
+  &:hover {
+    background: color-mix(in srgb, var(--oe-p-on-surface) 10%, transparent);
+  }
+
+  &:active {
+    transform: scale(0.9);
+  }
 }
 
 .source {
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 4px;
   flex: 1 1 auto;
   min-width: 0;
-  font-size: var(--font-size-12);
-  color: var(--oe-p-on-surface-variant);
   overflow: hidden;
-  white-space: nowrap;
+  text-align: center;
+  line-height: 1.25;
+
+  span {
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    color: var(--oe-p-on-surface-variant);
+    text-transform: none;
+    white-space: nowrap;
+  }
+
+  > :global(.peer-title) {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--oe-p-on-surface);
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
 
   // * Android keeps the source's space in the header (View.INVISIBLE)
   &.hidden {
@@ -100,9 +161,17 @@
   }
 }
 
+.headerActions {
+  position: relative;
+  flex: 0 0 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
 .cover {
   position: relative;
-  width: calc(min(280px, 100%) * var(--oe-player-cover-size, 1));
+  width: calc(min(288px, 100%) * var(--oe-player-cover-size, 1));
   aspect-ratio: 1;
   border-radius: var(--oe-player-cover-radius, 28px);
   overflow: hidden;
@@ -111,8 +180,8 @@
   color: var(--oe-p-on-primary-container);
   background: var(--oe-p-primary-container);
   font-size: 72px;
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.22);
-  transition: transform 380ms cubic-bezier(.2, 0, 0, 1), border-radius 240ms ease, background-color 280ms ease;
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.28);
+  transition: transform 420ms $md3-ease, border-radius 280ms $md3-ease, background-color 360ms ease, box-shadow 360ms ease;
 
   // * with the cover swipe (OEPlayerCoverSwipe) on, the cover owns the
   // * horizontal axis; a vertical touch still scrolls the popup. Off keeps
@@ -122,43 +191,95 @@
     cursor: grab;
   }
 
+  &.is-swipeable:active {
+    cursor: grabbing;
+  }
+
   &.is-paused-scale {
-    transform: scale(0.92);
+    transform: scale(0.91);
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.18);
   }
 }
 
 .coverExtend {
   position: absolute;
-  inset: -12px;
-  width: calc(100% + 24px);
-  height: calc(100% + 24px);
+  inset: -16px;
+  width: calc(100% + 32px);
+  height: calc(100% + 32px);
   object-fit: cover;
-  filter: blur(22px) saturate(1.18);
-  opacity: 0.65;
+  filter: blur(28px) saturate(1.25);
+  opacity: 0.72;
   pointer-events: none;
 }
 
 .artwork {
   position: absolute;
   inset: 0;
+  width: 100% !important;
+  height: 100% !important;
+  animation: md3-cover-in 380ms $md3-ease both;
 
-  :global(img) {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
+  :global(img),
+  :global(canvas),
+  :global(.thumbnail) {
+    position: absolute;
+    inset: 0;
+    width: 100% !important;
+    height: 100% !important;
+    max-width: none !important;
+    max-height: none !important;
+    object-fit: cover !important;
+    border-radius: 0 !important;
   }
+}
+
+@keyframes md3-cover-in {
+  from {
+    opacity: 0;
+    transform: scale(1.06);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.discHole {
+  position: absolute;
+  z-index: 2;
+  width: 22%;
+  height: 22%;
+  border-radius: 50%;
+  background: var(--oe-p-surface);
+  box-shadow: inset 0 0 0 6px color-mix(in srgb, var(--oe-p-on-surface) 14%, transparent),
+    0 2px 8px rgba(0, 0, 0, 0.25);
+  pointer-events: none;
 }
 
 .titleRow {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   width: 100%;
+  animation: md3-meta-in 300ms $md3-ease both;
+}
+
+@keyframes md3-meta-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .titleSpacer {
-  width: 40px;
-  flex: 0 0 40px;
+  width: 44px;
+  flex: 0 0 44px;
 }
 
 .metadata {
@@ -169,15 +290,25 @@
 
   h2 {
     font-size: var(--oe-player-title-size, 26px);
-    line-height: 1.25;
-    margin: 0 0 6px;
+    font-weight: 700;
+    line-height: 1.2;
+    letter-spacing: -0.015em;
+    margin: 0 0 4px;
     color: var(--oe-p-on-surface);
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
   }
 
   p {
     color: var(--oe-p-on-surface-variant);
     font-size: var(--oe-player-artist-size, 16px);
+    font-weight: 500;
     margin: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 }
 
@@ -186,10 +317,11 @@
 }
 
 .likeBtn {
-  flex: 0 0 40px;
-  width: 40px;
-  height: 40px;
-  border-radius: 20px;
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 22px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -197,10 +329,14 @@
   background: transparent;
   color: var(--oe-p-on-surface-variant);
   cursor: pointer;
-  transition: background-color 200ms ease, color 200ms ease, border-radius 220ms cubic-bezier(.2, 0, 0, 1);
+  transition: background-color 220ms ease, color 220ms ease, border-radius 240ms $md3-ease, transform 180ms $md3-spring;
 
   &:hover {
-    background: color-mix(in srgb, var(--oe-p-on-surface) 8%, transparent);
+    background: color-mix(in srgb, var(--oe-p-on-surface) 10%, transparent);
+  }
+
+  &:active {
+    transform: scale(0.86);
   }
 
   &:disabled {
@@ -211,28 +347,61 @@
   &.likeActive {
     background: var(--oe-p-primary-container);
     color: var(--oe-p-on-primary-container);
-    border-radius: 12px;
+    border-radius: 14px;
+    animation: md3-heart-pop 380ms $md3-spring;
+  }
+}
+
+@keyframes md3-heart-pop {
+  0% {
+    transform: scale(1);
+  }
+
+  35% {
+    transform: scale(1.22);
+  }
+
+  70% {
+    transform: scale(0.95);
+  }
+
+  100% {
+    transform: scale(1);
   }
 }
 
 .timeline {
   width: 100%;
+  padding-top: 2px;
 
   :global(.progress-line) {
-    --height: 8px;
+    --height: 4px;
     --thumb-size: 3px;
     --color: var(--oe-p-primary);
     --bg: var(--oe-p-secondary-container);
 
-    :global(.progress-line__filled:after) {
-      height: 24px;
-      top: -8px;
-      border-radius: 2px;
-      background: var(--oe-p-primary);
+    :global(.progress-line__filled) {
+      border-radius: 4px;
+
+      &:after {
+        width: 4px;
+        height: 20px;
+        top: -8px;
+        border-radius: 3px;
+        background: var(--oe-p-primary);
+        transition: transform 180ms $md3-ease, height 180ms $md3-ease;
+      }
     }
 
-    :global(.progress-line__wave path) {
-      stroke: var(--oe-p-primary);
+    :global(.progress-line__wave) {
+      top: 50%;
+      bottom: auto;
+      transform: translateY(-50%);
+      height: 12px;
+
+      path {
+        stroke: var(--oe-p-primary);
+      }
     }
   }
 }
@@ -243,42 +412,125 @@
   margin-top: 10px;
   color: var(--oe-p-on-surface-variant);
   font-size: var(--font-size-12);
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
 
+// * Android `ControlsRow`: real MD3 Expressive filled button group with spring press morph
 .transport {
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 12px;
+  justify-content: space-between;
+  gap: 8px;
   width: 100%;
+  min-height: 78px;
+  transform: scale(var(--oe-player-controls-scale, 1));
+  transform-origin: center;
 
-  :global(.btn-icon) {
-    color: var(--oe-p-on-surface-variant);
-    transform: scale(var(--oe-player-controls-scale, 1));
-    transition: background-color 180ms ease, color 180ms ease, border-radius 180ms ease;
+  &.is-compact-transport {
+    justify-content: center;
+    gap: 16px;
+  }
+}
+
+.modeBtn {
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: none;
+  border-radius: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  color: var(--oe-p-on-surface-variant);
+  cursor: pointer;
+  transition: background-color 220ms ease, color 220ms ease, border-radius 240ms $md3-ease, transform 160ms $md3-spring;
+
+  &:hover {
+    background: color-mix(in srgb, var(--oe-p-on-surface) 10%, transparent);
+  }
+
+  &:active {
+    transform: scale(0.88);
+  }
+
+  &.active {
+    background: var(--oe-p-secondary-container);
+    color: var(--oe-p-on-secondary-container);
+    border-radius: 14px;
   }
 }
 
 .skipBtn {
-  width: 48px;
-  height: 48px;
-  border-radius: 16px;
+  flex: 0 0 auto;
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  border: none;
+  border-radius: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   background: var(--oe-p-primary-container);
-  color: var(--oe-p-on-primary-container) !important;
+  color: var(--oe-p-on-primary-container);
+  cursor: pointer;
+  transition: width 220ms $md3-ease, border-radius 220ms $md3-ease, background-color 260ms ease, color 260ms ease, transform 160ms $md3-spring;
+
+  &:hover:not(:disabled) {
+    filter: brightness(1.06);
+  }
+
+  &:active:not(:disabled) {
+    width: 66px;
+    border-radius: 18px;
+    transform: scale(0.96);
+  }
+
+  &:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
 }
 
 .play {
-  width: 64px;
-  height: 64px;
-  border-radius: 20px;
+  flex: 0 0 auto;
+  width: 76px;
+  height: 76px;
+  padding: 0;
+  border: none;
+  border-radius: 38px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   background: var(--oe-p-primary);
-  color: var(--oe-p-on-primary) !important;
+  color: var(--oe-p-on-primary);
+  cursor: pointer;
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--oe-p-primary) 34%, transparent);
+  transition: width 240ms $md3-ease, border-radius 320ms $md3-ease, background-color 260ms ease, color 260ms ease, transform 160ms $md3-spring, box-shadow 240ms ease;
+
+  &.is-playing-btn {
+    border-radius: 24px;
+  }
+
+  &:hover {
+    filter: brightness(1.06);
+    box-shadow: 0 10px 28px color-mix(in srgb, var(--oe-p-primary) 42%, transparent);
+  }
+
+  &:active {
+    width: 86px;
+    border-radius: 20px;
+    transform: scale(0.95);
+  }
 }
 
-.active {
-  color: var(--oe-p-on-secondary-container) !important;
-  background: var(--oe-p-secondary-container) !important;
+.playGlyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 220ms $md3-spring;
 }
 
 .actionsRow {
@@ -292,10 +544,10 @@
 .actionPill {
   flex: 1 1 0;
   min-width: 0;
-  height: 40px;
+  height: 42px;
   padding: 0 12px;
   border: none;
-  border-radius: 20px;
+  border-radius: 21px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -303,13 +555,17 @@
   background: var(--oe-p-surface-high);
   color: var(--oe-p-on-surface);
   font-size: var(--font-size-13);
-  font-weight: 500;
+  font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
-  transition: background-color 180ms ease, color 180ms ease, border-radius 180ms ease;
+  transition: background-color 220ms ease, color 220ms ease, border-radius 240ms $md3-ease, transform 160ms $md3-spring;
 
   &:hover {
-    background: color-mix(in srgb, var(--oe-p-on-surface) 10%, var(--oe-p-surface-high));
+    background: color-mix(in srgb, var(--oe-p-on-surface) 12%, var(--oe-p-surface-high));
+  }
+
+  &:active {
+    transform: scale(0.94);
   }
 
   &.actionPillActive {
@@ -319,27 +575,33 @@
   }
 }
 
-.headerActions {
-  margin-inline-start: auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  position: relative;
-}
-
 .moreMenu {
   position: absolute;
-  top: calc(100% + 4px);
+  top: calc(100% + 6px);
   inset-inline-end: 0;
-  min-width: 188px;
+  min-width: 196px;
   padding: 6px;
-  border-radius: 16px;
+  border-radius: 18px;
   background: var(--oe-p-surface-container);
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.36);
   z-index: 20;
   display: flex;
   flex-direction: column;
   gap: 2px;
+  transform-origin: top right;
+  animation: md3-menu-in 190ms $md3-ease both;
+}
+
+@keyframes md3-menu-in {
+  from {
+    opacity: 0;
+    transform: scale(0.9) translateY(-6px);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
 }
 
 .moreMenuItem {
@@ -349,27 +611,43 @@
   width: 100%;
   padding: 10px 12px;
   border: none;
-  border-radius: 10px;
+  border-radius: 12px;
   background: transparent;
   color: var(--oe-p-on-surface);
   font-size: var(--font-size-14);
+  font-weight: 500;
   text-align: start;
   cursor: pointer;
+  transition: background-color 140ms ease;
 
   &:hover {
-    background: color-mix(in srgb, var(--oe-p-on-surface) 8%, transparent);
+    background: color-mix(in srgb, var(--oe-p-on-surface) 10%, transparent);
   }
 }
 
-// * Inline Lyrics & Queue panels
+// * Inline Lyrics & Queue panels with smooth enter animation
 .panelCard {
   width: 100%;
   height: 292px;
-  border-radius: 22px;
-  background: color-mix(in srgb, var(--oe-p-surface-container) 82%, transparent);
+  border-radius: 24px;
+  background: color-mix(in srgb, var(--oe-p-surface-container) 86%, transparent);
+  backdrop-filter: blur(18px);
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  animation: md3-panel-in 300ms $md3-ease both;
+}
+
+@keyframes md3-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.96);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
 .panelHeader {
@@ -403,11 +681,11 @@
   padding: 2px 0;
   margin: 0;
   background: transparent;
-  color: color-mix(in srgb, var(--oe-p-on-surface-variant) 78%, transparent);
+  color: color-mix(in srgb, var(--oe-p-on-surface-variant) 72%, transparent);
   font-size: 16px;
-  line-height: 1.4;
+  line-height: 1.42;
   text-align: start;
-  transition: color 180ms ease, transform 200ms cubic-bezier(.2, 0, 0, 1), opacity 180ms ease;
+  transition: color 220ms ease, transform 240ms $md3-ease, font-size 220ms $md3-ease;
 
   &.lyricLineSynced {
     cursor: pointer;
@@ -420,7 +698,7 @@
   &.lyricLineActive {
     color: var(--oe-p-on-surface);
     font-weight: 700;
-    font-size: 18px;
+    font-size: 19px;
   }
 
   &.lyricLineSpacer {
@@ -454,7 +732,7 @@
 
 .lyricsActionBtn {
   margin-top: 6px;
-  padding: 8px 18px;
+  padding: 9px 20px;
   border: none;
   border-radius: 999px;
   background: var(--oe-p-primary);
@@ -462,6 +740,15 @@
   font-size: var(--font-size-13);
   font-weight: 600;
   cursor: pointer;
+  transition: transform 160ms $md3-spring, filter 160ms ease;
+
+  &:hover {
+    filter: brightness(1.08);
+  }
+
+  &:active {
+    transform: scale(0.94);
+  }
 }
 
 .lyricsSource {
@@ -493,10 +780,14 @@
   color: var(--oe-p-on-surface);
   text-align: start;
   cursor: pointer;
-  transition: background-color 160ms ease;
+  transition: background-color 160ms ease, transform 140ms $md3-ease;
 
   &:hover {
-    background: color-mix(in srgb, var(--oe-p-on-surface) 7%, transparent);
+    background: color-mix(in srgb, var(--oe-p-on-surface) 8%, transparent);
+  }
+
+  &:active {
+    transform: scale(0.98);
   }
 
   &.queueItemActive {
@@ -511,9 +802,9 @@
 }
 
 .queueIcon {
-  flex: 0 0 34px;
-  width: 34px;
-  height: 34px;
+  flex: 0 0 36px;
+  width: 36px;
+  height: 36px;
   border-radius: 10px;
   display: grid;
   place-items: center;
@@ -578,7 +869,7 @@
   }
 
   &.is-playing i {
-    animation: md3-eq-bar 0.9s ease-in-out infinite alternate;
+    animation: md3-eq-bar 0.85s ease-in-out infinite alternate;
   }
 
   &.is-playing i:nth-child(2) {
@@ -604,13 +895,19 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 4px 10px;
+  padding: 5px 11px;
   border: none;
   border-radius: 999px;
   background: var(--oe-p-surface-high);
   color: var(--oe-p-on-surface-variant);
   font-size: var(--font-size-12);
+  font-weight: 600;
   cursor: pointer;
+  transition: background-color 180ms ease, color 180ms ease, transform 140ms $md3-spring;
+
+  &:active {
+    transform: scale(0.92);
+  }
 
   &.queueChipActive {
     background: var(--oe-p-primary);
@@ -618,15 +915,48 @@
   }
 }
 
-// * Android `PlayerSheet.applyStyle` cover styles: only the card keeps its
-// * radius, the disc is a circle, wide is a full-width 6:5 plate and full
-// * puts the artwork behind the whole dialog
-.is-wide .cover {
-  width: 100%;
-  aspect-ratio: 6 / 5;
-  max-height: 290px;
-  border-radius: 16px;
-  box-shadow: none;
+// * Cover styles matching Android `PlayerSheet.applyStyle`
+.is-wide {
+  padding-top: 0;
+
+  .topRow {
+    position: absolute;
+    top: 12px;
+    left: 14px;
+    right: 14px;
+    width: auto;
+    color: #fff;
+
+    .topIconBtn,
+    .source > :global(.peer-title) {
+      color: #fff;
+      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.5);
+    }
+
+    .source span {
+      color: rgba(255, 255, 255, 0.84);
+      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.5);
+    }
+  }
+
+  .cover {
+    width: calc(100% + 48px) !important;
+    margin: 0 -24px;
+    aspect-ratio: 5 / 4;
+    max-height: 310px;
+    border-radius: 0;
+    box-shadow: none;
+
+    &:after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background:
+        linear-gradient(to bottom, rgba(0, 0, 0, 0.45) 0%, transparent 32%),
+        linear-gradient(to top, var(--oe-p-surface) 0%, transparent 34%);
+    }
+  }
 }
 
 .is-disc .cover {
@@ -649,36 +979,56 @@
   }
 }
 
+// * Full-bleed background artwork with strong two-ended readability scrim
 .is-full {
-  min-height: min(500px, 72vh);
+  min-height: 580px;
   justify-content: flex-end;
+  padding-top: 14px;
+
+  .topRow {
+    margin-bottom: auto;
+  }
 
   .cover {
     position: absolute;
     inset: 0;
-    width: 100%;
-    height: 100%;
-    aspect-ratio: auto;
-    border-radius: 0;
+    z-index: 0;
+    width: 100% !important;
+    height: 100% !important;
+    max-width: none !important;
+    aspect-ratio: auto !important;
+    border-radius: 0 !important;
     box-shadow: none;
+    transform: none !important;
 
-    // * a scrim keeps the blocks legible over the artwork, where
-    // * Android draws its CoverScrim
     &:after {
-      content: ' ';
+      content: '';
       position: absolute;
       inset: 0;
-      background: linear-gradient(
-        to top,
-        color-mix(in srgb, var(--oe-p-surface) 92%, transparent) 0%,
-        color-mix(in srgb, var(--oe-p-surface) 60%, transparent) 38%,
-        transparent 68%
-      );
+      pointer-events: none;
+      background:
+        linear-gradient(
+          to bottom,
+          color-mix(in srgb, var(--oe-p-surface) 62%, transparent) 0%,
+          color-mix(in srgb, var(--oe-p-surface) 18%, transparent) 22%,
+          transparent 38%
+        ),
+        linear-gradient(
+          to top,
+          var(--oe-p-surface) 0%,
+          color-mix(in srgb, var(--oe-p-surface) 94%, transparent) 38%,
+          color-mix(in srgb, var(--oe-p-surface) 68%, transparent) 58%,
+          transparent 78%
+        );
     }
   }
 
   > :global(*):not(.cover) {
     position: relative;
-    z-index: 1;
+    z-index: 2;
+  }
+
+  .topRow {
+    z-index: 4;
   }
 }

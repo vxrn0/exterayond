@@ -1,7 +1,6 @@
 import {createEffect, createSignal, For, onCleanup, onMount, Show, useContext} from 'solid-js';
 import PopupElement, {createPopup, PopupContext} from '@components/popups/indexTsx';
 import type {AppMediaPlaybackController} from '@components/appMediaPlaybackController';
-import Button from '@components/buttonTsx';
 import {IconTsx} from '@components/iconTsx';
 import WavyProgressLine from '@components/wavyProgressLine';
 import wrapPhoto from '@components/wrappers/photo';
@@ -77,6 +76,50 @@ function HeartIcon(props: {filled: boolean}) {
   );
 }
 
+function PrevGlyph() {
+  return (
+    <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
+      <path d="M6.5 6a1 1 0 0 1 1 1v10a1 1 0 1 1-2 0V7a1 1 0 0 1 1-1zm11.2.8a1 1 0 0 1 .5.87v8.66a1 1 0 0 1-1.55.83l-6.6-4.33a1 1 0 0 1 0-1.66l6.6-4.33a1 1 0 0 1 1.05-.04z" />
+    </svg>
+  );
+}
+
+function NextGlyph() {
+  return (
+    <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
+      <path d="M17.5 6a1 1 0 0 0-1 1v10a1 1 0 1 0 2 0V7a1 1 0 0 0-1-1zM6.3 6.8a1 1 0 0 0-.5.87v8.66a1 1 0 0 0 1.55.83l6.6-4.33a1 1 0 0 0 0-1.66l-6.6-4.33a1 1 0 0 0-1.05-.04z" />
+    </svg>
+  );
+}
+
+function PlayGlyph(props: {playing: boolean}) {
+  return (
+    <span class={styles.playGlyph}>
+      <Show
+        when={props.playing}
+        fallback={
+          <svg width="32" height="32" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
+            <path d="M8 5.6v12.8a1.2 1.2 0 0 0 1.84 1.01l10.2-6.4a1.2 1.2 0 0 0 0-2.02L9.84 4.59A1.2 1.2 0 0 0 8 5.6z" />
+          </svg>
+        }
+      >
+        <svg width="32" height="32" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
+          <rect x="6.5" y="5" width="4" height="14" rx="1.6" />
+          <rect x="13.5" y="5" width="4" height="14" rx="1.6" />
+        </svg>
+      </Show>
+    </span>
+  );
+}
+
+function ChevronDownGlyph() {
+  return (
+    <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+      <path d="m6 9 6 6 6-6" />
+    </svg>
+  );
+}
+
 function formatSpeed(rate: number): string {
   const rounded = Math.round(rate * 100) / 100;
   return `${rounded}×`;
@@ -143,6 +186,12 @@ export default function showMd3Player(controller: AppMediaPlaybackController) {
     };
 
     const readCoverImage = () => {
+      // * wrapPhoto pins explicit inline width/height (280px) on its container —
+      // * clear them so wide/full/card/disc cover styles fill their actual frame.
+      if(cover) {
+        cover.style.width = '';
+        cover.style.height = '';
+      }
       const img = cover?.querySelector<HTMLImageElement>('img');
       if(!img) {
         setCoverSrc(undefined);
@@ -151,8 +200,7 @@ export default function showMd3Player(controller: AppMediaPlaybackController) {
       }
       const handleLoad = () => {
         setCoverSrc(img.currentSrc || img.src || undefined);
-        const palette = extractPaletteFromImage(img, themeIsDark());
-        setCoverPalette(palette);
+        setCoverPalette(extractPaletteFromImage(img, isDark()));
       };
       if(img.complete && img.naturalWidth > 0) {
         handleLoad();
@@ -160,8 +208,6 @@ export default function showMd3Player(controller: AppMediaPlaybackController) {
         img.addEventListener('load', handleLoad, {once: true});
       }
     };
-
-    const themeIsDark = () => isDark();
 
     const loadLyrics = (forceFetch = false) => {
       const current = details();
@@ -237,6 +283,8 @@ export default function showMd3Player(controller: AppMediaPlaybackController) {
       }
       coverCleanup?.();
       cover.replaceChildren();
+      cover.style.width = '';
+      cover.style.height = '';
       setCoverSrc(undefined);
       setCoverPalette(undefined);
       if(next.doc.thumbs?.length) {
@@ -244,7 +292,7 @@ export default function showMd3Player(controller: AppMediaPlaybackController) {
         coverCleanup = () => child.destroy();
         void wrapPhoto({
           photo: next.doc, message: null, container: cover,
-          boxWidth: 280, boxHeight: 280, withoutPreloader: true,
+          boxWidth: 400, boxHeight: 400, withoutPreloader: true,
           middleware: child.get(), managers
         }).then(() => {
           readCoverImage();
@@ -284,7 +332,7 @@ export default function showMd3Player(controller: AppMediaPlaybackController) {
       return palette ? paletteToCssVars(palette) : {};
     };
 
-    // Apply palette CSS vars directly to the popup container so header, backdrop and content share them.
+    // Apply palette CSS vars directly to the popup container so backdrop and content share them.
     createEffect(() => {
       const container = contentEl?.closest<HTMLElement>('.popup-container');
       if(!container) return;
@@ -462,43 +510,58 @@ export default function showMd3Player(controller: AppMediaPlaybackController) {
       </div>
     );
 
+    const showModes = () => !details().isSlotted && exterayondSettings.OEPlayerShowModes;
+
     const controlsBlock = () => (
-      <div class={styles.transport} dir="ltr">
-        <Show when={!details().isSlotted && exterayondSettings.OEPlayerShowModes}>
-          <Button.Icon
-            icon="shuffle"
-            class={params().shuffle ? styles.active : undefined}
+      <div class={styles.transport} classList={{[styles['is-compact-transport']]: !showModes()}} dir="ltr">
+        <Show when={showModes()}>
+          <button
+            type="button"
+            class={styles.modeBtn}
+            classList={{[styles.active]: Boolean(params().shuffle)}}
             aria-label={I18n.format('Exterayond.Player.Shuffle', true)}
             aria-pressed={Boolean(params().shuffle)}
             onClick={toggleShuffle}
-          />
+          >
+            <IconTsx icon="shuffle" />
+          </button>
         </Show>
-        <Button.Icon
+        <button
+          type="button"
           class={styles.skipBtn}
-          icon="previous"
           aria-label={I18n.format('KeyboardShortcuts.Action.PreviousMedia', true)}
           onClick={() => run(() => controller.previous())}
-        />
-        <Button.Icon
+        >
+          <PrevGlyph />
+        </button>
+        <button
+          type="button"
           class={styles.play}
-          icon={playing() ? 'pause_filled' : 'play_filled'}
+          classList={{[styles['is-playing-btn']]: playing()}}
           aria-label={I18n.format(playing() ? 'Pause' : 'Play', true)}
           onClick={() => run(() => controller.toggle())}
-        />
-        <Button.Icon
+        >
+          <PlayGlyph playing={playing()} />
+        </button>
+        <button
+          type="button"
           class={styles.skipBtn}
-          icon="next"
           disabled={details().isSlotted}
           aria-label={I18n.format('KeyboardShortcuts.Action.NextMedia', true)}
           onClick={() => run(() => controller.next())}
-        />
-        <Show when={!details().isSlotted && exterayondSettings.OEPlayerShowModes}>
-          <Button.Icon
-            icon={params().loop ? 'audio_repeat_single' : 'audio_repeat'}
-            class={params().round || params().loop ? styles.active : undefined}
+        >
+          <NextGlyph />
+        </button>
+        <Show when={showModes()}>
+          <button
+            type="button"
+            class={styles.modeBtn}
+            classList={{[styles.active]: params().round || params().loop}}
             aria-label={I18n.format(params().loop ? 'Exterayond.Md3.RepeatTrack' : params().round ? 'Exterayond.Md3.RepeatPlaylist' : 'Exterayond.Md3.RepeatOff', true)}
             onClick={() => run(() => controller.cycleRepeatMode())}
-          />
+          >
+            <IconTsx icon={params().loop ? 'audio_repeat_single' : 'audio_repeat'} />
+          </button>
         </Show>
       </div>
     );
@@ -565,8 +628,22 @@ export default function showMd3Player(controller: AppMediaPlaybackController) {
             <div class={styles.backdropScrim} />
           </div>
         </Show>
-        <div ref={contentEl} class={contentClass()} style={styleVars()} onClick={() => menuOpen() && setMenuOpen(false)}>
+        <div
+          ref={contentEl}
+          class={contentClass()}
+          style={styleVars()}
+          aria-label={I18n.format('Exterayond.Md3.Player', true)}
+          onClick={() => menuOpen() && setMenuOpen(false)}
+        >
           <div class={styles.topRow}>
+            <button
+              type="button"
+              class={styles.topIconBtn}
+              aria-label={I18n.format('Close', true)}
+              onClick={() => context.hide()}
+            >
+              <ChevronDownGlyph />
+            </button>
             <div
               class={styles.source}
               classList={{[styles.hidden]: !exterayondSettings.OEPlayerShowSource}}
@@ -575,13 +652,16 @@ export default function showMd3Player(controller: AppMediaPlaybackController) {
               <span>{i18n(details().isSavedMusic ? 'Exterayond.Player.FromProfile' : 'Exterayond.Player.FromChat')}</span>
               <PeerTitleTsx peerId={details().message.peerId} meAsNotes={details().isSavedMusic} />
             </div>
-            <Show when={!details().isLocal}>
-              <div class={styles.headerActions} onClick={(e) => e.stopPropagation()}>
-                <Button.Icon
-                  icon="more"
+            <div class={styles.headerActions} onClick={(e) => e.stopPropagation()}>
+              <Show when={!details().isLocal}>
+                <button
+                  type="button"
+                  class={styles.topIconBtn}
                   aria-label="More"
                   onClick={() => setMenuOpen((open) => !open)}
-                />
+                >
+                  <IconTsx icon="more" />
+                </button>
                 <Show when={menuOpen()}>
                   <div class={styles.moreMenu} role="menu">
                     <Show when={!details().isSavedMusic}>
@@ -600,8 +680,8 @@ export default function showMd3Player(controller: AppMediaPlaybackController) {
                     </button>
                   </div>
                 </Show>
-              </div>
-            </Show>
+              </Show>
+            </div>
           </div>
           <Show when={panel() === 'none' && titleAbove()}>{metadata()}</Show>
           <Show when={panel() === 'lyrics'}>
@@ -645,6 +725,9 @@ export default function showMd3Player(controller: AppMediaPlaybackController) {
             </Show>
             <IconTsx icon="music_filled" />
             <div ref={cover} class={styles.artwork} />
+            <Show when={coverStyle() === 3}>
+              <div class={styles.discHole} aria-hidden="true" />
+            </Show>
           </div>
           <Show when={panel() === 'none' && !titleAbove()}>{metadata()}</Show>
           <For each={getPlayerBlockOrder()}>
@@ -665,7 +748,6 @@ export default function showMd3Player(controller: AppMediaPlaybackController) {
 
   createPopup(() => (
     <PopupElement class={styles.popup} managers={managers} closable>
-      <PopupElement.Header><PopupElement.Title title="Exterayond.Md3.Player" /></PopupElement.Header>
       <Content />
     </PopupElement>
   ));
