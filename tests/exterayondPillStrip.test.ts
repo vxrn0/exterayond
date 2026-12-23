@@ -59,6 +59,7 @@ vi.mock('@lib/langPack', () => ({
 }));
 
 import rootScope from '@lib/rootScope';
+import {simulateClickEvent} from '@helpers/dom/clickEvent';
 import {getMiddleware} from '@helpers/middleware';
 import type {MiddlewareHelper} from '@helpers/middleware';
 import type InputSearch from '@components/inputSearch';
@@ -217,7 +218,7 @@ describe('the ghost pill (PILLS-08, GhostPill)', () => {
     expect(pill.classList.contains('is-active')).toBe(true);
     expect(pill.getAttribute('aria-pressed')).toBe('true');
 
-    pill.click();
+    simulateClickEvent(pill);
     await flush();
     expect(isExterayondGhostModeActive()).toBe(false);
     expect(pill.classList.contains('is-active')).toBe(false);
@@ -251,7 +252,7 @@ describe('the last-seen pill (PILLS-09, LastSeenPill)', () => {
       pFlags: {self: true},
       status: {_: 'userStatusRecently'}
     }]);
-    pill.click();
+    simulateClickEvent(pill);
     await flush();
     expect(getAyuLastSeen).toHaveBeenCalledWith(1);
     expect(pill.classList.contains('is-active')).toBe(false);
