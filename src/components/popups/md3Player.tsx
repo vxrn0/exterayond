@@ -1,4 +1,4 @@
-import {createEffect, createSignal, onCleanup, onMount, Show, useContext} from 'solid-js';
+import {createEffect, createSignal, For, onCleanup, onMount, Show, useContext} from 'solid-js';
 import PopupElement, {createPopup, PopupContext} from '@components/popups/indexTsx';
 import type {AppMediaPlaybackController} from '@components/appMediaPlaybackController';
 import Button from '@components/buttonTsx';
@@ -6,20 +6,27 @@ import {IconTsx} from '@components/iconTsx';
 import WavyProgressLine from '@components/wavyProgressLine';
 import wrapPhoto from '@components/wrappers/photo';
 import {PeerTitleTsx} from '@components/peerTitleTsx';
+import {toastNew} from '@components/toast';
 import getAudioTitles from '@appManagers/utils/docs/getAudioTitles';
 import ListenerSetter from '@helpers/listenerSetter';
 import liteMode from '@helpers/liteMode';
+import setCurrentTime from '@helpers/dom/setCurrentTime';
 import toHHMMSS from '@helpers/string/toHHMMSS';
+import themeController from '@helpers/themeController';
 import I18n, {i18n} from '@lib/langPack';
 import {getAccountSession, isSessionLeaving} from '@lib/accounts/getCurrentAccount';
 import {bindManagersToSession} from '@lib/accounts/bindManagersToAccount';
+import appDownloadManager from '@lib/appDownloadManager';
+import appImManager from '@lib/appImManager';
 import rootScope from '@lib/rootScope';
 import {
   exterayondSettings,
+  getPlayerBlockOrder,
   getPlayerCoverStyle,
   playerControlsScale,
   playerCoverSizeFraction,
-  playerTitleSizes
+  playerTitleSizes,
+  setExterayondSetting
 } from '@stores/exterayondSettings';
 import styles from '@components/popups/md3Player.module.scss';
 import {
@@ -28,11 +35,22 @@ import {
   coverSwipeRelease,
   COVER_DRAG_ROTATE
 } from '@components/popups/md3PlayerCoverSwipe';
+import {extractPaletteFromImage, paletteToCssVars, type Md3PlayerPalette} from '@components/popups/md3PlayerColors';
+import {
+  buildLyricsQuery,
+  fetchOnlineLyrics,
+  getCachedLyrics,
+  isLyricsKnownMissing,
+  type LyricsData
+} from '@components/popups/md3PlayerLyrics';
+import {Md3LyricsPanel, Md3QueuePanel, type Md3LyricsState, type Md3QueueEntry} from '@components/popups/md3PlayerPanels';
 
 /** Android `PlayerStyle.COVER_DISC` spin: one turn per 16 seconds while playing. */
 const DISC_SPIN_DURATION = '16s';
 /** Android `WavySeekBar` maxAmplitude, dp(4). */
 const WAVE_AMPLITUDE = 4;
+/** Android `PlayerSheet.SPEEDS`. */
+const SPEEDS = [1, 1.2, 1.5, 1.7, 2, 0.5] as const;
 
 /** Android's out (EASE_IN) and spring-back / entry (EMPHASIZED) timings. */
 const COVER_OUT_MS = 180;
@@ -42,6 +60,27 @@ const COVER_EMPHASIZED = 'cubic-bezier(.2, 0, 0, 1)';
 
 /** Non-default cover styles; index is `coverStyle - 1` (0 card needs no class). */
 const COVER_STYLE_CLASSES = ['is-wide', 'is-full', 'is-disc'] as const;
+
+type PanelMode = 'none' | 'lyrics' | 'queue';
+
+function HeartIcon(props: {filled: boolean}) {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        d="M12 20.5s-7.2-4.6-9.4-8.8C.9 8.4 2.8 4.5 6.8 4.5c2.2 0 3.9 1.2 5.2 2.9 1.3-1.7 3-2.9 5.2-2.9 4 0 5.9 3.9 4.2 7.2-2.2 4.2-9.4 8.8-9.4 8.8z"
+        fill={props.filled ? 'currentColor' : 'none'}
+        stroke="currentColor"
+        stroke-width="1.9"
+        stroke-linejoin="round"
+      />
+    </svg>
+  );
+}
+
+function formatSpeed(rate: number): string {
+  const rounded = Math.round(rate * 100) / 100;
+  return `${rounded}×`;
+}
 
 export default function showMd3Player(controller: AppMediaPlaybackController) {
   const initial = controller.getPlayingDetails();
@@ -58,20 +97,120 @@ export default function showMd3Player(controller: AppMediaPlaybackController) {
     const [playing, setPlaying] = createSignal(!initial.media.paused);
     const [params, setParams] = createSignal(initial.playbackParams);
     const [time, setTime] = createSignal(initial.media.currentTime || 0);
+    const [coverSrc, setCoverSrc] = createSignal<string>();
+    const [coverPalette, setCoverPalette] = createSignal<Md3PlayerPalette>();
+    const [panel, setPanel] = createSignal<PanelMode>('none');
+    const [savedInProfile, setSavedInProfile] = createSignal(false);
+    const [savePending, setSavePending] = createSignal(false);
+    const [lyricsState, setLyricsState] = createSignal<Md3LyricsState>('idle');
+    const [lyricsData, setLyricsData] = createSignal<LyricsData>();
+    const [queueItems, setQueueItems] = createSignal<Md3QueueEntry[]>([]);
+    const [menuOpen, setMenuOpen] = createSignal(false);
+    const readIsDark = () => {
+      try { return themeController.isNight(); } catch{ return true; }
+    };
+    const [isDark, setIsDark] = createSignal(readIsDark());
+
     const listeners = new ListenerSetter();
     const mediaListeners = new ListenerSetter();
     const progress = new WavyProgressLine({onTimeUpdate: setTime}, WAVE_AMPLITUDE);
     const titles = () => getAudioTitles(details().doc);
     let cover: HTMLDivElement;
-    /** The cover box: the drag surface (Android's cover view). */
     let coverBox: HTMLDivElement;
+    let contentEl: HTMLDivElement;
     let coverCleanup: () => void;
+    let lyricsAbort: AbortController | undefined;
+    let lyricsDocKey: string | undefined;
 
     const run = (action: () => void) => {
       if(!isSessionLeaving(session)) action();
     };
 
-    /** The doc whose artwork is currently in the cover box. */
+    const refreshQueue = () => {
+      const q = (controller as Partial<Pick<AppMediaPlaybackController, 'getQueue'>>).getQueue?.();
+      setQueueItems(q ? q.items : []);
+    };
+
+    const refreshSavedState = (docId: DocId) => {
+      const savedManager = managers?.appSavedMusicManager;
+      if(!savedManager || typeof savedManager.isInProfile !== 'function') {
+        setSavedInProfile(false);
+        return;
+      }
+      void savedManager.isInProfile(docId).then((inProfile) => {
+        if(details().doc.id === docId) setSavedInProfile(inProfile);
+      }).catch(() => {});
+    };
+
+    const readCoverImage = () => {
+      const img = cover?.querySelector<HTMLImageElement>('img');
+      if(!img) {
+        setCoverSrc(undefined);
+        setCoverPalette(undefined);
+        return;
+      }
+      const handleLoad = () => {
+        setCoverSrc(img.currentSrc || img.src || undefined);
+        const palette = extractPaletteFromImage(img, themeIsDark());
+        setCoverPalette(palette);
+      };
+      if(img.complete && img.naturalWidth > 0) {
+        handleLoad();
+      } else {
+        img.addEventListener('load', handleLoad, {once: true});
+      }
+    };
+
+    const themeIsDark = () => isDark();
+
+    const loadLyrics = (forceFetch = false) => {
+      const current = details();
+      const meta = getAudioTitles(current.doc);
+      const query = buildLyricsQuery(meta?.performer, meta?.title, current.doc.duration);
+      if(!query) {
+        setLyricsData(undefined);
+        setLyricsState('not_found');
+        return;
+      }
+      if(!forceFetch && lyricsDocKey === query.key && lyricsState() !== 'idle') {
+        return;
+      }
+      lyricsDocKey = query.key;
+      lyricsAbort?.abort();
+      lyricsAbort = undefined;
+
+      const cached = getCachedLyrics(query);
+      if(cached) {
+        setLyricsData(cached);
+        setLyricsState(cached.instrumental ? 'instrumental' : 'ready');
+        return;
+      }
+      if(!forceFetch && isLyricsKnownMissing(query)) {
+        setLyricsData(undefined);
+        setLyricsState('not_found');
+        return;
+      }
+      if(!forceFetch && !exterayondSettings.OEPlayerLrclibAllowed) {
+        setLyricsData(undefined);
+        setLyricsState('offer');
+        return;
+      }
+
+      setLyricsData(undefined);
+      setLyricsState('loading');
+      const abort = new AbortController();
+      lyricsAbort = abort;
+      void fetchOnlineLyrics(query, abort.signal).then((result) => {
+        if(abort.signal.aborted || lyricsDocKey !== query.key) return;
+        if(result.status === 'ok' && result.lyrics) {
+          setLyricsData(result.lyrics);
+          setLyricsState(result.lyrics.instrumental ? 'instrumental' : 'ready');
+        } else {
+          setLyricsState(result.status === 'error' ? 'error' : 'not_found');
+        }
+      });
+    };
+
     let coverDocId: DocId;
     const follow = (next = controller.getPlayingDetails()) => {
       if(!next || next.doc.type !== 'audio' || isSessionLeaving(session)) {
@@ -86,15 +225,20 @@ export default function showMd3Player(controller: AppMediaPlaybackController) {
       mediaListeners.add(next.media)('pause', () => setPlaying(false));
       progress.setMedia({media: next.media, duration: next.doc.duration});
       setTime(next.media.currentTime || 0);
-      // * the controller fires 'play' on every resume too — the artwork only
-      // * rebuilds when the track actually changed, an unpause must not flash
-      // * (and re-fetch) the cover
+      refreshQueue();
       if(next.doc.id === coverDocId) {
         return;
       }
       coverDocId = next.doc.id;
+      lyricsDocKey = undefined;
+      refreshSavedState(next.doc.id);
+      if(panel() === 'lyrics') {
+        loadLyrics();
+      }
       coverCleanup?.();
       cover.replaceChildren();
+      setCoverSrc(undefined);
+      setCoverPalette(undefined);
       if(next.doc.thumbs?.length) {
         const child = middleware.create();
         coverCleanup = () => child.destroy();
@@ -102,6 +246,8 @@ export default function showMd3Player(controller: AppMediaPlaybackController) {
           photo: next.doc, message: null, container: cover,
           boxWidth: 280, boxHeight: 280, withoutPreloader: true,
           middleware: child.get(), managers
+        }).then(() => {
+          readCoverImage();
         }).catch(() => {});
       }
     };
@@ -111,24 +257,50 @@ export default function showMd3Player(controller: AppMediaPlaybackController) {
       mediaListeners.removeAll();
       progress.removeListeners();
       coverCleanup?.();
+      lyricsAbort?.abort();
     });
+
     createEffect(() => {
       if(!exterayondSettings.OEAppearanceMd3Player) context.hide();
     });
-    // * Android `WavySeekBar.setMaxAmplitude`: the setting feeds the amplitude,
-    // * zero keeps the flat bar
     createEffect(() => progress.setMaxAmplitude(exterayondSettings.OEPlayerWavy ? WAVE_AMPLITUDE : 0));
+    createEffect(() => {
+      if(panel() === 'lyrics') {
+        loadLyrics();
+      } else if(panel() === 'queue') {
+        refreshQueue();
+      }
+    });
 
     const coverStyle = () => getPlayerCoverStyle();
     const framed = () => coverStyle() === 0 || coverStyle() === 3;
     const titleAbove = () => framed() && exterayondSettings.OEPlayerTitleAbove;
+    const canLike = () => exterayondSettings.OEPlayerShowLike && !details().isLocal && !details().isSlotted;
+    const useCoverColors = () => exterayondSettings.OEPlayerColors === 0;
+    const bgMode = () => exterayondSettings.OEPlayerBackground;
 
-    // * Android `PlayerSheet.onCoverTouch` + `finishCoverDrag`: the card and
-    // * disc covers drag horizontally and switch the track past dp(70) —
-    // * next to the left, previous to the right (a physical gesture, like the
-    // * tape: not mirrored in RTL). The store is read at every pointerdown,
-    // * so the toggle applies live; off restores the stock cover, which has
-    // * no gesture. The pointer mechanics live in md3PlayerCoverSwipe.ts.
+    const paletteVars = () => {
+      const palette = useCoverColors() ? coverPalette() : undefined;
+      return palette ? paletteToCssVars(palette) : {};
+    };
+
+    // Apply palette CSS vars directly to the popup container so header, backdrop and content share them.
+    createEffect(() => {
+      const container = contentEl?.closest<HTMLElement>('.popup-container');
+      if(!container) return;
+      const vars = paletteVars();
+      const keys = [
+        '--oe-p-surface', '--oe-p-surface-low', '--oe-p-surface-container', '--oe-p-surface-high',
+        '--oe-p-on-surface', '--oe-p-on-surface-variant', '--oe-p-primary', '--oe-p-on-primary',
+        '--oe-p-primary-container', '--oe-p-on-primary-container', '--oe-p-secondary-container', '--oe-p-on-secondary-container'
+      ];
+      for(const key of keys) {
+        const value = vars[key];
+        if(value) container.style.setProperty(key, value);
+        else container.style.removeProperty(key);
+      }
+    });
+
     let coverAnimating = false;
     const clearCoverDrag = () => {
       coverBox.style.transform = '';
@@ -157,8 +329,6 @@ export default function showMd3Player(controller: AppMediaPlaybackController) {
         const outTransform = `translateX(${out}px)` + (coverStyle() === 3 ? '' : ` rotate(${out / COVER_DRAG_ROTATE / 4}deg)`);
         coverBox.animate([current, {transform: outTransform, opacity: '0'}], {duration: COVER_OUT_MS, easing: COVER_EASE_IN}).finished.then(() => {
           switchTrack(release.next);
-          // * Android drops the new cover at the opposite third of the way
-          // * out (rotation reset) and slides it home over 450ms
           coverBox.animate(
             [{transform: `translateX(${-out * 0.35}px)`, opacity: '0'}, {transform: 'none', opacity: '1'}],
             {duration: COVER_IN_MS, easing: COVER_EMPHASIZED}
@@ -171,7 +341,6 @@ export default function showMd3Player(controller: AppMediaPlaybackController) {
           coverAnimating = false;
         });
       } else {
-        // * reduced motion: the slide becomes a crossfade
         coverBox.animate([{...current}, {opacity: '0'}], {duration: COVER_OUT_MS, easing: COVER_EASE_IN}).finished.then(() => {
           switchTrack(release.next);
           coverBox.animate([{opacity: '0'}, {opacity: '1'}], {duration: COVER_IN_MS, easing: COVER_EMPHASIZED}).finished.then(() => {
@@ -190,13 +359,12 @@ export default function showMd3Player(controller: AppMediaPlaybackController) {
       listeners.add(controller)('play', follow);
       listeners.add(controller)('stop', () => context.hide());
       listeners.add(controller)('playbackParams', setParams);
-      // * the gate mirrors Android's onCoverTouch early return: the drag only
-      // * runs for the card and disc covers while the key allows it
+      listeners.add(rootScope)('theme_changed', () => {
+        setIsDark(readIsDark());
+        readCoverImage();
+      });
       attachCoverSwipe(coverBox, {
-        // * slotted playback has no next/previous (the next button is
-        // * disabled for it) — a swipe would run the whole out/in
-        // * choreography around a no-op switch
-        allowed: () => !coverAnimating && framed() && !details().isSlotted && !!exterayondSettings.OEPlayerCoverSwipe,
+        allowed: () => !coverAnimating && panel() === 'none' && framed() && !details().isSlotted && !!exterayondSettings.OEPlayerCoverSwipe,
         onDrag: (dx) => {
           const visual = coverSwipeDragVisual(dx, coverStyle() === 3);
           coverBox.style.transform = visual.transform;
@@ -205,6 +373,43 @@ export default function showMd3Player(controller: AppMediaPlaybackController) {
         onFinish: finishCoverDrag
       });
     });
+
+    const toggleSaveToProfile = () => {
+      const savedManager = managers?.appSavedMusicManager;
+      const docId = details().doc.id;
+      if(!savedManager || savePending() || details().isLocal) return;
+      const next = !savedInProfile();
+      setSavePending(true);
+      setSavedInProfile(next);
+      const promise = next ? savedManager.saveMusic(docId) : savedManager.removeMusic(docId);
+      void promise.then(() => {
+        toastNew({langPackKey: next ? 'Exterayond.Player.SavedToProfile' : 'Exterayond.Player.RemovedFromProfile'});
+      }).catch(() => {
+        setSavedInProfile(!next);
+      }).finally(() => {
+        setSavePending(false);
+      });
+    };
+
+    const cycleSpeed = () => run(() => {
+      const currentRate = params().playbackRate || 1;
+      const idx = SPEEDS.findIndex((s) => Math.abs(s - currentRate) < 0.01);
+      const nextRate = idx < 0 ? 1 : SPEEDS[(idx + 1) % SPEEDS.length];
+      controller.playbackRate = nextRate;
+    });
+
+    const toggleShuffle = () => run(() => {
+      (controller as Partial<Pick<AppMediaPlaybackController, 'toggleShuffle'>>).toggleShuffle?.();
+    });
+
+    const seekToMs = (ms: number) => run(() => {
+      const media = details().media;
+      if(media) {
+        setCurrentTime(media, Math.max(0, ms / 1000));
+        setTime(ms / 1000);
+      }
+    });
+
     const contentClass = () => [
       styles.content,
       coverStyle() && styles[COVER_STYLE_CLASSES[coverStyle() - 1]],
@@ -212,53 +417,81 @@ export default function showMd3Player(controller: AppMediaPlaybackController) {
       playing() && coverStyle() === 3 && exterayondSettings.OEPlayerDiscSpin && styles['is-spinning']
     ].filter(Boolean).join(' ');
 
-    // * Android `PlayerSheet.applyStyle`: sizes and the controls scale as
-    // * custom properties, so the stylesheet keeps the layout ownership
     const styleVars = () => ({
       '--oe-player-cover-size': '' + playerCoverSizeFraction(),
       '--oe-player-cover-radius': exterayondSettings.OEPlayerCoverRadius + 'px',
       '--oe-player-title-size': playerTitleSizes()[0] + 'px',
       '--oe-player-artist-size': playerTitleSizes()[1] + 'px',
       '--oe-player-controls-scale': '' + playerControlsScale(),
-      '--oe-player-spin-duration': DISC_SPIN_DURATION
+      '--oe-player-spin-duration': DISC_SPIN_DURATION,
+      ...paletteVars()
     });
 
     const metadata = () => (
-      <div class={styles.metadata}>
-        <h2 dir="auto">{titles()?.title || i18n('AudioUnknownTitle')}</h2>
-        <p dir="auto">{titles()?.performer || i18n('AudioUnknownArtist')}</p>
+      <div class={styles.titleRow}>
+        <Show when={canLike() && exterayondSettings.OEPlayerTitleAlign === 1}>
+          <div class={styles.titleSpacer} aria-hidden="true" />
+        </Show>
+        <div class={styles.metadata}>
+          <h2 dir="auto">{titles()?.title || i18n('AudioUnknownTitle')}</h2>
+          <p dir="auto">{titles()?.performer || i18n('AudioUnknownArtist')}</p>
+        </div>
+        <Show when={canLike()}>
+          <button
+            type="button"
+            class={styles.likeBtn}
+            classList={{[styles.likeActive]: savedInProfile()}}
+            disabled={savePending()}
+            aria-label={I18n.format(savedInProfile() ? 'Exterayond.Player.RemoveFromProfile' : 'Exterayond.Player.SaveToProfile', true)}
+            aria-pressed={savedInProfile()}
+            onClick={toggleSaveToProfile}
+          >
+            <HeartIcon filled={savedInProfile()} />
+          </button>
+        </Show>
       </div>
     );
 
-    return (
-      <div class={contentClass()} style={styleVars()}>
-        <div
-          class={styles.source}
-          classList={{[styles.hidden]: !exterayondSettings.OEPlayerShowSource}}
-          aria-hidden={!exterayondSettings.OEPlayerShowSource}
-        >
-          <span>{i18n(details().isSavedMusic ? 'Exterayond.Player.FromProfile' : 'Exterayond.Player.FromChat')}</span>
-          <PeerTitleTsx peerId={details().message.peerId} meAsNotes={details().isSavedMusic} />
+    const progressBlock = () => (
+      <div class={styles.timeline} dir="ltr">
+        {progress.container}
+        <div class={styles.times}>
+          <span>{toHHMMSS(time(), true)}</span>
+          <span>{toHHMMSS(details().doc.duration, true)}</span>
         </div>
-        <Show when={titleAbove()}>{metadata()}</Show>
-        <div
-          ref={coverBox}
-          class={styles.cover}
-          classList={{[styles['is-swipeable']]: framed() && exterayondSettings.OEPlayerCoverSwipe}}
-        >
-          <IconTsx icon="music_filled" />
-          <div ref={cover} class={styles.artwork} />
-        </div>
-        <Show when={!titleAbove()}>{metadata()}</Show>
-        <div class={styles.timeline} dir="ltr">
-          {progress.container}
-          <div class={styles.times}><span>{toHHMMSS(time(), true)}</span><span>{toHHMMSS(details().doc.duration, true)}</span></div>
-        </div>
-        <div class={styles.transport} dir="ltr">
-          <Button.Icon icon="previous" aria-label={I18n.format('KeyboardShortcuts.Action.PreviousMedia', true)} onClick={() => run(() => controller.previous())} />
-          <Button.Icon class={styles.play} icon={playing() ? 'pause_filled' : 'play_filled'} aria-label={I18n.format(playing() ? 'Pause' : 'Play', true)} onClick={() => run(() => controller.toggle())} />
-          <Button.Icon icon="next" disabled={details().isSlotted} aria-label={I18n.format('KeyboardShortcuts.Action.NextMedia', true)} onClick={() => run(() => controller.next())} />
-        </div>
+      </div>
+    );
+
+    const controlsBlock = () => (
+      <div class={styles.transport} dir="ltr">
+        <Show when={!details().isSlotted && exterayondSettings.OEPlayerShowModes}>
+          <Button.Icon
+            icon="shuffle"
+            class={params().shuffle ? styles.active : undefined}
+            aria-label={I18n.format('Exterayond.Player.Shuffle', true)}
+            aria-pressed={Boolean(params().shuffle)}
+            onClick={toggleShuffle}
+          />
+        </Show>
+        <Button.Icon
+          class={styles.skipBtn}
+          icon="previous"
+          aria-label={I18n.format('KeyboardShortcuts.Action.PreviousMedia', true)}
+          onClick={() => run(() => controller.previous())}
+        />
+        <Button.Icon
+          class={styles.play}
+          icon={playing() ? 'pause_filled' : 'play_filled'}
+          aria-label={I18n.format(playing() ? 'Pause' : 'Play', true)}
+          onClick={() => run(() => controller.toggle())}
+        />
+        <Button.Icon
+          class={styles.skipBtn}
+          icon="next"
+          disabled={details().isSlotted}
+          aria-label={I18n.format('KeyboardShortcuts.Action.NextMedia', true)}
+          onClick={() => run(() => controller.next())}
+        />
         <Show when={!details().isSlotted && exterayondSettings.OEPlayerShowModes}>
           <Button.Icon
             icon={params().loop ? 'audio_repeat_single' : 'audio_repeat'}
@@ -268,6 +501,165 @@ export default function showMd3Player(controller: AppMediaPlaybackController) {
           />
         </Show>
       </div>
+    );
+
+    const actionsBlock = () => (
+      <Show when={exterayondSettings.OEPlayerShowActions}>
+        <div class={styles.actionsRow}>
+          <button
+            type="button"
+            class={styles.actionPill}
+            aria-label={I18n.format('Exterayond.Player.Speed', true)}
+            onClick={cycleSpeed}
+          >
+            {formatSpeed(params().playbackRate || 1)}
+          </button>
+          <button
+            type="button"
+            class={styles.actionPill}
+            classList={{[styles.actionPillActive]: panel() === 'lyrics'}}
+            aria-pressed={panel() === 'lyrics'}
+            onClick={() => setPanel(panel() === 'lyrics' ? 'none' : 'lyrics')}
+          >
+            <IconTsx icon="message_text" />
+            <span>{i18n('Exterayond.Player.Lyrics')}</span>
+          </button>
+          <button
+            type="button"
+            class={styles.actionPill}
+            classList={{[styles.actionPillActive]: panel() === 'queue'}}
+            aria-pressed={panel() === 'queue'}
+            onClick={() => setPanel(panel() === 'queue' ? 'none' : 'queue')}
+          >
+            <IconTsx icon="list" />
+            <span>{i18n('Exterayond.Player.Queue')}</span>
+          </button>
+        </div>
+      </Show>
+    );
+
+    const showInChat = () => {
+      const current = details();
+      if(current.isLocal || current.isSavedMusic) return;
+      context.hide();
+      void appImManager.setInnerPeer({
+        peerId: current.message.peerId,
+        lastMsgId: current.message.mid
+      });
+    };
+
+    const downloadTrack = () => {
+      const doc = details().doc;
+      setMenuOpen(false);
+      void appDownloadManager.downloadToDisc({media: doc});
+    };
+
+    return (
+      <>
+        <Show when={bgMode() === 1 && coverStyle() !== 2}>
+          <div class={`${styles.backdrop} ${styles.backdropGradient}`} aria-hidden="true" />
+        </Show>
+        <Show when={bgMode() === 2 && coverStyle() !== 2 && coverSrc()}>
+          <div class={styles.backdrop} aria-hidden="true">
+            <img class={styles.backdropImg} src={coverSrc()} alt="" />
+            <div class={styles.backdropScrim} />
+          </div>
+        </Show>
+        <div ref={contentEl} class={contentClass()} style={styleVars()} onClick={() => menuOpen() && setMenuOpen(false)}>
+          <div class={styles.topRow}>
+            <div
+              class={styles.source}
+              classList={{[styles.hidden]: !exterayondSettings.OEPlayerShowSource}}
+              aria-hidden={!exterayondSettings.OEPlayerShowSource}
+            >
+              <span>{i18n(details().isSavedMusic ? 'Exterayond.Player.FromProfile' : 'Exterayond.Player.FromChat')}</span>
+              <PeerTitleTsx peerId={details().message.peerId} meAsNotes={details().isSavedMusic} />
+            </div>
+            <Show when={!details().isLocal}>
+              <div class={styles.headerActions} onClick={(e) => e.stopPropagation()}>
+                <Button.Icon
+                  icon="more"
+                  aria-label="More"
+                  onClick={() => setMenuOpen((open) => !open)}
+                />
+                <Show when={menuOpen()}>
+                  <div class={styles.moreMenu} role="menu">
+                    <Show when={!details().isSavedMusic}>
+                      <button type="button" class={styles.moreMenuItem} role="menuitem" onClick={showInChat}>
+                        <IconTsx icon="forward" />
+                        <span>{i18n('Exterayond.Player.ShowInChat')}</span>
+                      </button>
+                    </Show>
+                    <button type="button" class={styles.moreMenuItem} role="menuitem" onClick={downloadTrack}>
+                      <IconTsx icon="download" />
+                      <span>{i18n('Exterayond.Player.Download')}</span>
+                    </button>
+                    <button type="button" class={styles.moreMenuItem} role="menuitem" onClick={() => { setMenuOpen(false); toggleSaveToProfile(); }}>
+                      <IconTsx icon="savedmessages" />
+                      <span>{i18n(savedInProfile() ? 'Exterayond.Player.RemoveFromProfile' : 'Exterayond.Player.SaveToProfile')}</span>
+                    </button>
+                  </div>
+                </Show>
+              </div>
+            </Show>
+          </div>
+          <Show when={panel() === 'none' && titleAbove()}>{metadata()}</Show>
+          <Show when={panel() === 'lyrics'}>
+            <Md3LyricsPanel
+              state={lyricsState()}
+              lyrics={lyricsData()}
+              timeMs={time() * 1000}
+              onSeek={seekToMs}
+              onOfferAccept={() => {
+                setExterayondSetting('OEPlayerLrclibAllowed', true);
+                loadLyrics(true);
+              }}
+              onRetry={() => loadLyrics(true)}
+            />
+          </Show>
+          <Show when={panel() === 'queue'}>
+            <Md3QueuePanel
+              items={queueItems()}
+              playing={playing()}
+              shuffle={Boolean(params().shuffle)}
+              onToggleShuffle={toggleShuffle}
+              onJump={(peerId, mid) => {
+                run(() => {
+                  (controller as Partial<Pick<AppMediaPlaybackController, 'jumpToQueueItem'>>).jumpToQueueItem?.(peerId, mid);
+                  refreshQueue();
+                });
+              }}
+            />
+          </Show>
+          <div
+            ref={coverBox}
+            class={styles.cover}
+            style={{display: panel() === 'none' ? undefined : 'none'}}
+            classList={{
+              [styles['is-swipeable']]: framed() && exterayondSettings.OEPlayerCoverSwipe,
+              [styles['is-paused-scale']]: framed() && !playing()
+            }}
+          >
+            <Show when={exterayondSettings.OEPlayerCoverExtend && !framed() && coverSrc()}>
+              <img class={styles.coverExtend} src={coverSrc()} alt="" aria-hidden="true" />
+            </Show>
+            <IconTsx icon="music_filled" />
+            <div ref={cover} class={styles.artwork} />
+          </div>
+          <Show when={panel() === 'none' && !titleAbove()}>{metadata()}</Show>
+          <For each={getPlayerBlockOrder()}>
+            {(block) => (
+              <Show when={block === 0} fallback={
+                <Show when={block === 1} fallback={actionsBlock()}>
+                  {controlsBlock()}
+                </Show>
+              }>
+                {progressBlock()}
+              </Show>
+            )}
+          </For>
+        </div>
+      </>
     );
   }
 
