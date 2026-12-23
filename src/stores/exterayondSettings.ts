@@ -133,24 +133,33 @@ export const OE_DEFAULTS = {
   OEPlayerTitleAlign: 0,
   OEPlayerTitleSize: 1,
   OEPlayerTitleAbove: false,
+  OEPlayerOrder: '',
+  OEPlayerShowActions: true,
   OEPlayerShowModes: true,
+  OEPlayerShowLike: true,
   OEPlayerShowSource: true,
   OEPlayerWavy: true,
   OEPlayerControlsSize: 1,
+  OEPlayerColors: 0,
+  OEPlayerBackground: 0,
+  OEPlayerCoverExtend: true,
+  OEPlayerLrclibAllowed: false,
   /**
    * Android `PlayerStyleEditor`'s mini-player rows (`AppearanceConfig.kt`
    * 335–359), consumed by `PlayerMiniView.applyStyle` over the pinned-audio
    * plate. Cover: 0 rounded, 1 round, 2 hidden; shape: 0 rounded (the card's
    * 20px), 1 pill, 2 square (dp(10)); progress: 0 ring, 1 line, 2 none,
-   * 3 border. Android EtgBackup exports none of them. The compact, artist
-   * colors, previous-button and dock-position keys have no web surface and
-   * stay unstored (see the PLAYER-21..30 checklist entries).
+   * 3 border; colors: 0 cover, 1 theme. Android EtgBackup exports none of them.
    */
   OEPlayerMiniCover: 0,
   OEPlayerMiniShape: 0,
   OEPlayerMiniProgress: 0,
+  OEPlayerMiniColors: 1,
+  OEPlayerMiniCompact: false,
   /** Android `OEPlayerMiniArtist` (default true): the plate's artist line. */
   OEPlayerMiniArtist: true,
+  /** Android `OEPlayerMiniPrevious` (default false): the plate's previous-track button. */
+  OEPlayerMiniPrevious: false,
   /** Android `OEPlayerMiniNext` (default true): the plate's next-track button. */
   OEPlayerMiniNext: true,
   /** Android `OEPlayerMiniClose` (default true): the plate's close button. */
@@ -608,9 +617,12 @@ const NUMERIC_RANGES: {[K in NumericKey]: readonly [min: number, max: number]} =
   OEPlayerTitleAlign: [0, 1],
   OEPlayerTitleSize: [0, 2],
   OEPlayerControlsSize: [0, 2],
+  OEPlayerColors: [0, 1],
+  OEPlayerBackground: [0, 2],
   OEPlayerMiniCover: [0, 2],
   OEPlayerMiniShape: [0, 2],
   OEPlayerMiniProgress: [0, 3],
+  OEPlayerMiniColors: [0, 1],
   DoubleTapAction: [0, 12],
   DoubleTapActionOut: [0, 12],
   /** The pill ids are 1..15 (`PillType`); -1 is Android's "none" sentinel. */
@@ -1573,12 +1585,35 @@ export const FORMAT_TOOLTIP_TOGGLE_KEYS = {
   date: 'TextCreateDate'
 } as const satisfies Record<string, ExterayondSettingsKey>;
 
-/**
- * Android `PlayerStyle.miniProgress()`: 0 ring, 1 line, 2 none, 3 border. The
- * web plate's only progress surface is the bottom line (`MediaProgressLine`);
- * the ring and the border draw along shapes the web does not have, so those
- * modes keep the line — only "none" removes it.
- */
+/** Android `PlayerStyle.order()`: 0 progress, 1 controls, 2 actions. */
+export const DEFAULT_PLAYER_BLOCK_ORDER = [0, 1, 2] as const;
+
+export const getPlayerBlockOrder = (raw: string = exterayondSettings.OEPlayerOrder): number[] => {
+  if(!raw) return [...DEFAULT_PLAYER_BLOCK_ORDER];
+  const result: number[] = [];
+  for(const part of raw.split(',')) {
+    const block = Number.parseInt(part.trim(), 10);
+    if(block >= 0 && block <= 2 && !result.includes(block)) {
+      result.push(block);
+    }
+  }
+  for(const block of DEFAULT_PLAYER_BLOCK_ORDER) {
+    if(!result.includes(block)) result.push(block);
+  }
+  return result;
+};
+
+/** Android `PlayerStyle.setOrder()`: stores empty string for default `0,1,2`. */
+export const formatPlayerBlockOrder = (order: number[]): string => {
+  const value = order.join(',');
+  return value === '0,1,2' ? '' : value;
+};
+
+/** Android `PlayerStyle.miniProgress()`: 0 ring, 1 line, 2 none, 3 border. */
+export const getPlayerMiniProgress = (value = exterayondSettings.OEPlayerMiniProgress) =>
+  clampExterayondSetting('OEPlayerMiniProgress', value);
+
+/** Only "none" hides the line until the ring/border surfaces are rendered by the mini player. */
 export const miniProgressLineVisible = (value = exterayondSettings.OEPlayerMiniProgress) =>
   clampExterayondSetting('OEPlayerMiniProgress', value) !== 2;
 
@@ -1696,6 +1731,12 @@ if(typeof document !== 'undefined') {
       classList.toggle('oe-md3-mini-shape-square', getPlayerMiniShape() === 2);
       classList.toggle('oe-md3-mini-cover-round', getPlayerMiniCover() === 1);
       classList.toggle('oe-md3-mini-cover-hidden', getPlayerMiniCover() === 2);
+      classList.toggle('oe-md3-mini-compact', exterayondSettings.OEPlayerMiniCompact);
+      classList.toggle('oe-md3-mini-colors-cover', exterayondSettings.OEPlayerMiniColors === 0);
+      classList.toggle('oe-md3-mini-progress-ring', getPlayerMiniProgress() === 0);
+      classList.toggle('oe-md3-mini-progress-line', getPlayerMiniProgress() === 1);
+      classList.toggle('oe-md3-mini-progress-none', getPlayerMiniProgress() === 2);
+      classList.toggle('oe-md3-mini-progress-border', getPlayerMiniProgress() === 3);
       classList.toggle('oe-md3-dialogs', exterayondSettings.OEAppearanceMd3Dialogs);
       classList.toggle('oe-no-reply-colors', !exterayondSettings.OEChatsReplyColors);
       classList.toggle('oe-no-reply-emoji', !exterayondSettings.OEChatsReplyEmoji);
