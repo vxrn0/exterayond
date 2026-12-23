@@ -19,6 +19,8 @@ import {
   OE_PLAYER_COVER_SIZE_MAX,
   OE_PLAYER_COVER_SIZE_MIN,
   exterayondSettings,
+  formatPlayerBlockOrder,
+  getPlayerBlockOrder,
   getPlayerCoverStyle,
   getMd3StyleCount,
   getMd3StyleTotal,
@@ -394,6 +396,39 @@ const ExterayondAppearance = () => {
             <Row.Title>{i18n('Exterayond.Player.Cover.Swipe')}</Row.Title>
           </Row>
         )}
+        {!framedCover() && (
+          <Row>
+            <Row.CheckboxFieldToggle>
+              <CheckboxFieldTsx
+                toggle
+                checked={exterayondSettings.OEPlayerCoverExtend}
+                onChange={(value) => setExterayondSetting('OEPlayerCoverExtend', value)}
+              />
+            </Row.CheckboxFieldToggle>
+            <Row.Title>{i18n('Exterayond.Player.Cover.Extend')}</Row.Title>
+          </Row>
+        )}
+        <ExterayondSelectRow
+          title="Exterayond.Player.Colors"
+          value={exterayondSettings.OEPlayerColors}
+          options={[
+            {value: 0, label: 'Exterayond.Player.Colors.Cover'},
+            {value: 1, label: 'Exterayond.Player.Colors.Theme'}
+          ]}
+          onChange={(value) => setExterayondSetting('OEPlayerColors', value)}
+        />
+        {coverStyle() !== 2 && (
+          <ExterayondSelectRow
+            title="Exterayond.Player.Background"
+            value={exterayondSettings.OEPlayerBackground}
+            options={[
+              {value: 0, label: 'Exterayond.Player.Background.Solid'},
+              {value: 1, label: 'Exterayond.Player.Background.Gradient'},
+              {value: 2, label: 'Exterayond.Player.Background.Blur'}
+            ]}
+            onChange={(value) => setExterayondSetting('OEPlayerBackground', value)}
+          />
+        )}
       </Section>
       <Section name="Exterayond.Player.Title">
         <ExterayondSelectRow
@@ -438,6 +473,36 @@ const ExterayondAppearance = () => {
         </Row>
       </Section>
       <Section name="Exterayond.Player.Layout" caption="Exterayond.Player.LayoutInfo">
+        <ExterayondSelectRow
+          title="Exterayond.Player.Order"
+          value={formatPlayerBlockOrder(getPlayerBlockOrder(exterayondSettings.OEPlayerOrder))}
+          options={[
+            {value: '', label: 'Exterayond.Player.Block.Progress'},
+            {value: '1,0,2', label: 'Exterayond.Player.Block.Controls'},
+            {value: '2,0,1', label: 'Exterayond.Player.Block.Actions'}
+          ]}
+          onChange={(value) => setExterayondSetting('OEPlayerOrder', value)}
+        />
+        <Row>
+          <Row.CheckboxFieldToggle>
+            <CheckboxFieldTsx
+              toggle
+              checked={exterayondSettings.OEPlayerShowActions}
+              onChange={(value) => setExterayondSetting('OEPlayerShowActions', value)}
+            />
+          </Row.CheckboxFieldToggle>
+          <Row.Title>{i18n('Exterayond.Player.ShowActions')}</Row.Title>
+        </Row>
+        <Row>
+          <Row.CheckboxFieldToggle>
+            <CheckboxFieldTsx
+              toggle
+              checked={exterayondSettings.OEPlayerShowLike}
+              onChange={(value) => setExterayondSetting('OEPlayerShowLike', value)}
+            />
+          </Row.CheckboxFieldToggle>
+          <Row.Title>{i18n('Exterayond.Player.ShowLike')}</Row.Title>
+        </Row>
         <Row>
           <Row.CheckboxFieldToggle>
             <CheckboxFieldTsx
@@ -457,6 +522,17 @@ const ExterayondAppearance = () => {
             />
           </Row.CheckboxFieldToggle>
           <Row.Title>{i18n('Exterayond.Player.ShowWave')}</Row.Title>
+        </Row>
+        <Row>
+          <Row.CheckboxFieldToggle>
+            <CheckboxFieldTsx
+              toggle
+              checked={exterayondSettings.OEPlayerLrclibAllowed}
+              onChange={(value) => setExterayondSetting('OEPlayerLrclibAllowed', value)}
+            />
+          </Row.CheckboxFieldToggle>
+          <Row.Title>{i18n('Exterayond.Player.Lyrics.AllowOnline')}</Row.Title>
+          <Row.Subtitle>{i18n('Exterayond.Player.Lyrics.AllowOnlineInfo')}</Row.Subtitle>
         </Row>
         <ExterayondSelectRow
           title="Exterayond.Player.ControlsSize"
@@ -505,6 +581,25 @@ const ExterayondAppearance = () => {
           ]}
           onChange={(value) => setExterayondSetting('OEPlayerMiniProgress', value)}
         />
+        <ExterayondSelectRow
+          title="Exterayond.Player.Mini.Colors"
+          value={exterayondSettings.OEPlayerMiniColors}
+          options={[
+            {value: 0, label: 'Exterayond.Player.Colors.Cover'},
+            {value: 1, label: 'Exterayond.Player.Colors.Theme'}
+          ]}
+          onChange={(value) => setExterayondSetting('OEPlayerMiniColors', value)}
+        />
+        <Row>
+          <Row.CheckboxFieldToggle>
+            <CheckboxFieldTsx
+              toggle
+              checked={exterayondSettings.OEPlayerMiniCompact}
+              onChange={(value) => setExterayondSetting('OEPlayerMiniCompact', value)}
+            />
+          </Row.CheckboxFieldToggle>
+          <Row.Title>{i18n('Exterayond.Player.Mini.Compact')}</Row.Title>
+        </Row>
         <Row>
           <Row.CheckboxFieldToggle>
             <CheckboxFieldTsx
@@ -514,6 +609,16 @@ const ExterayondAppearance = () => {
             />
           </Row.CheckboxFieldToggle>
           <Row.Title>{i18n('Exterayond.Player.Mini.Artist')}</Row.Title>
+        </Row>
+        <Row>
+          <Row.CheckboxFieldToggle>
+            <CheckboxFieldTsx
+              toggle
+              checked={exterayondSettings.OEPlayerMiniPrevious}
+              onChange={(value) => setExterayondSetting('OEPlayerMiniPrevious', value)}
+            />
+          </Row.CheckboxFieldToggle>
+          <Row.Title>{i18n('Exterayond.Player.Mini.Previous')}</Row.Title>
         </Row>
         <Row>
           <Row.CheckboxFieldToggle>

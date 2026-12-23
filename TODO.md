@@ -38,7 +38,7 @@ Wired and unit-tested in `main`; pending live account or desktop visual sign-off
 - [ ] **`.extera` Backup Export/Import (`OTHER-01`):** `.extera` JSON validation & key mapping (`src/lib/exteraBackup/etgBackup.ts`).
 - [ ] **URL Tracking Stripper (`CHAT-37`):** click-through verification on tracking URLs.
 - [ ] **MD3 Chrome Visual Review (`LOOK-18..23`):** loading indicators, sliders, switches, chat header, navigation, list items.
-- [ ] **MD3 Full & Mini Player (`PLAYER-01..06, 08..10, 12, 15..17, 20, 22..24, 27, 29, 30`):** desktop visual review & partial modes.
+- [ ] **MD3 Full & Mini Player (`PLAYER-01..30`, `LYRICS-01..03`):** implemented end-to-end (dynamic artwork palette, solid/gradient/blur backgrounds, cover extend, pause scale, block order, save-to-profile heart button, shuffle/speed/more actions, inline Lyrics with `.lrc` parser + opt-in LRCLIB, inline Queue with equalizer & jump, mini-player SVG ring/border progress, compact height, previous toggle, cover tint); pending desktop visual sign-off.
 - [ ] **Pill Stack Ordering & Scroll (`PILLS-02..04`):** drag reorder & wheel/key scroll check once >1 pill is registered.
 - [ ] **Formatting Context Menu (`MENU-06`):** 8/13 `textStyle` options wired.
 
@@ -66,7 +66,7 @@ Wired and unit-tested in `main`; pending live account or desktop visual sign-off
 - [ ] **`PILLS-05, 10, 11` — Weather, DC Ping & Currency/Crypto Rate Pills:** explicit source selection + manager-level transport ping primitive.
 
 ### Tier 3 — Large Subsystems
-- [ ] **Music Player Completion & Lyrics (`PLAYER-07, 11, 13, 18, 19`, `LYRICS-01..03`):** cover extension, profile music button, block order, artwork palette, background modes, queue UI, `.lrc` tags, LRCLIB search.
+- [x] **Music Player Completion & Lyrics (`PLAYER-07, 11, 13, 18, 19`, `LYRICS-01..03`):** cover extension, profile music button, block order, artwork palette, background modes, queue UI, `.lrc` tags, opt-in LRCLIB search (see Section 2 for visual sign-off).
 - [ ] **Custom Emoji Fonts & Packs (`EMOJI-02..04`):** custom emoji `.ttf` font loading, downloadable catalog, pack switcher.
 - [ ] **Built-in AI Assistant (`AI-01..13`):** under review (custom OpenAI-compatible provider, editor/summary replacement, plugin security summaries).
 - [ ] **Plugins & Elyx Compatibility (`PLUGINS` — PINNED LAST):** complete plugin settings UI, manager polish, and safe browser runtime extensions on `src/plugins/runtime.ts`. Always scheduled **after** core client features.
