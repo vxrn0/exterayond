@@ -29,7 +29,9 @@ import documentFragmentToNodes from '@helpers/dom/documentFragmentToNodes';
 import classNames from '@helpers/string/classNames';
 import {setDirection} from '@helpers/dom/setInnerHTML';
 import {hotReloadGuard} from '@lib/solidjs/hotReloadGuardProvider';
-import {exterayondSettings, getPlayerMiniCover, miniProgressLineVisible} from '@stores/exterayondSettings';
+import {exterayondSettings, getPlayerMiniCover, getPlayerMiniProgress, miniProgressLineVisible} from '@stores/exterayondSettings';
+import {extractPaletteFromImage} from '@components/popups/md3PlayerColors';
+import themeController from '@helpers/themeController';
 import wrapPhoto from '@components/wrappers/photo';
 import {IconTsx} from '@components/iconTsx';
 import {getMiddleware} from '@helpers/middleware';
@@ -67,11 +69,36 @@ export default function createChatAudio(
   const [playing, setPlaying] = createSignal(false);
   const [isMusic, setIsMusic] = createSignal(false);
   const [musicDoc, setMusicDoc] = createSignal<MyDocument>();
+  const [progressFraction, setProgressFraction] = createSignal(0);
+  const [miniPalette, setMiniPalette] = createSignal<{primary: string, container: string, onSurface: string}>();
+
+  const applyMiniCoverPalette = (cover: HTMLDivElement) => {
+    const img = cover?.querySelector<HTMLImageElement>('img');
+    if(!img) {
+      setMiniPalette(undefined);
+      return;
+    }
+    const read = () => {
+      let dark = true;
+      try { dark = themeController.isNight(); } catch{}
+      const palette = extractPaletteFromImage(img, dark);
+      if(palette) {
+        setMiniPalette({
+          primary: palette.primary,
+          container: palette.primaryContainer,
+          onSurface: palette.onSurface
+        });
+      }
+    };
+    if(img.complete && img.naturalWidth > 0) read();
+    else img.addEventListener('load', read, {once: true});
+  };
 
   const MusicCover = () => {
     let cover: HTMLDivElement;
     createEffect(() => {
       const doc = musicDoc();
+      setMiniPalette(undefined);
       if(!exterayondSettings.OEAppearanceMd3MiniPlayer || !doc?.thumbs?.length) return;
       // * PLAYER-22: a hidden cover has no box to render into — the artwork
       // * is not fetched for it (Android's mini view binds no artwork for its
@@ -83,7 +110,7 @@ export default function createChatAudio(
       void wrapPhoto({
         photo: doc, message: null, container: cover, boxWidth: 36, boxHeight: 36,
         withoutPreloader: true, middleware: middleware.get(), managers: boundManagers
-      }).catch(() => {});
+      }).then(() => applyMiniCoverPalette(cover)).catch(() => {});
       onCleanup(() => {
         middleware.destroy();
         cover.replaceChildren();
@@ -142,7 +169,10 @@ export default function createChatAudio(
   const progressLine = new MediaProgressLine({
     withTransition: true,
     useTransform: true,
-    onTimeUpdate: (t) => setTimeText(toHHMMSS(t, true))
+    onTimeUpdate: (t) => {
+      setTimeText(toHHMMSS(t, true));
+      setProgressFraction(duration > 0 ? Math.max(0, Math.min(1, t / duration)) : 0);
+    }
   });
   progressLine.container.classList.add('pinned-audio-progress');
 
@@ -176,6 +206,19 @@ export default function createChatAudio(
               aria-label={I18n.format(playing() ? 'Pause' : 'Play', true)}
               onClick={(e) => { cancelEvent(e); appMediaPlaybackController.toggle(); }}
             >
+              <Show when={isMusic() && exterayondSettings.OEAppearanceMd3MiniPlayer && getPlayerMiniProgress() === 0}>
+                <svg class="pinned-audio-ring" viewBox="0 0 36 36" aria-hidden="true">
+                  <circle class="pinned-audio-ring-track" cx="18" cy="18" r="16" />
+                  <circle
+                    class="pinned-audio-ring-fill"
+                    cx="18"
+                    cy="18"
+                    r="16"
+                    stroke-dasharray={`${2 * Math.PI * 16}`}
+                    stroke-dashoffset={`${2 * Math.PI * 16 * (1 - progressFraction())}`}
+                  />
+                </svg>
+              </Show>
               <div class="pinned-audio-play-icon" ref={playIconContainer} />
             </Button>
             <Button
@@ -239,8 +282,26 @@ export default function createChatAudio(
   // plate is created imperatively, outside any Solid root — these effects get
   // their own and the dispose rides the plate's destroy.
   const disposeMiniToggles = createRoot((dispose) => {
+    createEffect(() => prevEl.classList.toggle('hide', isMusic() && exterayondSettings.OEAppearanceMd3MiniPlayer && !exterayondSettings.OEPlayerMiniPrevious));
     createEffect(() => nextEl.classList.toggle('hide', !exterayondSettings.OEPlayerMiniNext));
     createEffect(() => closeEl.classList.toggle('hide', !exterayondSettings.OEPlayerMiniClose));
+    createEffect(() => {
+      plate.container.style.setProperty('--oe-mini-progress', `${Math.round(progressFraction() * 1000) / 10}%`);
+    });
+    createEffect(() => {
+      const palette = isMusic() && exterayondSettings.OEAppearanceMd3MiniPlayer && exterayondSettings.OEPlayerMiniColors === 0
+        ? miniPalette()
+        : undefined;
+      if(palette) {
+        plate.container.style.setProperty('--oe-mini-primary', palette.primary);
+        plate.container.style.setProperty('--oe-mini-container', palette.container);
+        plate.container.style.setProperty('--oe-mini-on-surface', palette.onSurface);
+      } else {
+        plate.container.style.removeProperty('--oe-mini-primary');
+        plate.container.style.removeProperty('--oe-mini-container');
+        plate.container.style.removeProperty('--oe-mini-on-surface');
+      }
+    });
     return dispose;
   });
 

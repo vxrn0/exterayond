@@ -362,14 +362,14 @@ describe('exterayond settings store', () => {
     expect(exterayondSettings.OEPlayerMiniNext).toBe(true);
     expect(exterayondSettings.OEPlayerMiniClose).toBe(true);
 
-    // * PlayerStyle.miniProgress: 0 ring, 1 line, 2 none, 3 border — the web
-    // * keeps its line for the ring and the border (no such surface) and
-    // * drops it only for "none"
-    expect(miniProgressLineVisible(0)).toBe(true);
+    // * PlayerStyle.miniProgress: 0 ring, 1 line, 2 none, 3 border — only
+    // * mode 1 (line) renders the bottom MediaProgressLine; 0 draws the ring,
+    // * 3 draws the border fill, and 2 renders nothing
+    expect(miniProgressLineVisible(0)).toBe(false);
     expect(miniProgressLineVisible(1)).toBe(true);
     expect(miniProgressLineVisible(2)).toBe(false);
-    expect(miniProgressLineVisible(3)).toBe(true);
-    expect(miniProgressLineVisible(9)).toBe(true);
+    expect(miniProgressLineVisible(3)).toBe(false);
+    expect(miniProgressLineVisible(9)).toBe(false);
     expect(getPlayerMiniCover(1)).toBe(1);
     expect(getPlayerMiniCover(5)).toBe(2);
     expect(getPlayerMiniShape(2)).toBe(2);

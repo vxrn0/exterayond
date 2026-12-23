@@ -6,7 +6,8 @@
 
 :root.oe-md3-mini-player .pinned-audio.is-music {
   border-radius: 20px;
-  background-color: color-mix(in srgb, var(--primary-color) 12%, var(--surface-color));
+  background-color: var(--oe-mini-container, color-mix(in srgb, var(--primary-color) 12%, var(--surface-color)));
+  color: var(--oe-mini-on-surface, inherit);
   box-shadow: none;
 
   .pinned-audio-cover {
@@ -17,8 +18,8 @@
     height: 36px;
     overflow: hidden;
     border-radius: 10px;
-    color: var(--primary-color);
-    background: color-mix(in srgb, var(--primary-color) 16%, var(--surface-color));
+    color: var(--oe-mini-primary, var(--primary-color));
+    background: color-mix(in srgb, var(--oe-mini-primary, var(--primary-color)) 16%, var(--surface-color));
   }
 
   .pinned-audio-artwork {
@@ -33,16 +34,62 @@
   }
 
   .pinned-audio-ico {
+    position: relative;
     border-radius: 16px;
-    background-color: var(--primary-color);
+    background-color: var(--oe-mini-primary, var(--primary-color));
     color: var(--white);
+  }
+
+  .pinned-audio-ring {
+    position: absolute;
+    inset: -2px;
+    width: calc(100% + 4px);
+    height: calc(100% + 4px);
+    transform: rotate(-90deg);
+    pointer-events: none;
+  }
+
+  .pinned-audio-ring-track,
+  .pinned-audio-ring-fill {
+    fill: none;
+    stroke-width: 2.5px;
+  }
+
+  .pinned-audio-ring-track {
+    stroke: color-mix(in srgb, var(--oe-mini-primary, var(--primary-color)) 24%, transparent);
+  }
+
+  .pinned-audio-ring-fill {
+    stroke: var(--oe-mini-primary, var(--primary-color));
+    stroke-linecap: round;
+    transition: stroke-dashoffset 120ms linear;
   }
 
   .pinned-audio-progress {
     --height: 4px;
+    --color: var(--oe-mini-primary, var(--primary-color));
     margin-inline: 24px;
     border-radius: 4px;
   }
+}
+
+:root.oe-md3-mini-player.oe-md3-mini-compact .pinned-audio.is-music {
+  --container-height: 2.5rem;
+  min-height: 40px;
+
+  .pinned-audio-cover {
+    flex-basis: 30px;
+    height: 30px;
+  }
+}
+
+:root.oe-md3-mini-player.oe-md3-mini-progress-border .pinned-audio.is-music {
+  background-image: linear-gradient(
+    to right,
+    color-mix(in srgb, var(--oe-mini-primary, var(--primary-color)) 20%, transparent) var(--oe-mini-progress, 0%),
+    transparent var(--oe-mini-progress, 0%)
+  );
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--oe-mini-primary, var(--primary-color)) 32%, transparent);
 }
 
 // * PLAYER-23/22 (Android `PlayerStyle.miniShape`/`miniCover`, read by

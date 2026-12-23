@@ -1613,9 +1613,9 @@ export const formatPlayerBlockOrder = (order: number[]): string => {
 export const getPlayerMiniProgress = (value = exterayondSettings.OEPlayerMiniProgress) =>
   clampExterayondSetting('OEPlayerMiniProgress', value);
 
-/** Only "none" hides the line until the ring/border surfaces are rendered by the mini player. */
+/** Only the line mode (1) renders the bottom MediaProgressLine (0 ring, 2 none, 3 border). */
 export const miniProgressLineVisible = (value = exterayondSettings.OEPlayerMiniProgress) =>
-  clampExterayondSetting('OEPlayerMiniProgress', value) !== 2;
+  clampExterayondSetting('OEPlayerMiniProgress', value) === 1;
 
 if(typeof document !== 'undefined') {
   // * one effect owns the custom properties and the root classes: every

@@ -187,7 +187,7 @@ describe('the mini-player gates over the pinned-audio plate', () => {
     resetExterayondSettings();
   });
 
-  test('the stock plate: artist, next, close and the progress line all show', () => {
+  test('the stock plate: artist, next, close and ring progress show', () => {
     controllerMock.emit('play', musicDetails());
 
     expect(document.querySelector('.pinned-audio.is-music')).toBeTruthy();
@@ -195,7 +195,8 @@ describe('the mini-player gates over the pinned-audio plate', () => {
     expect(subtitle().textContent).toContain('•');
     expect(nextButton().classList.contains('hide')).toBe(false);
     expect(closeButton().classList.contains('hide')).toBe(false);
-    expect(progressWrapper()).toBeTruthy();
+    expect(document.querySelector('.pinned-audio-ring')).toBeTruthy();
+    expect(progressWrapper()).toBeNull();
   });
 
   test('PLAYER-27: the artist leaves the subtitle, the time stays, the voice date is not an artist', () => {
@@ -232,17 +233,29 @@ describe('the mini-player gates over the pinned-audio plate', () => {
     expect(closeButton().classList.contains('hide')).toBe(false);
   });
 
-  test('PLAYER-24: only the "none" progress mode removes the line', () => {
+  test('PLAYER-24: each progress mode renders its own surface', () => {
     controllerMock.emit('play', musicDetails());
 
-    setExterayondSetting('OEPlayerMiniProgress', 2);
+    // * 0 ring
+    setExterayondSetting('OEPlayerMiniProgress', 0);
+    expect(document.querySelector('.pinned-audio-ring')).toBeTruthy();
     expect(progressWrapper()).toBeNull();
 
-    // * the ring and the border have no web surface: the line stays
-    setExterayondSetting('OEPlayerMiniProgress', 0);
+    // * 1 line
+    setExterayondSetting('OEPlayerMiniProgress', 1);
+    expect(document.querySelector('.pinned-audio-ring')).toBeNull();
     expect(progressWrapper()).toBeTruthy();
+
+    // * 2 none
+    setExterayondSetting('OEPlayerMiniProgress', 2);
+    expect(document.querySelector('.pinned-audio-ring')).toBeNull();
+    expect(progressWrapper()).toBeNull();
+
+    // * 3 border
     setExterayondSetting('OEPlayerMiniProgress', 3);
-    expect(progressWrapper()).toBeTruthy();
+    expect(document.querySelector('.pinned-audio-ring')).toBeNull();
+    expect(progressWrapper()).toBeNull();
+    expect(document.documentElement.classList.contains('oe-md3-mini-progress-border')).toBe(true);
 
     setExterayondSetting('OEPlayerMiniProgress', 0);
   });
