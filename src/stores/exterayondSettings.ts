@@ -612,7 +612,14 @@ export const OE_DEFAULTS = {
   /**
    * Desktop / Web-exclusive (`DW-05`): keyboard-first Command Palette (`Ctrl+K` / `Cmd+K`).
    */
-  OEDesktopCommandPalette: true
+  OEDesktopCommandPalette: true,
+  /**
+   * Desktop / Web-exclusive (`DW-11`): Document Picture-in-Picture polish
+   * (auto-return toggle and persisted popout dimensions).
+   */
+  OEDesktopPipAutoReturn: true,
+  OEDesktopPipWidth: 430,
+  OEDesktopPipHeight: 760
 } as const;
 
 export type ExterayondSettingsKey = keyof typeof OE_DEFAULTS;
@@ -668,7 +675,10 @@ const NUMERIC_RANGES: {[K in NumericKey]: readonly [min: number, max: number]} =
   /** Desktop / Web-exclusive (`DW-09`): max chat column width in px. */
   OEDesktopChatColumnWidth: [600, 1600],
   /** Desktop / Web-exclusive (`DW-12`): idle auto-lock minutes (0 = off). */
-  OEDesktopBossKeyIdleMinutes: [0, 30]
+  OEDesktopBossKeyIdleMinutes: [0, 30],
+  /** Desktop / Web-exclusive (`DW-11`): Document PiP dimensions. */
+  OEDesktopPipWidth: [320, 900],
+  OEDesktopPipHeight: [400, 1200]
 };
 
 /** A value of the wrong type or out of range falls back like an untrusted import. */

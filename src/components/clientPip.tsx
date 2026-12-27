@@ -12,6 +12,8 @@ import {delegateEvents, render} from 'solid-js/web';
 import {MOUNT_CLASS_TO} from '@config/debug';
 import {logger} from '@lib/logger';
 import ClientPipPlaceholder from '@components/clientPipPlaceholder';
+import {exterayondSettings, setExterayondSetting} from '@stores/exterayondSettings';
+import clamp from '@helpers/number/clamp';
 
 const log = logger('CLIENT-PIP');
 
@@ -188,8 +190,10 @@ export default async function openClientPip(): Promise<void> {
   }
 
   let pipWindow: Window;
+  const width = clamp(exterayondSettings.OEDesktopPipWidth || PIP_WIDTH, 320, 900);
+  const height = clamp(exterayondSettings.OEDesktopPipHeight || PIP_HEIGHT, 400, 1200);
   try {
-    pipWindow = await window.documentPictureInPicture!.requestWindow({width: PIP_WIDTH, height: PIP_HEIGHT});
+    pipWindow = await window.documentPictureInPicture!.requestWindow({width, height});
   } catch(err) {
     log.error('requestWindow failed', err);
     return;
@@ -211,16 +215,35 @@ export default async function openClientPip(): Promise<void> {
 
   let leftTab = false;
   const onVisibility = () => {
+    if(!exterayondSettings.OEDesktopPipAutoReturn) return;
     if(document.visibilityState === 'hidden') leftTab = true;
     else if(leftTab) closePip();
   };
 
+  let resizeTimer: ReturnType<typeof setTimeout> | undefined;
+  const onResize = () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => {
+      try {
+        const w = clamp(Math.round(pipWindow.innerWidth), 320, 900);
+        const h = clamp(Math.round(pipWindow.innerHeight), 400, 1200);
+        if(w >= 320 && h >= 400) {
+          setExterayondSetting('OEDesktopPipWidth', w);
+          setExterayondSetting('OEDesktopPipHeight', h);
+        }
+      } catch{}
+    }, 250);
+  };
+
   state.cleanup = () => {
+    clearTimeout(resizeTimer);
     document.removeEventListener('visibilitychange', onVisibility);
+    pipWindow.removeEventListener('resize', onResize);
     pipWindow.removeEventListener('pagehide', closePip);
   };
 
   document.addEventListener('visibilitychange', onVisibility);
+  pipWindow.addEventListener('resize', onResize);
   // Dismissing via the OS chrome fires `pagehide`, not our close().
   pipWindow.addEventListener('pagehide', closePip);
 }
