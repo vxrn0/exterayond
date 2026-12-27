@@ -588,7 +588,12 @@ export const OE_DEFAULTS = {
    */
   OEDesktopChatColumnWidth: 696,
   OEDesktopChatColumnFullWidth: false,
-  OEDesktopCompactDensity: false
+  OEDesktopCompactDensity: false,
+  /**
+   * Desktop / Web-exclusive (`DW-08`): enable custom `user.css` injection.
+   * CSS source lives in localStorage key `exterayond_user_css`.
+   */
+  OEDesktopUserCssEnabled: false
 } as const;
 
 export type ExterayondSettingsKey = keyof typeof OE_DEFAULTS;
