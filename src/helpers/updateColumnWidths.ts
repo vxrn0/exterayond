@@ -308,7 +308,10 @@ export default function updateColumnWidths(): void {
   // layout, so resizing either column (or collapsing the left, or toggling
   // the folders panel) immediately re-evaluates the floats decision.
   const foldersOffset = foldersSidebarShown ? FOLDERS_SIDEBAR_OFFSET : 0;
-  const rightColumnFits = foldersOffset + leftColumnSpace + rightWidth + CHAT_WIDTH_MAX + PAGE_CHATS_PADDING * 4;
+  const fullWidthChat = exterayondSettings.OEDesktopChatColumnFullWidth === true;
+  const configuredChatMax = clamp(exterayondSettings.OEDesktopChatColumnWidth || CHAT_WIDTH_MAX, 600, 1600);
+  const effectiveChatMax = fullWidthChat ? Number.MAX_SAFE_INTEGER : configuredChatMax;
+  const rightColumnFits = foldersOffset + leftColumnSpace + rightWidth + (fullWidthChat ? CHAT_WIDTH_MAX : Math.min(configuredChatMax, CHAT_WIDTH_MAX)) + PAGE_CHATS_PADDING * 4;
   // Handheld is a slider — the right column overlays the chat, so it
   // always floats. Without this body.right-column-floats stays off and the
   // `.bubbles-inner { width: calc(100% - var(--right-column-width) ...) }`
@@ -336,7 +339,7 @@ export default function updateColumnWidths(): void {
   const chatAvailableWidth = (isMobile || (isFloatingLeft && !attachedSidebar)) ?
     middleWidth :
     availableWidth - foldersOffset - leftColumnSpace - PAGE_CHATS_PADDING * 3;
-  const chatWidth = isMobile ? vw : Math.min(chatAvailableWidth, CHAT_WIDTH_MAX);
+  const chatWidth = isMobile ? vw : Math.max(0, Math.min(chatAvailableWidth, effectiveChatMax));
   // Viewport threshold at which the right column can dock at default size
   // without overlapping a CHAT_WIDTH_MAX chat. Exposed for any caller that
   // wants to read the same number JS uses for `body.right-column-floats`.
@@ -412,7 +415,13 @@ export function installColumnWidthsUpdater(): void {
   // * G-3: the attached-sidebar toggle reshapes the chat's space (the visual
   // * width replaces the layout one in the space math)
   rootScope.addEventListener('exterayond_settings_updated', ({key}) => {
-    if(key === 'OEAppearanceAttachedSidebar') updateColumnWidths();
+    if(
+      key === 'OEAppearanceAttachedSidebar' ||
+      key === 'OEDesktopChatColumnWidth' ||
+      key === 'OEDesktopChatColumnFullWidth'
+    ) {
+      updateColumnWidths();
+    }
   });
   updateColumnWidths();
 }

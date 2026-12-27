@@ -581,7 +581,14 @@ export const OE_DEFAULTS = {
   TranslucentDeletedMessages: true,
   UseDeletedIcon: true,
   CustomDeletedMark: '',
-  DeletedMarkColor: 0
+  DeletedMarkColor: 0,
+  /**
+   * Desktop / Web-exclusive (`DW-09`): compact desktop density and configurable
+   * message column max width (`696` matches stock `CHAT_WIDTH_MAX`).
+   */
+  OEDesktopChatColumnWidth: 696,
+  OEDesktopChatColumnFullWidth: false,
+  OEDesktopCompactDensity: false
 } as const;
 
 export type ExterayondSettingsKey = keyof typeof OE_DEFAULTS;
@@ -633,7 +640,9 @@ const NUMERIC_RANGES: {[K in NumericKey]: readonly [min: number, max: number]} =
   DeletedMarkColor: [0, 0xffffff],
   /** Android `NaConfig.saveDeletedExceptionsMode` / `saveEditedExceptionsMode` (0 = exclude, 1 = include only). */
   SaveDeletedExceptionsMode: [0, 1],
-  SaveEditedExceptionsMode: [0, 1]
+  SaveEditedExceptionsMode: [0, 1],
+  /** Desktop / Web-exclusive (`DW-09`): max chat column width in px. */
+  OEDesktopChatColumnWidth: [600, 1600]
 };
 
 /** A value of the wrong type or out of range falls back like an untrusted import. */
@@ -1756,6 +1765,7 @@ if(typeof document !== 'undefined') {
       classList.toggle('oe-ayu-translucent-deleted', exterayondSettings.TranslucentDeletedMessages);
       classList.toggle('oe-ayu-deleted-icon', exterayondSettings.UseDeletedIcon);
       classList.toggle('oe-show-online-status', exterayondSettings.ShowOnlineStatus);
+      classList.toggle('oe-desktop-compact-density', exterayondSettings.OEDesktopCompactDensity);
       if(exterayondSettings.DeletedMarkColor) {
         style.setProperty('--oe-ayu-deleted-color', '#' + ((exterayondSettings.DeletedMarkColor >>> 0) & 0xffffff).toString(16).padStart(6, '0'));
       } else {

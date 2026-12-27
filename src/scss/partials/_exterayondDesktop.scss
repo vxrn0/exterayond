@@ -1,0 +1,79 @@
+// Desktop / Web-exclusive (`DW-09`): compact desktop density.
+// Strictly scoped to `:root.oe-desktop-compact-density` so off = stock byte-for-byte.
+
+:root.oe-desktop-compact-density {
+  --row-height: 40px;
+
+  .chatlist-chat {
+    padding-top: 4px;
+    padding-bottom: 4px;
+    min-height: 50px;
+
+    .avatar-54,
+    .dialog-avatar {
+      width: 42px;
+      height: 42px;
+      font-size: 0.9375rem;
+    }
+
+    .row-row {
+      line-height: 1.25;
+    }
+
+    .row-subtitle {
+      margin-top: 1px;
+    }
+  }
+
+  .sidebar-header {
+    height: 48px;
+    min-height: 48px;
+  }
+
+  .topbar {
+    min-height: 48px;
+    padding-top: 4px;
+    padding-bottom: 4px;
+  }
+
+  .bubbles-group {
+    margin-bottom: 3px;
+  }
+
+  .bubble-content {
+    padding-top: 4px;
+    padding-bottom: 4px;
+  }
+
+  .bubble-content-wrapper {
+    .message {
+      line-height: 1.3;
+    }
+  }
+
+  .bubbles-date-group .sticky_sentinel {
+    height: 1px;
+  }
+
+  .bubble.service {
+    margin-top: 4px;
+    margin-bottom: 4px;
+  }
+
+  .chat-input {
+    padding-bottom: 6px;
+  }
+
+  .chat-input-main {
+    min-height: 42px;
+  }
+
+  .rows-wrapper-row,
+  .row {
+    min-height: 40px;
+  }
+
+  .sidebar-left-section {
+    margin-bottom: 6px;
+  }
+}
