@@ -7,6 +7,16 @@ import {useExterayondSettings} from '@stores/exterayondSettings';
 import {isArchiveHidden, setArchiveHidden} from '@stores/exterayondPreferences';
 import {InputFieldTsx} from '@components/inputFieldTsx';
 import {Show} from 'solid-js';
+import {
+  clearBossLockPin,
+  hasBossLockPin,
+  lockBossScreen,
+  setBossLockPin
+} from '@lib/exterayondBossLock';
+import {toastNew} from '@components/toast';
+import {createPopup} from '@components/popups/indexTsx';
+import PopupElement from '@components/popups/indexTsx';
+import I18n from '@lib/langPack';
 
 /**
  * The General category of the exteraless Preferences hub, ported from
@@ -15,6 +25,66 @@ import {Show} from 'solid-js';
  */
 const General = () => {
   const [exterayondSettings, setExterayondSetting] = useExterayondSettings();
+
+  const openBossPinDialog = () => {
+    createPopup(() => {
+      let pinValue = '';
+      let confirmValue = '';
+      const savePin = async() => {
+        if(!pinValue.trim()) {
+          clearBossLockPin();
+          toastNew({langPackKey: 'Exterayond.BossLock.PinRemoved'});
+          return;
+        }
+        if(pinValue !== confirmValue) {
+          toastNew({langPackKey: 'Exterayond.BossLock.PinMismatch'});
+          return;
+        }
+        await setBossLockPin(pinValue);
+        toastNew({langPackKey: 'Exterayond.BossLock.PinSaved'});
+      };
+      return (
+        <PopupElement>
+          <PopupElement.Header>
+            <PopupElement.CloseButton />
+            <PopupElement.Title>{i18n('Exterayond.BossLock.SetPin')}</PopupElement.Title>
+          </PopupElement.Header>
+          <PopupElement.Body>
+            <div style={{display: 'flex', 'flex-direction': 'column', gap: '0.75rem', padding: '0 1rem 1rem'}}>
+              <div style={{'font-size': '0.8125rem', color: 'var(--secondary-text-color)'}}>
+                {i18n('Exterayond.BossLock.SecurityNotice')}
+              </div>
+              <input
+                type="password"
+                placeholder={I18n.format('Exterayond.BossLock.PinPlaceholder', true)}
+                onInput={(e) => { pinValue = e.currentTarget.value; }}
+                style={{height: '2.5rem', padding: '0 0.75rem', 'border-radius': '0.625rem', border: '1px solid var(--border-color)', background: 'var(--background-color-true)', color: 'var(--primary-text-color)'}}
+              />
+              <input
+                type="password"
+                placeholder={I18n.format('Exterayond.BossLock.ConfirmPinPlaceholder', true)}
+                onInput={(e) => { confirmValue = e.currentTarget.value; }}
+                style={{height: '2.5rem', padding: '0 0.75rem', 'border-radius': '0.625rem', border: '1px solid var(--border-color)', background: 'var(--background-color-true)', color: 'var(--primary-text-color)'}}
+              />
+            </div>
+          </PopupElement.Body>
+          <PopupElement.Footer>
+            <Show when={hasBossLockPin()}>
+              <PopupElement.FooterButton
+                langKey="Exterayond.BossLock.RemovePin"
+                callback={() => {
+                  clearBossLockPin();
+                  toastNew({langPackKey: 'Exterayond.BossLock.PinRemoved'});
+                }}
+              />
+            </Show>
+            <PopupElement.FooterButton langKey="Cancel" cancel />
+            <PopupElement.FooterButton langKey="Apply" callback={() => { void savePin(); }} />
+          </PopupElement.Footer>
+        </PopupElement>
+      );
+    });
+  };
 
   return (
     <>
@@ -169,6 +239,50 @@ const General = () => {
           </Row.CheckboxFieldToggle>
           <Row.Title>{i18n('Exterayond.Desktop.DynamicFavicon')}</Row.Title>
           <Row.Subtitle>{i18n('Exterayond.Desktop.DynamicFavicon.Info')}</Row.Subtitle>
+        </Row>
+      </Section>
+      <Section name="Exterayond.BossLock.Section">
+        <Row>
+          <Row.CheckboxFieldToggle>
+            <CheckboxFieldTsx
+              toggle
+              checked={exterayondSettings.OEDesktopBossKeyEnabled}
+              onChange={(value) => setExterayondSetting('OEDesktopBossKeyEnabled', value)}
+            />
+          </Row.CheckboxFieldToggle>
+          <Row.Title>{i18n('Exterayond.BossLock.Enable')}</Row.Title>
+          <Row.Subtitle>{i18n('Exterayond.BossLock.Enable.Info')}</Row.Subtitle>
+        </Row>
+        <ExterayondSelectRow
+          title="Exterayond.BossLock.IdleTimeout"
+          value={exterayondSettings.OEDesktopBossKeyIdleMinutes}
+          options={[
+            {value: 0, label: 'Exterayond.BossLock.Idle.Off'},
+            {value: 1, label: 'Exterayond.BossLock.Idle.1m'},
+            {value: 5, label: 'Exterayond.BossLock.Idle.5m'},
+            {value: 15, label: 'Exterayond.BossLock.Idle.15m'},
+            {value: 30, label: 'Exterayond.BossLock.Idle.30m'}
+          ]}
+          onChange={(value) => setExterayondSetting('OEDesktopBossKeyIdleMinutes', value)}
+        />
+        <Row>
+          <Row.CheckboxFieldToggle>
+            <CheckboxFieldTsx
+              toggle
+              checked={exterayondSettings.OEDesktopBossKeyBlurBackdrop}
+              onChange={(value) => setExterayondSetting('OEDesktopBossKeyBlurBackdrop', value)}
+            />
+          </Row.CheckboxFieldToggle>
+          <Row.Title>{i18n('Exterayond.BossLock.BlurBackdrop')}</Row.Title>
+        </Row>
+        <Row clickable={openBossPinDialog}>
+          <Row.Icon icon="lock" />
+          <Row.Title>{i18n(hasBossLockPin() ? 'Exterayond.BossLock.ChangePin' : 'Exterayond.BossLock.SetPin')}</Row.Title>
+          <Row.Subtitle>{i18n('Exterayond.BossLock.SecurityNotice')}</Row.Subtitle>
+        </Row>
+        <Row clickable={lockBossScreen}>
+          <Row.Icon icon="eyecross" />
+          <Row.Title>{i18n('Exterayond.BossLock.LockNow')}</Row.Title>
         </Row>
       </Section>
     </>
