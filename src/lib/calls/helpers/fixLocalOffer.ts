@@ -5,6 +5,11 @@ import {parseSdp, addSimulcast} from '@lib/calls/sdp/utils';
 import {generateMediaFirstLine, SDPBuilder} from '@lib/calls/sdpBuilder';
 import {UpdateGroupCallConnectionData} from '@lib/calls/types';
 import parseMediaSectionInfo from '@lib/calls/helpers/parseMediaSectionInfo';
+import {IS_FIREFOX} from '@environment/userAgent';
+
+function isGecko(): boolean {
+  return IS_FIREFOX || (typeof navigator !== 'undefined' && /gecko\//i.test(navigator.userAgent) && !/like gecko/i.test(navigator.userAgent));
+}
 
 export default function fixLocalOffer(options: {
   offer: RTCSessionDescriptionInit,
@@ -16,6 +21,10 @@ export default function fixLocalOffer(options: {
 }) {
   const {offer, data} = options;
   const sdp = parseSdp(offer.sdp);
+  // Gecko rejects munged local offers (InvalidModificationError on setLocalDescription).
+  if(isGecko()) {
+    return {offer, sdp};
+  }
   let hasMunged = false;
 
   hasMunged = addSimulcast(sdp, options.simulcastLayers ?? 3) || hasMunged;

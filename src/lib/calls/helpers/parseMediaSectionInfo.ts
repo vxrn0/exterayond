@@ -14,13 +14,24 @@ export default function parseMediaSectionInfo(sdp: SDP, channel: SDPMediaSection
     'ssrc-group': false
   });
 
-  if(!clientInfo.fingerprint) { // support Firefox
-    const line = sdp.session.lines.find((line) => line.parsed?.key === 'fingerprint');
-    clientInfo.fingerprint = line.parsed.value;
+  const sessionValue = (key: string) =>
+    sdp.session.lines.find((line) => line.parsed?.key === key)?.parsed?.value;
+
+  if(!clientInfo.fingerprint) { // support Firefox/Gecko session-level attributes
+    clientInfo.fingerprint = sessionValue('fingerprint') || '';
+  }
+  if(!clientInfo['ice-ufrag']) {
+    clientInfo['ice-ufrag'] = sessionValue('ice-ufrag');
+  }
+  if(!clientInfo['ice-pwd']) {
+    clientInfo['ice-pwd'] = sessionValue('ice-pwd');
+  }
+  if(!clientInfo.setup) {
+    clientInfo.setup = sessionValue('setup');
   }
 
   const telegramSourceGroups = parseSourceGroups(clientInfo['ssrc-group']);
-  const [hash, fingerprint] = clientInfo.fingerprint.split(' ', 2);
+  const [hash, fingerprint] = (clientInfo.fingerprint || '').split(' ', 2);
   const ssrc = clientInfo.ssrc && toTelegramSource(+clientInfo.ssrc.split(' ', 1)[0]);
   // ssrc = telegramSourceGroups ? telegramSourceGroups[0].sources[0] : ssrc;
 

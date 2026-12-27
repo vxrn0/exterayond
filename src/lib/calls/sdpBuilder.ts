@@ -6,6 +6,10 @@
  */
 
 import {IS_FIREFOX} from '@environment/userAgent';
+
+function isGecko(): boolean {
+  return IS_FIREFOX || (typeof navigator !== 'undefined' && /gecko\//i.test(navigator.userAgent) && !/like gecko/i.test(navigator.userAgent));
+}
 import LocalConferenceDescription, {ConferenceEntry} from '@lib/calls/localConferenceDescription';
 import StringFromLineBuilder from '@lib/calls/stringFromLineBuilder';
 import {CallSignalingData, GroupCallConnectionTransport, PayloadType, RtpHdrexts, UpdateGroupCallConnectionData} from '@lib/calls/types';
@@ -39,11 +43,17 @@ export function performCandidate(c: GroupCallConnectionTransport['candidates'][0
 
 export function getConnectionTypeForMediaType(mediaType: WebRTCLineType) {
   // return mediaType === 'application' ? 'DTLS/SCTP' : 'RTP/SAVPF';
-  return mediaType === 'application' ? 'DTLS/SCTP' : 'UDP/TLS/RTP/SAVPF';
+  if(mediaType === 'application') {
+    return isGecko() ? 'UDP/DTLS/SCTP' : 'DTLS/SCTP';
+  }
+  return 'UDP/TLS/RTP/SAVPF';
 }
 
 export function generateMediaFirstLine(mediaType: WebRTCLineType, port = WEBRTC_MEDIA_PORT, payloadIds: (string | number)[]) {
   const connectionType = getConnectionTypeForMediaType(mediaType);
+  if(mediaType === 'application' && isGecko()) {
+    return `m=application ${port} ${connectionType} webrtc-datachannel`;
+  }
   return `m=${fixMediaLineType(mediaType)} ${port} ${connectionType} ${payloadIds.join(' ')}`;
 }
 
@@ -174,6 +184,14 @@ export class SDPBuilder extends StringFromLineBuilder {
 
     const isInactive = direction === 'inactive';
     if(entry.shouldBeSkipped(isAnswer)) {
+      if(isApplication && isGecko()) {
+        return add(
+          `m=application 0 UDP/DTLS/SCTP webrtc-datachannel`,
+          `c=IN IP4 0.0.0.0`,
+          `a=inactive`,
+          `a=mid:${mid}`
+        );
+      }
       return add(
         `m=${fixMediaLineType(type)} 0 ${getConnectionTypeForMediaType(type)} 0`,
         `c=IN IP4 0.0.0.0`,
@@ -253,6 +271,9 @@ export class SDPBuilder extends StringFromLineBuilder {
       if(outgoingAudio) {
         add(`a=ptime:${outgoingAudio.packetMs}`);
       }
+    } else if(isGecko()) {
+      add(`a=sctp-port:${payloadTypes[0].id}`);
+      add('a=max-message-size:262144');
     } else {
       add(`a=sctpmap:${payloadTypes[0].id} webrtc-datachannel 256`);
     }
@@ -273,8 +294,8 @@ export class SDPBuilder extends StringFromLineBuilder {
     const {conference, entries, bundle, isAnswer} = options;
     this.addHeader(conference.sessionId, bundle);
 
-    if(IS_FIREFOX) {
-      this.addTransport(conference.transport); // support Firefox
+    if(isGecko()) {
+      this.addTransport(conference.transport); // support Firefox/Gecko
     }
 
     for(const entry of entries) {

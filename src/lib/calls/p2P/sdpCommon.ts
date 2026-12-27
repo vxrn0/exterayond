@@ -113,8 +113,12 @@ export function getSdpPort(section: SdpSection) {
 
 export function parseFingerprints(sections: SdpSection[]): P2PFingerprint[] {
   const values = new Map<string, P2PFingerprint>();
+  // Prefer media sections so session-level a=fingerprint (emitted by Gecko)
+  // does not create a duplicate {setup: 'actpass'} entry beside the media section's role.
+  const mediaSections = sections.filter((section) => section.kind !== 'session');
+  const targets = mediaSections.length ? mediaSections : sections;
 
-  sections.forEach((section) => {
+  targets.forEach((section) => {
     const fingerprint = findSdpLineValue(sections, 'a=fingerprint:', section);
     if(!fingerprint) {
       return;
