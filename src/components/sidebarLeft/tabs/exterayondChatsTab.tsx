@@ -533,6 +533,19 @@ const ExterayondChats = () => {
           </Row>
         ))}
       </Section>
+      <Section name="Exterayond.SplitView.Label">
+        <Row>
+          <Row.CheckboxFieldToggle>
+            <CheckboxFieldTsx
+              toggle
+              checked={exterayondSettings.OEDesktopSplitView}
+              onChange={(value) => setExterayondSetting('OEDesktopSplitView', value)}
+            />
+          </Row.CheckboxFieldToggle>
+          <Row.Title>{i18n('Exterayond.SplitView.Enable')}</Row.Title>
+          <Row.Subtitle>{i18n('Exterayond.SplitView.Info')}</Row.Subtitle>
+        </Row>
+      </Section>
     </>
   );
 };

@@ -208,6 +208,18 @@ export default class DialogsContextMenu {
       // right there in the row — and shift+click already previews it
       verify: () => !!this.dialog || this.communityChatKind === 'viewable'
     }, {
+      icon: 'newtab',
+      text: 'Exterayond.SplitView.OpenInSplit',
+      onClick: () => {
+        const peerId = this.peerId;
+        const threadId = this.threadId;
+        if(!peerId) return;
+        void import('@lib/exterayondSplitView').then(({openInSplitView}) => {
+          openInSplitView(peerId, threadId);
+        });
+      },
+      verify: () => !!this.peerId && !this.monoforumParentPeerId && window.innerWidth >= 1440
+    }, {
       icon: 'topics',
       text: 'TopicViewAsTopics',
       onClick: () => {
