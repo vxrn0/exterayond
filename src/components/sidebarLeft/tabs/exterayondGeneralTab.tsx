@@ -314,6 +314,13 @@ const General = () => {
           <Row.Subtitle>{i18n('Exterayond.MusicPip.Info')}</Row.Subtitle>
         </Row>
       </Section>
+      <Section name="Exterayond.Calls.Section">
+        <Row clickable={() => void import('@components/popups/exterayondCallDiagnostics').then(({default: showDiagnostics}) => showDiagnostics())}>
+          <Row.Icon icon="phone" />
+          <Row.Title>{i18n('Exterayond.Calls.Diagnostics')}</Row.Title>
+          <Row.Subtitle>{i18n('Exterayond.Calls.Diagnostics.Info')}</Row.Subtitle>
+        </Row>
+      </Section>
     </>
   );
 };

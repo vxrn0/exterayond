@@ -296,6 +296,17 @@ export async function getCommandItems(query: string, mru: string[]): Promise<Pal
         showExport({initialScope: 'chat'});
       }
     },
+    {
+      id: 'cmd:call-diagnostics',
+      title: I18n.format('Exterayond.Calls.Diagnostics', true),
+      subtitle: I18n.format('Exterayond.Palette.Cat.Commands', true),
+      icon: 'phone',
+      keywords: 'call webrtc mic camera audio video diagnostics test opus dred',
+      run: async() => {
+        const {default: showDiagnostics} = await import('@components/popups/exterayondCallDiagnostics');
+        showDiagnostics();
+      }
+    },
     ...extraCommands
   ];
 
