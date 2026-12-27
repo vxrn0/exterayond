@@ -601,7 +601,14 @@ export const OE_DEFAULTS = {
   OEDesktopAccountShortcuts: false,
   OEDesktopPrivacyTabTitle: false,
   OEDesktopPrivacyTabTitleText: 'Document',
-  OEDesktopDynamicFavicon: false
+  OEDesktopDynamicFavicon: false,
+  /**
+   * Desktop / Web-exclusive (`DW-12`): local visual privacy screen / Boss-Key
+   * lock (`Ctrl+Shift+L`). Not cryptographic encryption of account storage.
+   */
+  OEDesktopBossKeyEnabled: false,
+  OEDesktopBossKeyIdleMinutes: 0,
+  OEDesktopBossKeyBlurBackdrop: true
 } as const;
 
 export type ExterayondSettingsKey = keyof typeof OE_DEFAULTS;
@@ -655,7 +662,9 @@ const NUMERIC_RANGES: {[K in NumericKey]: readonly [min: number, max: number]} =
   SaveDeletedExceptionsMode: [0, 1],
   SaveEditedExceptionsMode: [0, 1],
   /** Desktop / Web-exclusive (`DW-09`): max chat column width in px. */
-  OEDesktopChatColumnWidth: [600, 1600]
+  OEDesktopChatColumnWidth: [600, 1600],
+  /** Desktop / Web-exclusive (`DW-12`): idle auto-lock minutes (0 = off). */
+  OEDesktopBossKeyIdleMinutes: [0, 30]
 };
 
 /** A value of the wrong type or out of range falls back like an untrusted import. */

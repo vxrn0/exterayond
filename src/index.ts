@@ -37,6 +37,8 @@ void import('@lib/exteraCloud');
 void import('@lib/exterayondIconPacks');
 // * custom user.css stylesheet applies at boot unless ?safecss=1 is set
 void import('@lib/exterayondUserCss');
+// * Boss-Key local lock screen shortcut and idle timer
+void import('@lib/exterayondBossLock');
 import '@lib/debug/mountLogExport'; // main-thread-only: wires window.downloadLogs / collectLogs
 import '@lib/debug/memoryReport'; // main-thread-only: wires window.memoryReport
 import '@lib/debug/memoryWatch'; // main-thread-only: wires window.memoryWatch (crash-proof memory series)
