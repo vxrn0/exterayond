@@ -5,6 +5,8 @@ import ExterayondSelectRow from '@components/exterayondSelectRow';
 import {i18n} from '@lib/langPack';
 import {useExterayondSettings} from '@stores/exterayondSettings';
 import {isArchiveHidden, setArchiveHidden} from '@stores/exterayondPreferences';
+import {InputFieldTsx} from '@components/inputFieldTsx';
+import {Show} from 'solid-js';
 
 /**
  * The General category of the exteraless Preferences hub, ported from
@@ -125,6 +127,50 @@ const General = () => {
         <Row.Subtitle>{i18n('Exterayond.AddCommaAfterMention.Info')}</Row.Subtitle>
       </Row>
     </Section>
+      <Section name="Exterayond.Desktop.Presence">
+        <Row>
+          <Row.CheckboxFieldToggle>
+            <CheckboxFieldTsx
+              toggle
+              checked={exterayondSettings.OEDesktopAccountShortcuts}
+              onChange={(value) => setExterayondSetting('OEDesktopAccountShortcuts', value)}
+            />
+          </Row.CheckboxFieldToggle>
+          <Row.Title>{i18n('Exterayond.Desktop.AccountShortcuts')}</Row.Title>
+          <Row.Subtitle>{i18n('Exterayond.Desktop.AccountShortcuts.Info')}</Row.Subtitle>
+        </Row>
+        <Row>
+          <Row.CheckboxFieldToggle>
+            <CheckboxFieldTsx
+              toggle
+              checked={exterayondSettings.OEDesktopPrivacyTabTitle}
+              onChange={(value) => setExterayondSetting('OEDesktopPrivacyTabTitle', value)}
+            />
+          </Row.CheckboxFieldToggle>
+          <Row.Title>{i18n('Exterayond.Desktop.PrivacyTabTitle')}</Row.Title>
+          <Row.Subtitle>{i18n('Exterayond.Desktop.PrivacyTabTitle.Info')}</Row.Subtitle>
+        </Row>
+        <Show when={exterayondSettings.OEDesktopPrivacyTabTitle}>
+          <div style={{padding: '0 1rem 0.75rem'}}>
+            <InputFieldTsx
+              label="Exterayond.Desktop.PrivacyTabTitle.Label"
+              value={exterayondSettings.OEDesktopPrivacyTabTitleText}
+              onRawInput={(value: string) => setExterayondSetting('OEDesktopPrivacyTabTitleText', value)}
+            />
+          </div>
+        </Show>
+        <Row>
+          <Row.CheckboxFieldToggle>
+            <CheckboxFieldTsx
+              toggle
+              checked={exterayondSettings.OEDesktopDynamicFavicon}
+              onChange={(value) => setExterayondSetting('OEDesktopDynamicFavicon', value)}
+            />
+          </Row.CheckboxFieldToggle>
+          <Row.Title>{i18n('Exterayond.Desktop.DynamicFavicon')}</Row.Title>
+          <Row.Subtitle>{i18n('Exterayond.Desktop.DynamicFavicon.Info')}</Row.Subtitle>
+        </Row>
+      </Section>
     </>
   );
 };

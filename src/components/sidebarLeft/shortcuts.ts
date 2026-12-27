@@ -1,6 +1,11 @@
 import {addShortcutListener} from '@helpers/shortcutListener';
 import {bindActiveWindowListener, onAppWindowChange} from '@helpers/appWindow';
 import ListenerSetter from '@helpers/listenerSetter';
+import {exterayondSettings} from '@stores/exterayondSettings';
+import AccountController from '@lib/accounts/accountController';
+import {getCurrentAccount} from '@lib/accounts/getCurrentAccount';
+import type {ActiveAccountNumber} from '@lib/accounts/types';
+import {toastNew} from '@components/toast';
 
 // * the key a keyboard event is of: where the keyboard reports no physical key (`code` empty, or `Unidentified`, which
 // * names none), the character it gives, of either case (Shift let go of while F is held), and where it is (the
@@ -42,6 +47,24 @@ export default function addLeftSidebarShortcuts(handlers: {
 
   addKeys(['mod+f', 'alt+f', 'meta+f'], handlers.openSearch);
   addKeys(['mod+0', 'meta+0'], handlers.openSavedMessages, handlers.isSavedMessagesOpen);
+
+  // * DW-07: multi-account quick switcher (Alt+1..4)
+  for(const slot of [1, 2, 3, 4] as ActiveAccountNumber[]) {
+    listenerSetter.addCleanup(addShortcutListener([`alt+${slot}`], (_, event) => {
+      if(!exterayondSettings.OEDesktopAccountShortcuts) return;
+      event.preventDefault();
+      void (async() => {
+        const accountData = await AccountController.get(slot);
+        if(!AccountController.isSignedIn(accountData)) {
+          toastNew({langPackKey: 'Exterayond.Desktop.AccountNotSignedIn', langPackArguments: [slot]});
+          return;
+        }
+        if(getCurrentAccount() === slot) return;
+        const {default: switchAccount} = await import('@lib/accounts/switchAccount');
+        void switchAccount(slot);
+      })();
+    }, false));
+  }
   const forget = (key: string) => presses.forEach((isAppPress) => isAppPress.delete(key));
   const forgetAll = () => presses.forEach((isAppPress) => isAppPress.clear());
   // * first, before the press reaches anything that could act on it
