@@ -852,6 +852,40 @@ const ExterayondAppearance = () => {
           <Row.Title>{i18n('Exterayond.MainMenu')}</Row.Title>
         </Row>
       </Section>
+      <Section name="Exterayond.Desktop.Layout">
+        <Row>
+          <Row.CheckboxFieldToggle>
+            <CheckboxFieldTsx
+              toggle
+              checked={exterayondSettings.OEDesktopCompactDensity}
+              onChange={(value) => setExterayondSetting('OEDesktopCompactDensity', value)}
+            />
+          </Row.CheckboxFieldToggle>
+          <Row.Title>{i18n('Exterayond.Desktop.CompactDensity')}</Row.Title>
+          <Row.Subtitle>{i18n('Exterayond.Desktop.CompactDensity.Info')}</Row.Subtitle>
+        </Row>
+        <Row>
+          <Row.CheckboxFieldToggle>
+            <CheckboxFieldTsx
+              toggle
+              checked={exterayondSettings.OEDesktopChatColumnFullWidth}
+              onChange={(value) => setExterayondSetting('OEDesktopChatColumnFullWidth', value)}
+            />
+          </Row.CheckboxFieldToggle>
+          <Row.Title>{i18n('Exterayond.Desktop.FullWidthChat')}</Row.Title>
+          <Row.Subtitle>{i18n('Exterayond.Desktop.FullWidthChat.Info')}</Row.Subtitle>
+        </Row>
+        <RangeSettingSelector
+          textLeft={i18n('Exterayond.Desktop.ChatColumnWidth')}
+          textRight={(value) => exterayondSettings.OEDesktopChatColumnFullWidth ? i18n('Exterayond.Desktop.ChatColumnWidth.Full') : `${value}px`}
+          step={20}
+          value={exterayondSettings.OEDesktopChatColumnWidth}
+          minValue={600}
+          maxValue={1600}
+          disabled={exterayondSettings.OEDesktopChatColumnFullWidth}
+          onChange={(value) => setExterayondSetting('OEDesktopChatColumnWidth', value)}
+        />
+      </Section>
     </>
   );
 };
