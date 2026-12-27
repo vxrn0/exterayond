@@ -29,6 +29,14 @@ import type {ActiveAccountNumber} from '@lib/accounts/types';
 import {createProxiedManagersForAccount} from '@lib/getProxiedManagers';
 import type {AppManagers} from '@lib/managers';
 import AccountController from '@lib/accounts/accountController';
+import {exterayondSettings} from '@stores/exterayondSettings';
+import {
+  getNeutralPrivacyFaviconDataUrl,
+  getPrivacyTabTitle,
+  isPrivacyTitleActive,
+  registerDesktopPresenceSync,
+  renderUnreadFaviconDataUrl
+} from '@lib/exterayondDesktopPresence';
 import createNotificationImage from '@helpers/createNotificationImage';
 import {getMiddleware, MiddlewareHelper} from '@helpers/middleware';
 import {FOLDER_ID_ALL} from '@appManagers/constants';
@@ -124,6 +132,7 @@ export class UiNotificationsManager {
   private topMessagesDeferred: CancellablePromise<void>;
 
   private setAppBadge: (contents?: any) => Promise<void>;
+  private lastUnreadCount = 0;
 
   private log: ReturnType<typeof logger>;
 
@@ -285,16 +294,25 @@ export class UiNotificationsManager {
       this.queueNotificationCancelUpTo(payload);
     });
 
-    if(this.setAppBadge) {
-      rootScope.addEventListener('folder_unread', (folder) => {
-        if(folder.id === FOLDER_ID_ALL) {
-          this.setAppBadge(folder.unreadUnmutedPeerIds.size);
-        }
-      });
-    }
+    rootScope.addEventListener('folder_unread', (folder) => {
+      if(folder.id === FOLDER_ID_ALL) {
+        this.lastUnreadCount = folder.unreadUnmutedPeerIds.size;
+        this.syncDesktopPresence(this.lastUnreadCount);
+      }
+    });
+
+    registerDesktopPresenceSync((unreadCount) => {
+      this.syncDesktopPresence(unreadCount);
+    });
 
     createRoot((dispose) => {
       createEffect(on(() => this.settings.push, this.onPushConditionsChange));
+      createEffect(() => {
+        isPrivacyTitleActive();
+        exterayondSettings.OEDesktopPrivacyTabTitleText;
+        exterayondSettings.OEDesktopDynamicFavicon;
+        this.syncDesktopPresence();
+      });
     });
 
     rootScope.addEventListener('dialogs_multiupdate', () => {
@@ -839,10 +857,46 @@ export class UiNotificationsManager {
     this.clearPendingNotifications(getCurrentAccount());
   }
 
+  private syncDesktopPresence(unreadCount: number = this.lastUnreadCount) {
+    if(isPrivacyTitleActive()) {
+      this.titleChanged = true;
+      document.title = getPrivacyTabTitle();
+      this.setFavicon(getNeutralPrivacyFaviconDataUrl());
+      this.setAppBadge?.(0);
+      return;
+    }
+
+    this.setAppBadge?.(unreadCount);
+    if(unreadCount > 0 && exterayondSettings.OEDesktopDynamicFavicon) {
+      this.setFavicon(renderUnreadFaviconDataUrl(unreadCount, FontFamily));
+      if(this.titleChanged) {
+        document.title = this.titleBackup;
+        this.titleChanged = false;
+      }
+    } else if(this.titleChanged && !idleController.isIdle) {
+      this.titleChanged = false;
+      document.title = this.titleBackup;
+      this.setFavicon();
+    } else if(!this.titleChanged) {
+      document.title = this.titleBackup;
+      this.setFavicon();
+    }
+  }
+
   private onTitleInterval = async() => {
+    if(isPrivacyTitleActive()) {
+      this.syncDesktopPresence();
+      return;
+    }
+
     const middleware = this.titleMiddlewareHelper.get();
     const count = await this.getNotificationsCountForAllAccountsForTitle();
     if(!middleware()) return;
+
+    if(isPrivacyTitleActive()) {
+      this.syncDesktopPresence();
+      return;
+    }
 
     const titleChanged = this.titleChanged;
     if(titleChanged) {
@@ -855,58 +909,26 @@ export class UiNotificationsManager {
 
     this.titleChanged = true;
     document.title = I18n.format('Notifications.Count', true, [count]);
-    // this.setFavicon('assets/img/favicon_unread.ico');
-
-    // fetch('assets/img/favicon.ico')
-    // .then((res) => res.blob())
-    // .then((blob) => {
-    // const img = document.createElement('img');
-    // img.src = URL.createObjectURL(blob);
-
-    const canvas = document.createElement('canvas');
-    canvas.width = 32 * window.devicePixelRatio;
-    canvas.height = canvas.width;
-
-    const ctx = canvas.getContext('2d');
-    ctx.beginPath();
-    ctx.arc(canvas.width / 2, canvas.height / 2, canvas.width / 2, 0, 2 * Math.PI, false);
-    ctx.fillStyle = '#3390ec';
-    ctx.fill();
-
-    let fontSize = 24;
-    let str = '' + count;
-    if(count < 10) {
-      fontSize = 22;
-    } else if(count < 100) {
-      fontSize = 20;
-    } else {
-      str = '99+';
-      fontSize = 16;
-    }
-
-    fontSize *= window.devicePixelRatio;
-
-    ctx.font = `700 ${fontSize}px ${FontFamily}`;
-    ctx.textBaseline = 'middle';
-    ctx.textAlign = 'center';
-    ctx.fillStyle = 'white';
-    ctx.fillText(str, canvas.width / 2, canvas.height * .5625);
-
-    /* const ctx = canvas.getContext('2d');
-      ctx.drawImage(img, 0, 0, canvas.width, canvas.height); */
-
-    this.setFavicon(canvas.toDataURL());
-    // });
+    this.setFavicon(renderUnreadFaviconDataUrl(count, FontFamily));
   };
 
   private resetTitle(isBlink?: boolean) {
+    if(isPrivacyTitleActive()) {
+      this.syncDesktopPresence();
+      return;
+    }
+
     if(!this.titleChanged) {
       return;
     }
 
     this.titleChanged = false;
     document.title = this.titleBackup;
-    this.setFavicon();
+    if(this.lastUnreadCount > 0 && exterayondSettings.OEDesktopDynamicFavicon) {
+      this.setFavicon(renderUnreadFaviconDataUrl(this.lastUnreadCount, FontFamily));
+    } else {
+      this.setFavicon();
+    }
   }
 
   private async toggleToggler(enable = idleController.isIdle) {

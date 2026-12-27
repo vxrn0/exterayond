@@ -593,7 +593,15 @@ export const OE_DEFAULTS = {
    * Desktop / Web-exclusive (`DW-08`): enable custom `user.css` injection.
    * CSS source lives in localStorage key `exterayond_user_css`.
    */
-  OEDesktopUserCssEnabled: false
+  OEDesktopUserCssEnabled: false,
+  /**
+   * Desktop / Web-exclusive (`DW-07`): multi-account Alt+1..4 shortcuts,
+   * work-safe privacy tab title/favicon, and always-on dynamic unread favicon.
+   */
+  OEDesktopAccountShortcuts: false,
+  OEDesktopPrivacyTabTitle: false,
+  OEDesktopPrivacyTabTitleText: 'Document',
+  OEDesktopDynamicFavicon: false
 } as const;
 
 export type ExterayondSettingsKey = keyof typeof OE_DEFAULTS;
