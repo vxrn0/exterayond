@@ -43,6 +43,7 @@ import {
   type LyricsData
 } from '@components/popups/md3PlayerLyrics';
 import {Md3LyricsPanel, Md3QueuePanel, type Md3LyricsState, type Md3QueueEntry} from '@components/popups/md3PlayerPanels';
+import DOCUMENT_PICTURE_IN_PICTURE_SUPPORTED from '@environment/documentPictureInPictureSupport';
 
 /** Android `PlayerStyle.COVER_DISC` spin: one turn per 16 seconds while playing. */
 const DISC_SPIN_DURATION = '16s';
@@ -653,6 +654,16 @@ export default function showMd3Player(controller: AppMediaPlaybackController) {
               <PeerTitleTsx peerId={details().message.peerId} meAsNotes={details().isSavedMusic} />
             </div>
             <div class={styles.headerActions} onClick={(e) => e.stopPropagation()}>
+              <Show when={DOCUMENT_PICTURE_IN_PICTURE_SUPPORTED}>
+                <button
+                  type="button"
+                  class={styles.topIconBtn}
+                  aria-label={I18n.format('Exterayond.MusicPip.Open', true)}
+                  onClick={() => { void import('@components/exterayondMusicPip').then(({default: openMusicPip}) => openMusicPip()); }}
+                >
+                  <IconTsx icon="pip" />
+                </button>
+              </Show>
               <Show when={!details().isLocal}>
                 <button
                   type="button"

@@ -226,6 +226,17 @@ export async function getCommandItems(query: string, mru: string[]): Promise<Pal
       }
     },
     {
+      id: 'cmd:music-pip',
+      title: I18n.format('Exterayond.MusicPip.Open', true),
+      subtitle: I18n.format('Exterayond.Palette.Cat.Commands', true),
+      icon: 'pip_enter',
+      keywords: 'music player pip mini popout audio floating',
+      run: async() => {
+        const {default: openMusicPip} = await import('@components/exterayondMusicPip');
+        void openMusicPip();
+      }
+    },
+    {
       id: 'cmd:user-css',
       title: I18n.format('Exterayond.UserCss.Title', true),
       subtitle: I18n.format('Exterayond.Palette.Cat.Commands', true),

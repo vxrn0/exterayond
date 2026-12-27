@@ -296,6 +296,24 @@ const General = () => {
           <Row.Title>{i18n('Exterayond.BossLock.LockNow')}</Row.Title>
         </Row>
       </Section>
+      <Section name="Exterayond.Pip.Section">
+        <Row>
+          <Row.CheckboxFieldToggle>
+            <CheckboxFieldTsx
+              toggle
+              checked={exterayondSettings.OEDesktopPipAutoReturn}
+              onChange={(value) => setExterayondSetting('OEDesktopPipAutoReturn', value)}
+            />
+          </Row.CheckboxFieldToggle>
+          <Row.Title>{i18n('Exterayond.Pip.AutoReturn')}</Row.Title>
+          <Row.Subtitle>{i18n('Exterayond.Pip.AutoReturn.Info')}</Row.Subtitle>
+        </Row>
+        <Row clickable={() => void import('@components/exterayondMusicPip').then(({default: openMusicPip}) => openMusicPip())}>
+          <Row.Icon icon="pip" />
+          <Row.Title>{i18n('Exterayond.MusicPip.Open')}</Row.Title>
+          <Row.Subtitle>{i18n('Exterayond.MusicPip.Info')}</Row.Subtitle>
+        </Row>
+      </Section>
     </>
   );
 };
