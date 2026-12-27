@@ -856,6 +856,15 @@ export default class ChatTopbar {
       },
       verify: this.verifyIfCanClearHistory
     }, {
+      icon: 'download',
+      text: 'Exterayond.Export.Title',
+      onClick: () => {
+        void import('@components/popups/exterayondExport').then(({default: showExport}) => {
+          showExport({initialScope: 'chat', peerId: this.peerId, threadId: this.chat.threadId});
+        });
+      },
+      verify: () => !!this.peerId && this.chat.type !== ChatType.Welcome
+    }, {
       icon: 'delete',
       danger: true,
       text: 'Delete',

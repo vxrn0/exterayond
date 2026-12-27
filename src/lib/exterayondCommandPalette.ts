@@ -274,6 +274,17 @@ export async function getCommandItems(query: string, mru: string[]): Promise<Pal
         showUpdates();
       }
     },
+    {
+      id: 'cmd:export-chat',
+      title: I18n.format('Exterayond.Export.Title', true),
+      subtitle: I18n.format('Exterayond.Palette.Cat.Commands', true),
+      icon: 'folder_download',
+      keywords: 'export backup markdown json html history chat ayu',
+      run: async() => {
+        const {default: showExport} = await import('@components/popups/exterayondExport');
+        showExport({initialScope: 'chat'});
+      }
+    },
     ...extraCommands
   ];
 

@@ -337,6 +337,11 @@ const ExterayondAyuMoments = () => {
       </Section>
 
       <Section name="Exterayond.Ayu.Database">
+        <Row clickable={() => void import('@components/popups/exterayondExport').then(({default: showExport}) => showExport({initialScope: 'ayu'}))}>
+          <Row.Icon icon="folder_download" />
+          <Row.Title>{i18n('Exterayond.Export.AyuRow')}</Row.Title>
+          <Row.Subtitle>{i18n('Exterayond.Export.AyuRow.Info')}</Row.Subtitle>
+        </Row>
         <Row clickable={exportDb}>
           <Row.Icon icon="download" />
           <Row.Title>{i18n('Exterayond.Ayu.ExportDb')}</Row.Title>
