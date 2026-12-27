@@ -8,7 +8,7 @@ Single source of truth for **exterayond** progress, ported **exteraGram / extera
 | --- | --- | --- | --- | --- |
 | **exteraGram / exteraless Catalog (296)** | **126** | ~30 (`BACKUP`, `OTHER-01`, `LOOK-18..23`, `PLAYER-*`, `PILLS-02..04`, `MENU-06..08`, `CHAT-37`) | ~55 (Tier 1–2 + `PLAYER`/`LYRICS`, `EMOJI-02..04`, `AI-01..13`) | ~85 (`TRANS`, `STT`, `FEED`, `FOLD-01..09`, Class 3) |
 | **User-Directed (`V-1..V-4`, `W-1..W-7`)** | **10** (`V-1..V-4`, `W-1..W-6`) | — | **1** (`W-7` Canvas decorations) | — |
-| **Desktop / Web-Exclusive (`DW-01..13`)** | **4** (`DW-01..04`) | — | **9** (`DW-05..13`) | — |
+| **Desktop / Web-Exclusive (`DW-01..13`)** | **13** (`DW-01..13`) | — | **0** | — |
 | **Plugins & Elyx Compatibility** | Runtime scaffold (`src/plugins/runtime.ts`) | — | Deferred **last** by user decision | Android JNI/reflection hooks surfaced unsupported |
 
 **Locked rules:** browser-only desktop client (Linux, BSD, macOS, Windows; zero extra backend), Telegram Web K + Solid foundation, `off = stock` for ported toggles, `.extera` (`EtgBackup`) key compatibility, and **Plugins / Elyx pinned last**.
@@ -81,15 +81,15 @@ Tailored to desktop browsers, tiling/floating WMs, keyboard workflows, and Web A
 - [x] **DW-02 — Floating / Attached Left Sidebar (`V-2`):** `OEAppearanceAttachedSidebar` toggles drawer margins/corners and synced column widths.
 - [x] **DW-03 — Wallpaper-Free Seed-Color Accent Picker & Material Palette (`V-4`):** HSV `ColorPicker`, immediate `applyNewTheme` persistence, and near-black Material tinting without forcing pattern wallpapers.
 - [x] **DW-04 — Auto Deploy Version Stamp & PWA Update Prompt:** stamps `VITE_DEPLOY_SHA` / `App.versionFull` and `dist-pages/version` via [scripts/deploy-version.mjs](scripts/deploy-version.mjs) + [scripts/assemble-pages.mjs](scripts/assemble-pages.mjs), and compares `+<sha>` deploy stamps in [src/lib/exterayondUpdates.ts](src/lib/exterayondUpdates.ts) (`b8213de96`, `712c27b69`).
-- [ ] **DW-05 — Keyboard-First Command Palette (`Ctrl+K` / `Cmd+K`):** instant launcher across chats, folders, Exterayond settings, Ghost Mode, and theme switching.
-- [ ] **DW-06 — Wide-Desktop Split View / Dual-Chat Pane:** optional side-by-side second chat or Saved Messages pane on wide displays (`>= 1440px`).
-- [ ] **DW-07 — Multi-Account Quick Switcher (`Alt+1..4`), Privacy Tab Title & App Badging:** keyboard account switching, `navigator.setAppBadge` / dynamic unread favicon, and generic work-safe window title toggle.
-- [ ] **DW-08 — Custom User CSS (`user.css`) Editor:** sandboxed stylesheet editor in Appearance with live apply and `?safecss=1` recovery URL for WM/DE theming.
-- [ ] **DW-09 — Desktop Compact Density & Configurable Chat Column Width:** slider for max message-column width (`600px..100%`) on ultrawide monitors plus tighter desktop density.
-- [ ] **DW-10 — Client-Side Chat & AyuMoments Export:** export chats, threads, or deleted/edited history to Markdown, JSON, or HTML via Blob / File System Access API.
-- [ ] **DW-11 — Document Picture-in-Picture Popout Polish:** always-on-top compact chat or music player window via Document PiP (`requestWindow`).
-- [ ] **DW-12 — Local Privacy Screen / Boss-Key Lock (`Ctrl+Shift+L`):** instant blur/lock overlay + idle auto-lock without full Telegram passcode setup.
-- [ ] **DW-13 — WebRTC Voice & Video Calls (Long-Term R&D):** port Web A's `tgcalls` WebRTC stack into Web K.
+- [x] **DW-05 — Keyboard-First Command Palette (`Ctrl+K` / `Cmd+K`):** instant launcher across chats, folders, settings search (`src/lib/settingsSearch/`), accounts, and exterayond commands with fuzzy matching, prefix filters (`@`/`#`/`,`/`>`), and MRU history.
+- [x] **DW-06 — Wide-Desktop Split View / Dual-Chat Pane:** independent side-by-side second `Chat` pane (`>= 1440px`) with draggable resize splitter, swap panes, Saved Messages shortcut, chat picker, and dialog context menu entry.
+- [x] **DW-07 — Multi-Account Quick Switcher (`Alt+1..4`), Privacy Tab Title & App Badging:** keyboard account switching, live `navigator.setAppBadge` / always-on dynamic unread favicon, and generic work-safe window title/favicon override.
+- [x] **DW-08 — Custom User CSS (`user.css`) Editor:** editor modal in Appearance with `css-tree` syntax validation, desktop presets, import/export `.css`, live apply, and `?safecss=1` recovery URL.
+- [x] **DW-09 — Desktop Compact Density & Configurable Chat Column Width:** slider for max message-column width (`600px..1600px` or `100%`) plus scoped compact desktop density styles.
+- [x] **DW-10 — Client-Side Chat & AyuMoments Export:** paginated exporter supporting Markdown, JSON, and standalone searchable HTML (with AyuMoments deleted/edited history) via File System Access API / Blob fallback.
+- [x] **DW-11 — Document Picture-in-Picture Popout Polish:** persisted PiP window dimensions, auto-return toggle, and dedicated always-on-top MD3 Music Player mini-popout with palette tinting and synced lyrics.
+- [x] **DW-12 — Local Privacy Screen / Boss-Key Lock (`Ctrl+Shift+L`):** instant blur/lock overlay, idle auto-lock timer, privacy tab title override, and optional local SHA-256 salted PIN (visual shield only).
+- [x] **DW-13 — WebRTC Voice & Video Calls (Audit & Diagnostics):** verified Web K's built-in WebRTC P2P/Group/TdE2E Conference stack (`callSupport`, `groupCallSupport`, `conferenceCallSupport`, RNNoise `noiseSuppression`, `opusDred`), added live capability matrix + mic/camera test popup (`exterayondCallDiagnostics.tsx`), and wired call actions into Command Palette.
 
 ---
 
