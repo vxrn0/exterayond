@@ -6,8 +6,17 @@ import IS_GROUP_CALL_SUPPORTED from '@environment/groupCallSupport';
 import IS_CONFERENCE_CALL_SUPPORTED from '@environment/conferenceCallSupport';
 import IS_WEBRTC_SUPPORTED from '@environment/webrtcSupport';
 import IS_RTP_SCRIPT_TRANSFORM_SUPPORTED from '@environment/rtpScriptTransformSupport';
+import {IS_CHROMIUM, IS_FIREFOX, IS_SAFARI} from '@environment/userAgent';
 import {toastNew} from '@components/toast';
 import styles from './exterayondCallDiagnostics.module.scss';
+
+function detectEngine(): string {
+  const ua = typeof navigator !== 'undefined' ? navigator.userAgent : '';
+  if(IS_FIREFOX || (/gecko\//i.test(ua) && !/like gecko/i.test(ua))) return 'Gecko / Firefox';
+  if(IS_CHROMIUM) return 'Chromium';
+  if(IS_SAFARI) return 'WebKit / Safari';
+  return 'Other';
+}
 
 interface CapabilityItem {
   label: string;
@@ -31,6 +40,7 @@ export default function showExterayondCallDiagnosticsPopup() {
     let videoEl: HTMLVideoElement | undefined;
 
     const capabilities: CapabilityItem[] = [
+      {label: `Engine: ${detectEngine()}`, supported: true},
       {label: 'WebRTC (RTCPeerConnection)', supported: IS_WEBRTC_SUPPORTED},
       {label: '1-on-1 P2P Calls (E2EE)', supported: IS_CALL_SUPPORTED},
       {label: 'Group Voice & Video Calls', supported: IS_GROUP_CALL_SUPPORTED},

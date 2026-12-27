@@ -89,7 +89,7 @@ Tailored to desktop browsers, tiling/floating WMs, keyboard workflows, and Web A
 - [x] **DW-10 — Client-Side Chat & AyuMoments Export:** paginated exporter supporting Markdown, JSON, and standalone searchable HTML (with AyuMoments deleted/edited history) via File System Access API / Blob fallback.
 - [x] **DW-11 — Document Picture-in-Picture Popout Polish:** persisted PiP window dimensions, auto-return toggle, and dedicated always-on-top MD3 Music Player mini-popout with palette tinting and synced lyrics.
 - [x] **DW-12 — Local Privacy Screen / Boss-Key Lock (`Ctrl+Shift+L`):** instant blur/lock overlay, idle auto-lock timer, privacy tab title override, and optional local SHA-256 salted PIN (visual shield only).
-- [x] **DW-13 — WebRTC Voice & Video Calls (Audit & Diagnostics):** verified Web K's built-in WebRTC P2P/Group/TdE2E Conference stack (`callSupport`, `groupCallSupport`, `conferenceCallSupport`, RNNoise `noiseSuppression`, `opusDred`), added live capability matrix + mic/camera test popup (`exterayondCallDiagnostics.tsx`), and wired call actions into Command Palette.
+- [x] **DW-13 — WebRTC Voice & Video Calls (Gecko/Firefox Enablement & Diagnostics):** removed blanket `!IS_FIREFOX` gate in `webrtcSupport.ts`, skipped local SDP munging for Gecko in `fixLocalOffer.ts`, switched Gecko DataChannel SDP to RFC 8841 (`UDP/DTLS/SCTP` + `a=sctp-port`) in `sdpBuilder.ts`, fixed session-level transport/fingerprint parsing in `parseMediaSectionInfo.ts` and `sdpCommon.ts`, and added live capability + engine + mic/camera test popup (`exterayondCallDiagnostics.tsx`).
 
 ---
 
