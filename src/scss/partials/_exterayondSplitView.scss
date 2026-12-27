@@ -1,0 +1,127 @@
+// Desktop / Web-exclusive (`DW-06`): wide-desktop Split View / Dual-Chat Pane.
+// Strictly scoped to `body.oe-split-view-active` so stock layout is untouched when off.
+
+body.oe-split-view-active {
+  --oe-split-left-start: calc(var(--folders-sidebar-offset) + var(--left-column-width) + var(--page-chats-padding));
+  --oe-split-right-end: var(--page-chats-padding);
+  --oe-split-avail: calc(100vw - var(--oe-split-left-start) - var(--oe-split-right-end));
+
+  &.is-right-column-shown:not(.right-column-floats) {
+    --oe-split-right-end: calc(var(--right-column-width) + var(--page-chats-padding));
+  }
+
+  #column-center {
+    inset-inline-start: var(--oe-split-left-start) !important;
+    inset-inline-end: auto !important;
+    width: calc(var(--oe-split-avail) * var(--oe-split-ratio, 50) / 100 - 4px) !important;
+    transform: none !important;
+    --chat-width: 100%;
+
+    .bubbles-inner {
+      max-width: calc(100% - var(--chat-bubbles-padding) * 2);
+    }
+  }
+
+  &.oe-resizing-split {
+    user-select: none;
+    cursor: col-resize;
+
+    #column-center,
+    .oe-column-split {
+      transition: none !important;
+    }
+  }
+}
+
+.oe-split-handle {
+  position: absolute;
+  inset-block: var(--page-chats-padding);
+  inset-inline-start: calc(
+    var(--oe-split-left-start) + var(--oe-split-avail) * var(--oe-split-ratio, 50) / 100 - 4px
+  );
+  width: 8px;
+  cursor: col-resize;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  &::after {
+    content: "";
+    width: 2px;
+    height: 36px;
+    border-radius: 999px;
+    background: var(--border-color);
+    transition: background-color 0.15s ease, height 0.15s ease;
+  }
+
+  &:hover::after {
+    background: var(--primary-color);
+    height: 56px;
+  }
+}
+
+.oe-column-split {
+  position: absolute;
+  inset-block: var(--page-chats-padding);
+  inset-inline-end: var(--oe-split-right-end);
+  width: calc(var(--oe-split-avail) * (100 - var(--oe-split-ratio, 50)) / 100 - 4px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: var(--oe-section-radius, 12px);
+  border: 1px solid var(--border-color);
+  background: var(--surface-color);
+  --chat-width: 100%;
+  z-index: 3;
+
+  .bubbles-inner {
+    max-width: calc(100% - var(--chat-bubbles-padding) * 2);
+  }
+}
+
+.oe-split-bar {
+  height: 2.25rem;
+  min-height: 2.25rem;
+  padding: 0 0.5rem 0 0.75rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--border-color);
+  background: var(--surface-color);
+  z-index: 4;
+}
+
+.oe-split-bar-title {
+  font-size: 0.75rem;
+  font-weight: var(--font-weight-bold);
+  color: var(--secondary-text-color);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.oe-split-bar-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.125rem;
+
+  .btn-icon {
+    width: 1.75rem;
+    height: 1.75rem;
+    font-size: 1rem;
+  }
+}
+
+.oe-split-chat-mount {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+
+  .oe-split-chat {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+}

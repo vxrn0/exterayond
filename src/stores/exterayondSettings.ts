@@ -619,7 +619,13 @@ export const OE_DEFAULTS = {
    */
   OEDesktopPipAutoReturn: true,
   OEDesktopPipWidth: 430,
-  OEDesktopPipHeight: 760
+  OEDesktopPipHeight: 760,
+  /**
+   * Desktop / Web-exclusive (`DW-06`): wide-desktop Split View / Dual-Chat Pane.
+   */
+  OEDesktopSplitView: false,
+  OEDesktopSplitViewRatio: 50,
+  OEDesktopSplitViewPeerId: ''
 } as const;
 
 export type ExterayondSettingsKey = keyof typeof OE_DEFAULTS;
@@ -678,7 +684,9 @@ const NUMERIC_RANGES: {[K in NumericKey]: readonly [min: number, max: number]} =
   OEDesktopBossKeyIdleMinutes: [0, 30],
   /** Desktop / Web-exclusive (`DW-11`): Document PiP dimensions. */
   OEDesktopPipWidth: [320, 900],
-  OEDesktopPipHeight: [400, 1200]
+  OEDesktopPipHeight: [400, 1200],
+  /** Desktop / Web-exclusive (`DW-06`): Split View primary pane width ratio (%). */
+  OEDesktopSplitViewRatio: [30, 70]
 };
 
 /** A value of the wrong type or out of range falls back like an untrusted import. */
