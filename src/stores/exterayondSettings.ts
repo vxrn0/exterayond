@@ -608,7 +608,11 @@ export const OE_DEFAULTS = {
    */
   OEDesktopBossKeyEnabled: false,
   OEDesktopBossKeyIdleMinutes: 0,
-  OEDesktopBossKeyBlurBackdrop: true
+  OEDesktopBossKeyBlurBackdrop: true,
+  /**
+   * Desktop / Web-exclusive (`DW-05`): keyboard-first Command Palette (`Ctrl+K` / `Cmd+K`).
+   */
+  OEDesktopCommandPalette: true
 } as const;
 
 export type ExterayondSettingsKey = keyof typeof OE_DEFAULTS;
