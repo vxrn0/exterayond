@@ -885,6 +885,11 @@ const ExterayondAppearance = () => {
           disabled={exterayondSettings.OEDesktopChatColumnFullWidth}
           onChange={(value) => setExterayondSetting('OEDesktopChatColumnWidth', value)}
         />
+        <Row clickable={() => import('@components/popups/exterayondUserCss').then((m) => m.default())}>
+          <Row.Icon icon="monospace" />
+          <Row.Title>{i18n('Exterayond.UserCss.Title')}</Row.Title>
+          <Row.Subtitle>{i18n('Exterayond.UserCss.Info')}</Row.Subtitle>
+        </Row>
       </Section>
     </>
   );
