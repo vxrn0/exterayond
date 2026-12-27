@@ -48,6 +48,22 @@ export default function addLeftSidebarShortcuts(handlers: {
   addKeys(['mod+f', 'alt+f', 'meta+f'], handlers.openSearch);
   addKeys(['mod+0', 'meta+0'], handlers.openSavedMessages, handlers.isSavedMessagesOpen);
 
+  // * DW-05: keyboard-first Command Palette (Ctrl+K / Cmd+K)
+  listenerSetter.addCleanup(addShortcutListener(['mod+k'], (_, event) => {
+    if(!exterayondSettings.OEDesktopCommandPalette) return;
+    // Preserve composer text-link shortcut if user has selected text inside input
+    const active = document.activeElement;
+    if(active?.closest('.input-message-input')) {
+      const selection = window.getSelection();
+      if(selection && !selection.isCollapsed && selection.toString().trim().length > 0) {
+        return;
+      }
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    void import('@lib/exterayondCommandPalette').then(({toggleCommandPalette}) => toggleCommandPalette());
+  }, false));
+
   // * DW-07: multi-account quick switcher (Alt+1..4)
   for(const slot of [1, 2, 3, 4] as ActiveAccountNumber[]) {
     listenerSetter.addCleanup(addShortcutListener([`alt+${slot}`], (_, event) => {

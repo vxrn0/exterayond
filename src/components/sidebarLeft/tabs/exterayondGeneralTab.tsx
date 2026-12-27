@@ -202,6 +202,17 @@ const General = () => {
           <Row.CheckboxFieldToggle>
             <CheckboxFieldTsx
               toggle
+              checked={exterayondSettings.OEDesktopCommandPalette}
+              onChange={(value) => setExterayondSetting('OEDesktopCommandPalette', value)}
+            />
+          </Row.CheckboxFieldToggle>
+          <Row.Title>{i18n('Exterayond.Palette.Enable')}</Row.Title>
+          <Row.Subtitle>{i18n('Exterayond.Palette.Enable.Info')}</Row.Subtitle>
+        </Row>
+        <Row>
+          <Row.CheckboxFieldToggle>
+            <CheckboxFieldTsx
+              toggle
               checked={exterayondSettings.OEDesktopAccountShortcuts}
               onChange={(value) => setExterayondSetting('OEDesktopAccountShortcuts', value)}
             />
