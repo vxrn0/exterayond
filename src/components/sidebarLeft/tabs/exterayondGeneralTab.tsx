@@ -108,6 +108,27 @@ const General = () => {
         ]}
         onChange={(value) => setExterayondSetting('useOSMDroidMap', value === 1)}
       />
+      <ExterayondSelectRow
+        title="Exterayond.MapPreviewProvider"
+        value={exterayondSettings.OEMapPreviewProvider}
+        options={[
+          {value: 0, label: 'Exterayond.MapPreviewProvider.Telegram'},
+          {value: 1, label: 'Exterayond.MapPreviewProvider.Yandex'},
+          {value: 2, label: 'Exterayond.MapPreviewProvider.Off'}
+        ]}
+        onChange={(value) => setExterayondSetting('OEMapPreviewProvider', value)}
+      />
+      <Row>
+        <Row.CheckboxFieldToggle>
+          <CheckboxFieldTsx
+            toggle
+            checked={exterayondSettings.OEMapFixCoordinateDrift}
+            onChange={(value) => setExterayondSetting('OEMapFixCoordinateDrift', value)}
+          />
+        </Row.CheckboxFieldToggle>
+        <Row.Title>{i18n('Exterayond.MapFixCoordinateDrift')}</Row.Title>
+        <Row.Subtitle>{i18n('Exterayond.MapFixCoordinateDrift.Info')}</Row.Subtitle>
+      </Row>
       <Row>
         <Row.CheckboxFieldToggle>
           <CheckboxFieldTsx
@@ -319,6 +340,11 @@ const General = () => {
           <Row.Icon icon="phone" />
           <Row.Title>{i18n('Exterayond.Calls.Diagnostics')}</Row.Title>
           <Row.Subtitle>{i18n('Exterayond.Calls.Diagnostics.Info')}</Row.Subtitle>
+        </Row>
+        <Row clickable={() => void import('@components/popups/exterayondPushDiagnostics').then(({default: showPushDiagnostics}) => showPushDiagnostics())}>
+          <Row.Icon icon="bell_filled" />
+          <Row.Title>{i18n('Exterayond.PushDiag.Title')}</Row.Title>
+          <Row.Subtitle>{i18n('Exterayond.PushDiag.Info')}</Row.Subtitle>
         </Row>
       </Section>
     </>
