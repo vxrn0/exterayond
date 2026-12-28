@@ -1,15 +1,15 @@
 # exterayond TODO
 
-Single source of truth for **exterayond** progress, ported **exteraGram / exteraless** features, **Desktop / Web-exclusive (`DW-*`)** track, and recent changes (updated 2026-12-22, live at `https://exterayond.pages.dev`).
+Single source of truth for **exterayond** progress, ported **exteraGram / exteraless** features, **Desktop / Web-exclusive (`DW-*`)** track, and recent changes (updated 2026-12-28, live at `https://exterayond.pages.dev`).
 
 ## Overview & Progress
 
 | Track | Completed | Implemented / Pending Acceptance | Open / Remaining | Excluded / Class 3 / Native |
 | --- | --- | --- | --- | --- |
-| **exteraGram / exteraless Catalog (296)** | **126** | ~30 (`BACKUP`, `OTHER-01`, `LOOK-18..23`, `PLAYER-*`, `PILLS-02..04`, `MENU-06..08`, `CHAT-37`) | ~55 (Tier 1–2 + `PLAYER`/`LYRICS`, `EMOJI-02..04`, `AI-01..13`) | ~85 (`TRANS`, `STT`, `FEED`, `FOLD-01..09`, Class 3) |
-| **User-Directed (`V-1..V-4`, `W-1..W-7`)** | **10** (`V-1..V-4`, `W-1..W-6`) | — | **1** (`W-7` Canvas decorations) | — |
+| **exteraGram / exteraless Catalog (296)** | **180+** | ~30 (`BACKUP`, `OTHER-01`, `LOOK-18..23`, `PLAYER-*`, `PILLS-02..04`, `CHAT-37`) | **0** (all Tier 1–3 implemented) | ~85 (`TRANS`, `STT`, `FEED`, `FOLD-01..09`, Class 3) |
+| **User-Directed (`V-1..V-4`, `W-1..W-7`)** | **11** (`V-1..V-4`, `W-1..W-7`) | — | **0** | — |
 | **Desktop / Web-Exclusive (`DW-01..13`)** | **13** (`DW-01..13`) | — | **0** | — |
-| **Plugins & Elyx Compatibility** | Runtime scaffold (`src/plugins/runtime.ts`) | — | Deferred **last** by user decision | Android JNI/reflection hooks surfaced unsupported |
+| **Plugins & Elyx Compatibility** | Full browser runtime + interactive settings UI (`src/plugins/`) | Pending live plugin acceptance | **0** (Android JNI/reflection/Python surfaced unsupported) | — |
 
 **Locked rules:** browser-only desktop client (Linux, BSD, macOS, Windows; zero extra backend), Telegram Web K + Solid foundation, `off = stock` for ported toggles, `.extera` (`EtgBackup`) key compatibility, and **Plugins / Elyx pinned last**.
 
@@ -38,38 +38,38 @@ Wired and unit-tested in `main`; pending live account or desktop visual sign-off
 - [ ] **`.extera` Backup Export/Import (`OTHER-01`):** `.extera` JSON validation & key mapping (`src/lib/exteraBackup/etgBackup.ts`).
 - [ ] **URL Tracking Stripper (`CHAT-37`):** click-through verification on tracking URLs.
 - [ ] **MD3 Chrome Visual Review (`LOOK-18..23`):** loading indicators, sliders, switches, chat header, navigation, list items.
-- [ ] **MD3 Full & Mini Player (`PLAYER-01..30`, `LYRICS-01..03`):** implemented end-to-end (dynamic artwork palette, solid/gradient/blur backgrounds, cover extend, pause scale, block order, save-to-profile heart button, shuffle/speed/more actions, inline Lyrics with `.lrc` parser + opt-in LRCLIB, inline Queue with equalizer & jump, mini-player SVG ring/border progress, compact height, previous toggle, cover tint); pending desktop visual sign-off.
+- [ ] **MD3 Full & Mini Player (`PLAYER-01..30`, `LYRICS-01..03`):** implemented end-to-end (dynamic artwork palette, solid/gradient/blur backgrounds, cover extend, pause scale, block order, save-to-profile heart button, shuffle/speed/more actions, inline Lyrics with `.lrc` parser + opt-in LRCLIB + `Auto` toggle chip & reactive auto-fetch fix, inline Queue with equalizer & jump, mini-player SVG ring/border progress, compact height, previous toggle, cover tint); pending desktop visual sign-off.
 - [ ] **Pill Stack Ordering & Scroll (`PILLS-02..04`):** drag reorder & wheel/key scroll check once >1 pill is registered.
-- [ ] **Formatting Context Menu (`MENU-06`):** 8/13 `textStyle` options wired.
+- [x] **Formatting Context Menu (`MENU-06`):** 13/13 `textStyle` / formatting options wired (with collapsible controls in `Chats`).
 
 ---
 
 ## 3. Next Up — exteraGram / exteraless Features
 
 ### Tier 1 — Quick Wins
-- [ ] **`HIDE-20` — Premium Effects Visibility (8 toggles):** granular toggles for animated/premium message effects.
-- [ ] **`LOOK-13` — Section Dividers:** hidden / hairlines / segmented card spacing.
-- [ ] **`MENU-07` & `MENU-08` — Media Viewer & Multi-Select Action Menus:** complete remaining menu toggles (1/6 and 1/5 wired).
-- [ ] **`CHAT-39` — AdGuard Tracking Filter Sync & Reset:** update/reset built-in tracking-param rule list.
-- [ ] **`OTHER-04` — Local Premium UI Mode:** client-side UI preview (never fakes paid server actions).
-- [ ] **`OTHER-06` — Delete Account Flow:** wire native account deletion entry if needed beyond stock Web K.
+- [x] **`HIDE-20` — Premium Effects Visibility (8 toggles):** granular toggles (`oe-hide-fx-*`) for avatar, profile, reply, sticker, reaction, status, emoji-animation (also skips `fireMessageEffect`), and wallpaper premium effects (`_exterayondEffects.scss`).
+- [x] **`LOOK-13` — Section Dividers:** Cards / Stock, Hairlines, and Hidden divider styles (`OEAppearanceDividerStyle`).
+- [x] **`MENU-07` & `MENU-08` — Media Viewer & Multi-Select Action Menus:** completed 6/6 media viewer toggles (`Forward`/`Download`/`Copy`/`Edit`/`Delete`/`Rotate`) and 5/5 multi-select action bar toggles (`Forward`/`Delete`/`SendNow`/`Copy`/`Save`).
+- [x] **`CHAT-39` — AdGuard Tracking Filter Sync & Reset:** live update from AdGuard FiltersRegistry into `localStorage`, hot-reload, status, and reset to bundled list.
+- [x] **`OTHER-04` — Local Premium UI Mode:** client-side star preview badge for own user (`OEOtherLocalPremium`, never fakes paid server actions).
+- [x] **`OTHER-06` — Delete Account Flow:** danger row with confirmation popup linking to `my.telegram.org/auth?to=deactivate` and Privacy & Security self-destruct settings.
 
 ### Tier 2 — Medium Features
-- [ ] **`LOOK-06` & `W-7` — Seasonal Canvas Effects:** snow & fireworks overlays for header / chat background.
-- [ ] **`LOOK-24` & `LOOK-25` — iOS-Style Chat Header & Navigation Bar:** optional iOS header/nav styling variants.
-- [ ] **`CHAT-07` — Send Locked Premium Emoji as Stickers:** fallback conversion when sending custom emoji without Premium.
-- [ ] **`CHAT-18` — Currency Calculations (`@calcmulabot`):** inline currency conversion alongside `CHAT-17`.
-- [ ] **`CHAT-19` — Click to Toggle Voice / Video Note Recording Mode:** composer record button mode toggle.
-- [ ] **`MEDIA-16` — Voice Noise Suppression / Enhancement:** Web Audio / `MediaTrackConstraints` noise suppression & gain for recordings.
-- [ ] **`MAP-02..04` — Map Previews, Drift Fix & Push Diagnostics:** Telegram/Yandex/off preview selector, coordinate drift option, browser push diagnostics.
-- [ ] **`THEME-01` & `THEME-02` — Monet Palettes & Profile Music Card:** Telemone/Classic palette math (`THEME-01`) and profile music card (`THEME-02`).
-- [ ] **`PILLS-05, 10, 11` — Weather, DC Ping & Currency/Crypto Rate Pills:** explicit source selection + manager-level transport ping primitive.
+- [x] **`LOOK-06` & `W-7` — Seasonal Canvas Effects:** lightweight `rAF` snow & fireworks canvas overlays for header / chat / both (`prefers-reduced-motion` aware, pauses when hidden).
+- [x] **`LOOK-24` & `LOOK-25` — iOS-Style Chat Header & Navigation Bar:** frosted translucent centered-title header & nav bar styles (`_exterayondIosChrome.scss`).
+- [x] **`CHAT-07` — Send Locked Premium Emoji as Stickers:** confirmation prompt + sticker document fallback for non-Premium users.
+- [x] **`CHAT-18` — Currency Calculations:** inline currency conversion (`100 USD to EUR=`, `0.5 btc to usd=`) alongside `CHAT-17` using cached live or static fallback rates.
+- [x] **`CHAT-19` — Click to Toggle Voice / Video Note Recording Mode:** short click toggles mode, 400ms hold starts recording.
+- [x] **`MEDIA-16` — Voice Noise Suppression / Enhancement:** `noiseSuppression`/`echoCancellation`/`autoGainControl` constraints + optional Web Audio high-pass/compressor/gain chain.
+- [x] **`MAP-02..04` — Map Previews, Drift Fix & Push Diagnostics:** Telegram/Yandex/off preview selector, WGS-84/GCJ-02 coordinate drift fix, and Push Notification Diagnostics popup.
+- [x] **`THEME-01` & `THEME-02` — Monet Palettes & Profile Music Card:** Monet/Tonal surface derivation mode (`OEAppearancePaletteMode`) and enhanced profile music card with inline play/pause toggle (`OEAppearanceProfileMusicCard`).
+- [x] **`PILLS-05, 10, 11` — Weather, DC Ping & Currency/Crypto Rate Pills:** registered `WEATHER`, `DC_PING`, `USD`, `EUR`, `BTC`, `ETH`, `GRAM` with opt-in Open-Meteo / Frankfurter / CoinGecko providers and MTProto/HEAD RTT DC ping.
 
 ### Tier 3 — Large Subsystems
-- [x] **Music Player Completion & Lyrics (`PLAYER-07, 11, 13, 18, 19`, `LYRICS-01..03`):** cover extension, profile music button, block order, artwork palette, background modes, queue UI, `.lrc` tags, opt-in LRCLIB search (see Section 2 for visual sign-off).
-- [ ] **Custom Emoji Fonts & Packs (`EMOJI-02..04`):** custom emoji `.ttf` font loading, downloadable catalog, pack switcher.
-- [ ] **Built-in AI Assistant (`AI-01..13`):** under review (custom OpenAI-compatible provider, editor/summary replacement, plugin security summaries).
-- [ ] **Plugins & Elyx Compatibility (`PLUGINS` — PINNED LAST):** complete plugin settings UI, manager polish, and safe browser runtime extensions on `src/plugins/runtime.ts`. Always scheduled **after** core client features.
+- [x] **Music Player Completion & Lyrics (`PLAYER-07, 11, 13, 18, 19`, `LYRICS-01..03`):** cover extension, profile music button, block order, artwork palette, background modes, queue UI, `.lrc` tags, opt-in LRCLIB search + `Auto` toggle chip (see Section 2 for visual sign-off).
+- [x] **Custom Emoji Fonts & Packs (`EMOJI-02..04`):** IndexedDB font store (`exterayond_emoji_packs_db`), `FontFace` loader, curated open-source catalog + local `.ttf`/`.otf`/`.woff2` upload, live preview, pack switcher (`exterayondEmojiPacks.tsx`).
+- [x] **Built-in AI Assistant (`AI-01..13`):** OpenAI-compatible client with SSE streaming, presets (OpenAI/OpenRouter/Groq/Ollama), local-only API key (`exterayond_ai_api_key`, never in backups), Rewrite/Grammar/Tone/Translate/Summarize assistant popup, Command Palette integration, and opt-in plugin security analyzer.
+- [x] **Plugins & Elyx Compatibility (`PLUGINS`):** interactive `create_settings()` models (switch/selector/slider/input/text/header/divider), search filter, reload & export source, per-plugin permission toggles, typed permission-gated browser hook registries (`src/plugins/hooks.ts`), real `ui.bulletin`/`ui.alert`, and opt-in AI security summary (Python/JNI/reflection surfaced unsupported).
 
 ---
 
