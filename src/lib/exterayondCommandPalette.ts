@@ -307,6 +307,39 @@ export async function getCommandItems(query: string, mru: string[]): Promise<Pal
         showDiagnostics();
       }
     },
+    {
+      id: 'cmd:ai-assistant',
+      title: I18n.format('Exterayond.Ai.Assistant.Title', true),
+      subtitle: I18n.format('Exterayond.Palette.Cat.Commands', true),
+      icon: 'ai_star1',
+      keywords: 'ai assistant rewrite grammar translate tone prompt llm openai ollama',
+      run: async() => {
+        const {default: showAiAssistant} = await import('@components/popups/exterayondAiAssistant');
+        showAiAssistant();
+      }
+    },
+    {
+      id: 'cmd:ai-summarize-chat',
+      title: I18n.format('Exterayond.Ai.Cmd.SummarizeChat', true),
+      subtitle: I18n.format('Exterayond.Palette.Cat.Commands', true),
+      icon: 'ai_letters',
+      keywords: 'ai summarize summary chat messages tldr recap',
+      run: async() => {
+        const {default: showAiAssistant} = await import('@components/popups/exterayondAiAssistant');
+        showAiAssistant({initialMode: 'summarize', autoRun: true});
+      }
+    },
+    {
+      id: 'cmd:ai-settings',
+      title: I18n.format('Exterayond.Ai.Settings.Title', true),
+      subtitle: I18n.format('Exterayond.Palette.Cat.Commands', true),
+      icon: 'ai_style_tone',
+      keywords: 'ai settings api key model base url provider openai openrouter groq ollama',
+      run: async() => {
+        const {default: showAiSettings} = await import('@components/popups/exterayondAiSettings');
+        showAiSettings();
+      }
+    },
     ...extraCommands
   ];
 
