@@ -11,14 +11,38 @@ import {UrlCleaner} from './urlCleaner';
 
 export {UrlCleaner} from './urlCleaner';
 
+export const ADGUARD_TRACKING_FILTER_URL =
+  'https://raw.githubusercontent.com/AdguardTeam/FiltersRegistry/master/filters/filter_17_TrackParam/filter.txt';
+const RULES_OVERRIDE_KEY = 'exterayond_adguard_rules_override';
+const RULES_UPDATED_AT_KEY = 'exterayond_adguard_rules_updated_at';
+
 let cleaner: UrlCleaner | undefined;
 let cleanerPromise: Promise<UrlCleaner | undefined> | undefined;
+let bundledUpdatedAt: string | undefined;
+
+const readOverride = (): {text: string, updatedAt?: string} | undefined => {
+  try {
+    const text = globalThis.localStorage?.getItem(RULES_OVERRIDE_KEY);
+    if(!text) return undefined;
+    const updatedAt = globalThis.localStorage?.getItem(RULES_UPDATED_AT_KEY) || filterTimeUpdated(text);
+    return {text, updatedAt};
+  } catch{
+    return undefined;
+  }
+};
+
+const loadBundledText = async(): Promise<string> => {
+  const {default: text} = await import('../../assets/adguard_url_tracking.txt?raw');
+  bundledUpdatedAt = filterTimeUpdated(text);
+  return text;
+};
 
 const loadCleaner = async(): Promise<UrlCleaner | undefined> => {
   if(cleaner) return cleaner;
   cleanerPromise ??= (async() => {
     try {
-      const {default: text} = await import('../../assets/adguard_url_tracking.txt?raw');
+      const override = readOverride();
+      const text = override ? override.text : await loadBundledText();
       // * the AdGuard filter is data, not code — parse, never execute
       cleaner = UrlCleaner.fromAdGuardFilter(text);
       return cleaner;
@@ -29,6 +53,76 @@ const loadCleaner = async(): Promise<UrlCleaner | undefined> => {
   })();
 
   return cleanerPromise;
+};
+
+export interface TrackingFilterStatus {
+  isCustom: boolean;
+  ruleCount: number;
+  updatedAt?: string;
+}
+
+/** Fetches fresh AdGuard URL Tracking Protection rules and hot-reloads the live cleaner. */
+export const updateTrackingFilterRules = async(): Promise<TrackingFilterStatus> => {
+  const response = await fetch(ADGUARD_TRACKING_FILTER_URL);
+  if(!response.ok) {
+    throw new Error(`HTTP ${response.status}`);
+  }
+  const text = await response.text();
+  const next = UrlCleaner.fromAdGuardFilter(text);
+  if(!next.ruleCount) {
+    throw new Error('Empty or invalid AdGuard filter');
+  }
+  const updatedAt = filterTimeUpdated(text) || new Date().toISOString().split('T')[0];
+  try {
+    globalThis.localStorage?.setItem(RULES_OVERRIDE_KEY, text);
+    globalThis.localStorage?.setItem(RULES_UPDATED_AT_KEY, updatedAt);
+  } catch{
+    // Keep hot-reloaded instance even if localStorage quota is full.
+  }
+  cleaner = next;
+  cleanerPromise = Promise.resolve(next);
+  return {
+    isCustom: true,
+    ruleCount: next.ruleCount,
+    updatedAt
+  };
+};
+
+/** Clears custom rules and hot-reloads the bundled AdGuard tracking filter. */
+export const resetTrackingFilterRules = async(): Promise<TrackingFilterStatus> => {
+  try {
+    globalThis.localStorage?.removeItem(RULES_OVERRIDE_KEY);
+    globalThis.localStorage?.removeItem(RULES_UPDATED_AT_KEY);
+  } catch{
+    // ignore storage errors
+  }
+  const text = await loadBundledText();
+  const next = UrlCleaner.fromAdGuardFilter(text);
+  cleaner = next;
+  cleanerPromise = Promise.resolve(next);
+  return {
+    isCustom: false,
+    ruleCount: next.ruleCount,
+    updatedAt: bundledUpdatedAt
+  };
+};
+
+/** Returns current tracking filter source, parsed rule count, and last updated date. */
+export const getTrackingFilterStatus = async(): Promise<TrackingFilterStatus> => {
+  const override = readOverride();
+  const instance = await loadCleaner();
+  if(!override && !bundledUpdatedAt) {
+    try {
+      await loadBundledText();
+    } catch{
+      // ignore
+    }
+  }
+  return {
+    isCustom: Boolean(override),
+    ruleCount: instance?.ruleCount ?? 0,
+    updatedAt: override ? override.updatedAt : bundledUpdatedAt
+  };
 };
 
 // * two copies of one pattern: `test` on a global regex advances lastIndex

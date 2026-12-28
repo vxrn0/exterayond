@@ -98,6 +98,10 @@ const ruleMatchesUrl = (rule: AdGuardRule, host: string, pathAndQuery: string, f
 export class UrlCleaner {
   constructor(private rules: AdGuardRule[]) {}
 
+  get ruleCount(): number {
+    return this.rules.length;
+  }
+
   clean(url: string): string {
     const parsed = ParsedUrl.parse(url);
     if(!parsed) return url;

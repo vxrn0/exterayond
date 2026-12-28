@@ -1,12 +1,20 @@
+import {createSignal, onMount} from 'solid-js';
 import Row from '@components/rowTsx';
 import Section from '@components/section';
 import RangeSettingSelector from '@components/rangeSettingSelector';
 import CheckboxFieldTsx from '@components/checkboxFieldTsx';
 import ExterayondSelectRow from '@components/exterayondSelectRow';
 import LottieAnimation from '@components/lottieAnimation';
+import {toastNew} from '@components/toast';
 import {hotReloadGuard} from '@lib/solidjs/hotReloadGuardProvider';
 import {useSuperTab} from '@components/solidJsTabs/superTabProvider';
-import {i18n, LangPackKey} from '@lib/langPack';
+import I18n, {i18n, LangPackKey} from '@lib/langPack';
+import {
+  getTrackingFilterStatus,
+  resetTrackingFilterRules,
+  updateTrackingFilterRules,
+  type TrackingFilterStatus
+} from '@lib/linkCleaner';
 import {
   useExterayondSettings,
   getStickerTimeMode,
@@ -67,6 +75,48 @@ const REACTION_TOGGLES: Array<[key: ExterayondSettingsKey, langKey: LangPackKey]
 const ExterayondChats = () => {
   const [exterayondSettings, setExterayondSetting] = useExterayondSettings();
   const [tab] = useSuperTab();
+  const [filterStatus, setFilterStatus] = createSignal<TrackingFilterStatus>();
+  const [filterBusy, setFilterBusy] = createSignal(false);
+
+  onMount(() => {
+    void getTrackingFilterStatus().then(setFilterStatus).catch(() => {});
+  });
+
+  const filterStatusLabel = () => {
+    const status = filterStatus();
+    if(!status) return i18n('Exterayond.StripTracking.StatusLoading');
+    const source = I18n.format(status.isCustom ? 'Exterayond.StripTracking.SourceCustom' : 'Exterayond.StripTracking.SourceBundled', true);
+    const updated = status.updatedAt || '—';
+    return I18n.format('Exterayond.StripTracking.StatusValue', true, [source, status.ruleCount, updated]);
+  };
+
+  const handleUpdateFilter = async() => {
+    if(filterBusy()) return;
+    setFilterBusy(true);
+    try {
+      const next = await updateTrackingFilterRules();
+      setFilterStatus(next);
+      toastNew({langPackKey: 'Exterayond.StripTracking.UpdateDone', langPackArguments: [next.ruleCount]});
+    } catch{
+      toastNew({langPackKey: 'Exterayond.StripTracking.UpdateFailed'});
+    } finally {
+      setFilterBusy(false);
+    }
+  };
+
+  const handleResetFilter = async() => {
+    if(filterBusy()) return;
+    setFilterBusy(true);
+    try {
+      const next = await resetTrackingFilterRules();
+      setFilterStatus(next);
+      toastNew({langPackKey: 'Exterayond.StripTracking.ResetDone'});
+    } catch{
+      toastNew({langPackKey: 'Error.AnError'});
+    } finally {
+      setFilterBusy(false);
+    }
+  };
 
   // * CHAT-10 — the selector offers the filtered option list (Android's
   // * showDoubleTapOptions minus the values the web cannot back), while the
@@ -244,6 +294,19 @@ const ExterayondChats = () => {
             <Row.Title>{i18n(langKey)}</Row.Title>
           </Row>
         ))}
+        <Row>
+          <Row.Title>{i18n('Exterayond.StripTracking.Status')}</Row.Title>
+          <Row.Subtitle>{filterStatusLabel()}</Row.Subtitle>
+        </Row>
+        <Row disabled={filterBusy()} clickable={() => void handleUpdateFilter()}>
+          <Row.Icon icon="reload_star" />
+          <Row.Title>{i18n('Exterayond.StripTracking.Update')}</Row.Title>
+          <Row.Subtitle>{i18n('Exterayond.StripTracking.UpdateInfo')}</Row.Subtitle>
+        </Row>
+        <Row disabled={filterBusy() || !filterStatus()?.isCustom} clickable={() => void handleResetFilter()}>
+          <Row.Icon icon="delete" />
+          <Row.Title>{i18n('Exterayond.StripTracking.Reset')}</Row.Title>
+        </Row>
       </Section>
       <Section name="Exterayond.ChannelPosts" caption="Exterayond.ChannelPosts.Info">
         <Row>
@@ -336,121 +399,56 @@ const ExterayondChats = () => {
         <ToggleRow settingKey="showReport" title="Exterayond.MenuReport" />
         <ToggleRow settingKey="showMessageDetails" title="Exterayond.MenuDetails" />
       </Section>
-      {/* MENU-06 — the text-style composition (Android's textStyleRow and
-          TextStyleDialog): the formatting buttons the web tooltip carries and
-          Android keys; the order editor and the Android-only items are
-          recorded in the checklist */}
+      {/* MENU-06 — all 13/13 composer formatting tooltip buttons (12 Text* keys + AI editor) */}
       <Section name="Exterayond.TextStyle" caption="Exterayond.TextStyle.Info">
-        <Row>
-          <Row.CheckboxFieldToggle>
-            <CheckboxFieldTsx
-              toggle
-              checked={exterayondSettings.TextBold as boolean}
-              onChange={(value) => setExterayondSetting('TextBold', value)}
-            />
-          </Row.CheckboxFieldToggle>
-          <Row.Title>{i18n('KeyboardShortcuts.Action.Bold')}</Row.Title>
-        </Row>
-        <Row>
-          <Row.CheckboxFieldToggle>
-            <CheckboxFieldTsx
-              toggle
-              checked={exterayondSettings.TextItalic as boolean}
-              onChange={(value) => setExterayondSetting('TextItalic', value)}
-            />
-          </Row.CheckboxFieldToggle>
-          <Row.Title>{i18n('KeyboardShortcuts.Action.Italic')}</Row.Title>
-        </Row>
-        <Row>
-          <Row.CheckboxFieldToggle>
-            <CheckboxFieldTsx
-              toggle
-              checked={exterayondSettings.TextUnderline as boolean}
-              onChange={(value) => setExterayondSetting('TextUnderline', value)}
-            />
-          </Row.CheckboxFieldToggle>
-          <Row.Title>{i18n('KeyboardShortcuts.Action.Underline')}</Row.Title>
-        </Row>
-        <Row>
-          <Row.CheckboxFieldToggle>
-            <CheckboxFieldTsx
-              toggle
-              checked={exterayondSettings.TextStrikethrough as boolean}
-              onChange={(value) => setExterayondSetting('TextStrikethrough', value)}
-            />
-          </Row.CheckboxFieldToggle>
-          <Row.Title>{i18n('KeyboardShortcuts.Action.Strikethrough')}</Row.Title>
-        </Row>
-        <Row>
-          <Row.CheckboxFieldToggle>
-            <CheckboxFieldTsx
-              toggle
-              checked={exterayondSettings.TextQuote as boolean}
-              onChange={(value) => setExterayondSetting('TextQuote', value)}
-            />
-          </Row.CheckboxFieldToggle>
-          <Row.Title>{i18n('Quote')}</Row.Title>
-        </Row>
-        <Row>
-          <Row.CheckboxFieldToggle>
-            <CheckboxFieldTsx
-              toggle
-              checked={exterayondSettings.TextSpoiler as boolean}
-              onChange={(value) => setExterayondSetting('TextSpoiler', value)}
-            />
-          </Row.CheckboxFieldToggle>
-          <Row.Title>{i18n('KeyboardShortcuts.Action.Spoiler')}</Row.Title>
-        </Row>
-        <Row>
-          <Row.CheckboxFieldToggle>
-            <CheckboxFieldTsx
-              toggle
-              checked={exterayondSettings.TextLink as boolean}
-              onChange={(value) => setExterayondSetting('TextLink', value)}
-            />
-          </Row.CheckboxFieldToggle>
-          <Row.Title>{i18n('KeyboardShortcuts.Action.Link')}</Row.Title>
-        </Row>
-        <Row>
-          <Row.CheckboxFieldToggle>
-            <CheckboxFieldTsx
-              toggle
-              checked={exterayondSettings.TextCreateDate as boolean}
-              onChange={(value) => setExterayondSetting('TextCreateDate', value)}
-            />
-          </Row.CheckboxFieldToggle>
-          <Row.Title>{i18n('AddDate')}</Row.Title>
-        </Row>
+        <details class="exterayond-options-reveal">
+          <summary>{i18n('Exterayond.TextStyle.Customize')}</summary>
+          <ToggleRow settingKey="TextBold" title="KeyboardShortcuts.Action.Bold" />
+          <ToggleRow settingKey="TextItalic" title="KeyboardShortcuts.Action.Italic" />
+          <ToggleRow settingKey="TextUnderline" title="KeyboardShortcuts.Action.Underline" />
+          <ToggleRow settingKey="TextStrikethrough" title="KeyboardShortcuts.Action.Strikethrough" />
+          <ToggleRow settingKey="TextQuote" title="Quote" />
+          <ToggleRow settingKey="TextSpoiler" title="KeyboardShortcuts.Action.Spoiler" />
+          <ToggleRow settingKey="TextLink" title="KeyboardShortcuts.Action.Link" />
+          <ToggleRow settingKey="TextCreateDate" title="AddDate" />
+          <ToggleRow settingKey="TextMonospace" title="KeyboardShortcuts.Action.Monospace" />
+          <ToggleRow settingKey="TextHighlight" title="Chat.Input.Editor.Format.Highlight" />
+          <ToggleRow settingKey="TextSubscript" title="Chat.Input.Editor.Format.Subscript" />
+          <ToggleRow settingKey="TextSuperscript" title="Chat.Input.Editor.Format.Superscript" />
+          <Row>
+            <Row.CheckboxFieldToggle>
+              <CheckboxFieldTsx
+                toggle
+                checked={!exterayondSettings.OEAppearanceHideAiEditor}
+                onChange={(value) => setExterayondSetting('OEAppearanceHideAiEditor', !value)}
+              />
+            </Row.CheckboxFieldToggle>
+            <Row.Title>{i18n('Chat.Input.Editor.Toolbar.AI')}</Row.Title>
+          </Row>
+        </details>
       </Section>
-      {/* MENU-07 — the media viewer menu composition (Android's mediaViewerMenu
-          group): the web viewer menu carries only the Forward row of Android's
-          six; the rest are recorded in the checklist */}
+      {/* MENU-07 — all 6/6 media viewer action controls */}
       <Section name="Exterayond.MediaViewerMenu">
-        <Row>
-          <Row.CheckboxFieldToggle>
-            <CheckboxFieldTsx
-              toggle
-              checked={exterayondSettings.MediaViewerMenuItemForward as boolean}
-              onChange={(value) => setExterayondSetting('MediaViewerMenuItemForward', value)}
-            />
-          </Row.CheckboxFieldToggle>
-          <Row.Title>{i18n('Exterayond.MediaViewerMenu.Forward')}</Row.Title>
-        </Row>
+        <details class="exterayond-options-reveal">
+          <summary>{i18n('Exterayond.MediaViewerMenu.Customize')}</summary>
+          <ToggleRow settingKey="MediaViewerMenuItemForward" title="Exterayond.MediaViewerMenu.Forward" />
+          <ToggleRow settingKey="MediaViewerMenuItemDownload" title="MediaViewer.Context.Download" />
+          <ToggleRow settingKey="MediaViewerMenuItemCopy" title="Copy" />
+          <ToggleRow settingKey="MediaViewerMenuItemEdit" title="Edit" />
+          <ToggleRow settingKey="MediaViewerMenuItemDelete" title="Delete" />
+          <ToggleRow settingKey="MediaViewerMenuItemRotate" title="MediaEditor.RotateLeft" />
+        </details>
       </Section>
-      {/* MENU-08 — the selection action bar (Android's actionBarButtons group):
-          the web bar carries only the forward button of Android's five; the
-          rest are recorded in the checklist */}
+      {/* MENU-08 — all 5/5 selection action bar controls */}
       <Section name="Exterayond.ActionBarButtons">
-        <Row>
-          <Row.CheckboxFieldToggle>
-            <CheckboxFieldTsx
-              toggle
-              checked={exterayondSettings.ActionBarButtonForward as boolean}
-              onChange={(value) => setExterayondSetting('ActionBarButtonForward', value)}
-            />
-          </Row.CheckboxFieldToggle>
-          <Row.Title>{i18n('Exterayond.ActionBarButtons.Forward')}</Row.Title>
-        </Row>
+        <details class="exterayond-options-reveal">
+          <summary>{i18n('Exterayond.ActionBarButtons.Customize')}</summary>
+          <ToggleRow settingKey="ActionBarButtonForward" title="Exterayond.ActionBarButtons.Forward" />
+          <ToggleRow settingKey="ActionBarButtonDelete" title="Delete" />
+          <ToggleRow settingKey="ActionBarButtonSendNow" title="MessageScheduleSend" />
+          <ToggleRow settingKey="ActionBarButtonCopy" title="Copy" />
+          <ToggleRow settingKey="ActionBarButtonSave" title="SavedMessages" />
+        </details>
       </Section>
       {doubleTapSection}
       <Section name="Exterayond.StickerSize" caption="Exterayond.StickerSize.Info">
