@@ -63,6 +63,7 @@ import findUpAsChild from '@helpers/dom/findUpAsChild';
 import liteMode from '@helpers/liteMode';
 import {avatarNew, findUpAvatar} from '@components/avatarNew';
 import {Middleware, MiddlewareHelper, getMiddleware} from '@helpers/middleware';
+import {exterayondSettings} from '@stores/exterayondSettings';
 import onMediaLoad, {shouldIgnoreVideoError} from '@helpers/onMediaLoad';
 import handleVideoLeak from '@helpers/dom/handleVideoLeak';
 import Icon from '@components/icon';
@@ -2396,7 +2397,7 @@ export default class AppMediaViewerBase<
     // its player chrome, so the controls bar is hidden while rotated (see
     // updateVideoControlsLock) — same as zoom. Live streams are excluded (they're
     // full-bleed / PiP and have no still frame to straighten).
-    this.buttons.rotate.classList.toggle('hide', isLiveStream);
+    this.buttons.rotate.classList.toggle('hide', isLiveStream || !exterayondSettings.MediaViewerMenuItemRotate);
 
     const container = this.content.media;
     const useContainerAsTarget = !target || target === container;

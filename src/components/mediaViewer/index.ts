@@ -112,8 +112,16 @@ export default class AppMediaViewer extends AppMediaViewerBase<'caption', 'delet
   /** The last options `setMessageActionVisibility` ran with — the MENU-07 toggle re-runs it live. */
   private lastActionVisibility?: Parameters<AppMediaViewer['setMessageActionVisibility']>[0];
   private forwardToggleListenerBound = false;
+  private static readonly MENU_SETTING_KEYS = new Set([
+    'MediaViewerMenuItemForward',
+    'MediaViewerMenuItemDownload',
+    'MediaViewerMenuItemCopy',
+    'MediaViewerMenuItemEdit',
+    'MediaViewerMenuItemDelete',
+    'MediaViewerMenuItemRotate'
+  ]);
   private forwardToggleListener = ({key}: {key: string}) => {
-    if(key === 'MediaViewerMenuItemForward' && this.lastActionVisibility) {
+    if(AppMediaViewer.MENU_SETTING_KEYS.has(key) && this.lastActionVisibility) {
       this.setMessageActionVisibility(this.lastActionVisibility);
     }
   };
@@ -747,42 +755,43 @@ export default class AppMediaViewer extends AppMediaViewerBase<'caption', 'delet
 
     this.canShareAtTime = !(options.cantShareAtTime ?? true);
 
-    const actions: [(HTMLElement | ButtonMenuItemOptionsVerifiable)[], boolean][] = [
-      [[this.buttons.edit, this.btnMenuEdit], options.cantEdit],
-      [[this.buttons.forward, this.btnMenuForward], options.cantForward],
-      [[this.buttons.copy, this.btnMenuCopy], options.cantCopy],
-      [[this.buttons.download, this.btnMenuDownload], options.cantDownload],
-      [[this.btnMenuSetMainPhoto], options.cantSetMainPhoto ?? true],
-      [[this.btnMenuReportPhoto], options.cantReportPhoto ?? true],
-      [[this.buttons.delete, this.btnMenuDelete], options.cantDelete]
+    const actions: [(HTMLElement | ButtonMenuItemOptionsVerifiable)[], boolean, boolean][] = [
+      [[this.buttons.edit, this.btnMenuEdit], options.cantEdit, exterayondSettings.MediaViewerMenuItemEdit],
+      [[this.buttons.forward, this.btnMenuForward], options.cantForward, exterayondSettings.MediaViewerMenuItemForward],
+      [[this.buttons.copy, this.btnMenuCopy], options.cantCopy, exterayondSettings.MediaViewerMenuItemCopy],
+      [[this.buttons.download, this.btnMenuDownload], options.cantDownload, exterayondSettings.MediaViewerMenuItemDownload],
+      [[this.btnMenuSetMainPhoto], options.cantSetMainPhoto ?? true, true],
+      [[this.btnMenuReportPhoto], options.cantReportPhoto ?? true, true],
+      [[this.buttons.delete, this.btnMenuDelete], options.cantDelete, exterayondSettings.MediaViewerMenuItemDelete]
     ];
 
-    actions.forEach(([buttons, hide]) => {
+    actions.forEach(([buttons, hide, menuAllowed]) => {
+      const hidden = hide || !menuAllowed;
       buttons.forEach((button) => {
         if(button instanceof HTMLElement) {
           // * hidden on every page until its rights come: with the keyboard layer, the focus it holds stays in the
           // * viewer rather than dropping to the page's body
-          if(hide && Modes.a11y && button.contains(button.ownerDocument.activeElement)) {
+          if(hidden && Modes.a11y && button.contains(button.ownerDocument.activeElement)) {
             this.wholeDiv.focus({preventScroll: true});
           }
-          // * MENU-07 (`MediaViewerMenuItemForward`, default true): the toggle
-          // * rides every visibility pass. The topbar forward button is the
-          // * desktop surface of Android's viewer Forward row — the more menu
-          // * that carries that row is a handheld surface only (its trigger is
-          // * `onlyMobile`), so without this the toggle would do nothing where
-          // * this client runs. The other topbar buttons have no menu key.
-          button.classList.toggle('hide', hide
-            || (button === this.buttons.forward && !exterayondSettings.MediaViewerMenuItemForward));
+          // * MENU-07 (`MediaViewerMenuItem*`, all default true): toggle rides every visibility pass.
+          button.classList.toggle('hide', hidden);
         } else {
           // * the menu item of the same action, read live on every menu open.
-          // * `verify` returns true to KEEP the item (upstream: `!hide`) —
-          // * the port had dropped the negation, filtering every item
-          // * exactly backwards
-          button.verify = () => !hide
-            && (button !== this.btnMenuForward || exterayondSettings.MediaViewerMenuItemForward);
+          button.verify = () => !hide && menuAllowed;
         }
       });
     });
+
+    if(!exterayondSettings.MediaViewerMenuItemRotate) {
+      this.buttons.rotate.classList.add('hide');
+    } else if(this.target?.message) {
+      const media = getMediaFromMessageOrRich(this.target.message);
+      const isLiveStream = media?._ === 'document' && media.mime_type === 'application/x-mpegurl';
+      if(!isLiveStream) {
+        this.buttons.rotate.classList.remove('hide');
+      }
+    }
 
     this.wholeDiv.classList.toggle('no-forwards', options.cantDownload);
     this.updateMoreMenu();

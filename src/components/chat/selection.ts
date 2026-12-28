@@ -53,6 +53,7 @@ import {hotReloadGuard} from '@lib/solidjs/hotReloadGuardProvider';
 import rootScope from '@lib/rootScope';
 import {bindManagersToSession} from '@lib/accounts/bindManagersToAccount';
 import {exterayondSettings} from '@stores/exterayondSettings';
+import {copyTextToClipboard} from '@helpers/clipboard';
 
 const accumulateMapSet = <T extends {size: number}>(map: Map<any, T>) => {
   return [...map.values()].reduce((acc, v) => acc + v.size, 0);
@@ -923,7 +924,10 @@ export default class ChatSelection extends AppSelection {
   public selectionSendNowBtn: HTMLElement;
   public selectionForwardBtn: HTMLElement;
   public selectionDeleteBtn: HTMLElement;
+  public selectionCopyBtn: HTMLElement;
+  public selectionSaveBtn: HTMLElement;
   public selectionReportBtn: HTMLElement;
+  private lastSelectionState: {cantForward: boolean, cantDelete: boolean, cantSend: boolean};
 
   // * "select messages to report" mode (entered on MESSAGE_ID_REQUIRED):
   // * the plate shows a "Report N Messages" action instead of forward/delete
@@ -1315,8 +1319,9 @@ export default class ChatSelection extends AppSelection {
         countButton.append(this.selectionCountEl);
         attachClickEvent(countButton, () => this.cancelSelection(), attachClickOptions);
 
-        // Left slot — delete.
+        // Left slot — delete (+ opt-in copy).
         this.selectionDeleteBtn = ButtonIcon('delete danger selection-container-delete', {ariaLabel: 'Delete'});
+        this.selectionDeleteBtn.classList.toggle('hide', !exterayondSettings.ActionBarButtonDelete);
         attachClickEvent(this.selectionDeleteBtn, () => {
           const peerId = this.deletePeerId;
           if(peerId === undefined) {
@@ -1333,10 +1338,52 @@ export default class ChatSelection extends AppSelection {
           );
         }, attachClickOptions);
 
-        // Right slot — forward (or "send now" for scheduled messages).
+        this.selectionCopyBtn = ButtonIcon('copy selection-container-copy', {ariaLabel: 'Copy'});
+        this.selectionCopyBtn.classList.toggle('hide', !exterayondSettings.ActionBarButtonCopy);
+        attachClickEvent(this.selectionCopyBtn, async() => {
+          const managers = bindManagersToSession(this.managers);
+          const parts: string[] = [];
+          for(const [fromPeerId, mids] of this.selectedMids) {
+            const sorted = Array.from(mids).sort((a, b) => a - b);
+            for(const mid of sorted) {
+              const message = await managers.appMessagesManager.getMessageByPeer(fromPeerId, mid);
+              const text = (message as Message.message)?.message;
+              if(text) parts.push(text);
+            }
+          }
+          if(!parts.length) {
+            toastNew({langPackKey: 'Exterayond.ActionBarButtons.CopyEmpty'});
+            return;
+          }
+          await copyTextToClipboard(parts.join('\n\n'));
+          toastNew({langPackKey: 'TextCopied'});
+          this.cancelSelection();
+        }, attachClickOptions);
+
+        this.selectionSaveBtn = ButtonIcon('savedmessages selection-container-save', {ariaLabel: 'SavedMessages'});
+        this.selectionSaveBtn.classList.toggle('hide', !exterayondSettings.ActionBarButtonSave);
+        attachClickEvent(this.selectionSaveBtn, () => {
+          const managers = bindManagersToSession(this.managers);
+          if(!rootScope.myId) return;
+          for(const [fromPeerId, mids] of this.selectedMids) {
+            const sorted = Array.from(mids).sort((a, b) => a - b);
+            if(sorted.length) {
+              void managers.appMessagesManager.forwardMessages({
+                peerId: rootScope.myId,
+                fromPeerId,
+                mids: sorted
+              });
+            }
+          }
+          toastNew({langPackKey: 'FwdMessagesToSavedMessages'});
+          this.cancelSelection();
+        }, attachClickOptions);
+
+        // Right slot — forward (or "send now" for scheduled messages) (+ opt-in save).
         let rightButton: HTMLElement;
         if(this.chat.type === ChatType.Scheduled) {
           rightButton = this.selectionSendNowBtn = ButtonIcon('send2 selection-container-send', {ariaLabel: 'MessageScheduleSend'});
+          this.selectionSendNowBtn.classList.toggle('hide', !exterayondSettings.ActionBarButtonSendNow);
           attachClickEvent(this.selectionSendNowBtn, () => {
             showSendNowPopup(this.chat.peerId, [...this.selectedMids.get(this.chat.peerId)], () => {
               this.cancelSelection();
@@ -1344,10 +1391,6 @@ export default class ChatSelection extends AppSelection {
           }, attachClickOptions);
         } else {
           rightButton = this.selectionForwardBtn = ButtonIcon('forward selection-container-forward', {ariaLabel: 'Forward'});
-          // * MENU-08 (Android `ActionBarButtonForward`, default true): the
-          // * selection bar's forward button leaves with the toggle off; the
-          // * bar is rebuilt per selection session, so the toggle is re-read
-          // * every time
           this.selectionForwardBtn.classList.toggle('hide', !exterayondSettings.ActionBarButtonForward);
           attachClickEvent(this.selectionForwardBtn, () => {
             const obj: {[fromPeerId: PeerId]: number[]} = {};
@@ -1361,12 +1404,27 @@ export default class ChatSelection extends AppSelection {
           }, attachClickOptions);
         }
 
+        const leftSlot = document.createDocumentFragment();
+        leftSlot.append(this.selectionDeleteBtn, this.selectionCopyBtn);
+        const rightSlot = document.createDocumentFragment();
+        rightSlot.append(this.selectionSaveBtn, rightButton);
+
         this.selectionContainer = ChatInputPlate({
           class: 'selection-container',
-          left: this.selectionDeleteBtn,
+          left: leftSlot,
           center: countButton,
-          right: rightButton
+          right: rightSlot
         }) as HTMLElement;
+
+        this.containerListenerSetter.add(rootScope)('exterayond_settings_updated', ({key}) => {
+          if(key.startsWith('ActionBarButton') && this.lastSelectionState) {
+            this.onUpdateContainer(
+              this.lastSelectionState.cantForward,
+              this.lastSelectionState.cantDelete,
+              this.lastSelectionState.cantSend
+            );
+          }
+        });
       }
 
       this.selectionInputWrapper.style.opacity = '0';
@@ -1393,15 +1451,17 @@ export default class ChatSelection extends AppSelection {
       replaceContent(this.selectionCountEl, i18n('messages', [length]));
     }
 
+    this.lastSelectionState = {cantForward, cantDelete, cantSend};
+    this.selectionSendNowBtn?.classList.toggle('hide', !exterayondSettings.ActionBarButtonSendNow);
     this.selectionSendNowBtn?.toggleAttribute('disabled', cantSend);
-    // * MENU-08: Android re-applies the forward button's visibility on every
-    // * selection update (`updateActionBar` → `setItemVisibility(forward, …
-    // * NaConfig.getActionBarButtonForward().Bool() …)`), so the toggle is
-    // * live mid-session; the build-time hide keeps the first paint honest
-    // * while the managers' answer is in flight
     this.selectionForwardBtn?.classList.toggle('hide', !exterayondSettings.ActionBarButtonForward);
     this.selectionForwardBtn?.toggleAttribute('disabled', cantForward);
+    this.selectionDeleteBtn?.classList.toggle('hide', !exterayondSettings.ActionBarButtonDelete);
     this.selectionDeleteBtn?.toggleAttribute('disabled', cantDelete || this.deletePeerId === undefined);
+    this.selectionCopyBtn?.classList.toggle('hide', !exterayondSettings.ActionBarButtonCopy);
+    this.selectionCopyBtn?.toggleAttribute('disabled', !length);
+    this.selectionSaveBtn?.classList.toggle('hide', !exterayondSettings.ActionBarButtonSave);
+    this.selectionSaveBtn?.toggleAttribute('disabled', cantForward);
     this.selectionReportBtn?.toggleAttribute('disabled', !length);
   };
 
@@ -1415,8 +1475,11 @@ export default class ChatSelection extends AppSelection {
       this.selectionSendNowBtn =
       this.selectionForwardBtn =
       this.selectionDeleteBtn =
+      this.selectionCopyBtn =
+      this.selectionSaveBtn =
       this.selectionReportBtn =
       null;
+    this.lastSelectionState = undefined;
     this.selectionContainerForReport = undefined;
   }
 
