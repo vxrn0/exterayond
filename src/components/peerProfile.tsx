@@ -792,7 +792,7 @@ PeerProfile.PinnedMusic = () => {
       syncMusicState();
       return;
     }
-    const mid = getSavedMusicFakeMid(doc.id);
+    const mid = getSavedMusicFakeMid(context.peerId, doc.id);
     const message = await createFakeAudioMessage({doc, peerId: context.peerId, mid, savedMusic: true});
     const media = appMediaPlaybackController.addMedia({
       message,

@@ -95,6 +95,7 @@ import MentionsHelper from '@components/chat/mentionsHelper';
 import {exterayondSettings} from '@stores/exterayondSettings';
 import {getInlineCurrencySuggestion, getInlineMathSuggestion, InlineMathSuggestion} from '@lib/exterayondInlineMath';
 import {resolveLockedCustomEmojiDocs} from '@lib/exterayondPremiumEmojiFallback';
+import confirmationPopup from '@components/confirmationPopup';
 import {applyPagePreviewRules} from '@lib/linkCleaner/pagePreviewRules';
 import fixSafariStickyInput from '@helpers/dom/fixSafariStickyInput';
 import ReplyKeyboard from '@components/chat/replyKeyboard';
