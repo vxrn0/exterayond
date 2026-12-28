@@ -645,7 +645,14 @@ export const OE_DEFAULTS = {
    * Profile music card (`THEME-02`): shows the enhanced profile music card with
    * inline play/pause toggle and metadata polish.
    */
-  OEAppearanceProfileMusicCard: true
+  OEAppearanceProfileMusicCard: true,
+  /**
+   * Pill stack external data providers (`PILLS-05, 11`): explicit opt-in for
+   * Open-Meteo weather and Frankfurter/CoinGecko exchange rates.
+   */
+  OEPillWeatherCity: '',
+  OEPillWeatherUnit: 0,
+  OEPillExternalDataEnabled: false
 } as const;
 
 export type ExterayondSettingsKey = keyof typeof OE_DEFAULTS;
@@ -711,7 +718,9 @@ const NUMERIC_RANGES: {[K in NumericKey]: readonly [min: number, max: number]} =
   OELookSeasonalEffect: [0, 2],
   OELookSeasonalScope: [0, 2],
   /** Theme palette mode (`THEME-01`). */
-  OEAppearancePaletteMode: [0, 1]
+  OEAppearancePaletteMode: [0, 1],
+  /** Pill stack weather unit (`PILLS-05`): 0 Celsius, 1 Fahrenheit. */
+  OEPillWeatherUnit: [0, 1]
 };
 
 /** A value of the wrong type or out of range falls back like an untrusted import. */
@@ -1031,7 +1040,7 @@ if(typeof document !== 'undefined') {
  * The settings whose consumers re-read the store from this event; no new bus,
  * no effect per row or message.
  */
-const LIVE_EVENT_KEYS: ExterayondSettingsKey[] = ['DisableNumberRounding', 'IgnoreUnreadCount', 'HideAllTab', 'OEAppearanceWallpaperPattern', 'OEAppearanceThemePalette', 'OEAppearancePaletteMode', 'OEPillActivePills', 'OEPillHiddenPills', 'OEAppearanceMainMenuLayout', 'HideStoriesFromHeader', 'silentMessageByDefault', 'OEAppearanceAttachedSidebar', 'MediaViewerMenuItemForward', 'hideGroupSticker', 'OEIconPacksEnabled', 'OEIconPacksActive', 'OEIconPacksEditing'];
+const LIVE_EVENT_KEYS: ExterayondSettingsKey[] = ['DisableNumberRounding', 'IgnoreUnreadCount', 'HideAllTab', 'OEAppearanceWallpaperPattern', 'OEAppearanceThemePalette', 'OEAppearancePaletteMode', 'OEPillActivePills', 'OEPillHiddenPills', 'OEPillWeatherCity', 'OEPillWeatherUnit', 'OEPillExternalDataEnabled', 'OEAppearanceMainMenuLayout', 'HideStoriesFromHeader', 'silentMessageByDefault', 'OEAppearanceAttachedSidebar', 'MediaViewerMenuItemForward', 'hideGroupSticker', 'OEIconPacksEnabled', 'OEIconPacksActive', 'OEIconPacksEditing'];
 
 /** Sets one setting (validated) and writes the whole record back. */
 const setExterayondSetting = <K extends ExterayondSettingsKey>(key: K, value: ExterayondSettingValue<K>) => {

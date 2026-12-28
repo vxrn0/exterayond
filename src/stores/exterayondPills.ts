@@ -42,7 +42,7 @@ export const PILL_IDS = {
 export const PILL_DEFAULT_ACTIVE = '5,6';
 
 /** The pills a web registration can really render today. */
-export type WebPillKind = 'cache' | 'ghost' | 'lastSeen';
+export type WebPillKind = 'cache' | 'ghost' | 'lastSeen' | 'dcPing' | 'weather' | 'usd' | 'eur' | 'btc' | 'eth' | 'gram';
 
 export type WebPillRegistration = {
   id: number,
@@ -53,12 +53,7 @@ export type WebPillRegistration = {
 
 /**
  * The web registry, the analog of `PillRegistry`'s default registrations.
- * Verdicts for the rest, all recorded in docs/tasks/progress.md (packet 052):
- * WEATHER and the rate pills (GRAM/BTC/USD/GOLD/ETH/EUR) wait on an external
- * data source the hub has no provider for (PILLS-05/11); PROXY waits on a
- * proxy subsystem the browser client has none of (PILLS-07); RAM/CPU/NET_SPEED
- * are OS-bound (a page has no such counters); DC_PING waits on a manager-level
- * ping primitive (PILLS-10). None are faked.
+ * Hardware-bound OS counters (RAM/CPU/NET_SPEED) and proxy stay unregistered.
  */
 export const WEB_PILL_REGISTRY: readonly WebPillRegistration[] = [
   // * Android registers the cache pill under R.string.StorageUsage
@@ -66,7 +61,17 @@ export const WEB_PILL_REGISTRY: readonly WebPillRegistration[] = [
   // * Android registers the ghost pill under R.string.GhostMode (PILLS-08)
   {id: PILL_IDS.GHOST, kind: 'ghost', nameKey: 'Exterayond.Ghost.Title'},
   // * Android registers the last-seen pill under PillType.LAST_SEEN (PILLS-09)
-  {id: PILL_IDS.LAST_SEEN, kind: 'lastSeen', nameKey: 'Exterayond.PillStack.LastSeenName'}
+  {id: PILL_IDS.LAST_SEEN, kind: 'lastSeen', nameKey: 'Exterayond.PillStack.LastSeenName'},
+  // * DC Ping RTT pill (PILLS-10)
+  {id: PILL_IDS.DC_PING, kind: 'dcPing', nameKey: 'Exterayond.PillStack.DcPingName'},
+  // * Weather pill (PILLS-05, opt-in Open-Meteo)
+  {id: PILL_IDS.WEATHER, kind: 'weather', nameKey: 'Exterayond.PillStack.WeatherName'},
+  // * Currency & Crypto pills (PILLS-11, opt-in Frankfurter/CoinGecko)
+  {id: PILL_IDS.USD, kind: 'usd', nameKey: 'Exterayond.PillStack.UsdName'},
+  {id: PILL_IDS.EUR, kind: 'eur', nameKey: 'Exterayond.PillStack.EurName'},
+  {id: PILL_IDS.BTC, kind: 'btc', nameKey: 'Exterayond.PillStack.BtcName'},
+  {id: PILL_IDS.ETH, kind: 'eth', nameKey: 'Exterayond.PillStack.EthName'},
+  {id: PILL_IDS.GRAM, kind: 'gram', nameKey: 'Exterayond.PillStack.GramName'}
 ];
 
 export const getRegisteredPill = (id: number): WebPillRegistration | undefined =>
