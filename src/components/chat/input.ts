@@ -94,6 +94,7 @@ import AutocompleteHelper from '@components/chat/autocompleteHelper';
 import MentionsHelper from '@components/chat/mentionsHelper';
 import {exterayondSettings} from '@stores/exterayondSettings';
 import {getInlineCurrencySuggestion, getInlineMathSuggestion, InlineMathSuggestion} from '@lib/exterayondInlineMath';
+import {resolveLockedCustomEmojiDocs} from '@lib/exterayondPremiumEmojiFallback';
 import {applyPagePreviewRules} from '@lib/linkCleaner/pagePreviewRules';
 import fixSafariStickyInput from '@helpers/dom/fixSafariStickyInput';
 import ReplyKeyboard from '@components/chat/replyKeyboard';
@@ -6172,6 +6173,51 @@ export default class ChatInput {
     const clearDraft = !this.isWelcomeComposer;
     // what goes, as it is read right below
     const {totalEntities} = this.getValueAndEntities(this.messageInput);
+    if(
+      exterayondSettings.OEChatsSendPremiumEmojiAsSticker &&
+      !rootScope.premium &&
+      !ephemeralCommandReceiverId &&
+      chat.peerId !== rootScope.myId
+    ) {
+      const lockedDocs = await resolveLockedCustomEmojiDocs(
+        totalEntities,
+        this.managers,
+        !!rootScope.premium,
+        chat.peerId === rootScope.myId
+      );
+      if(!isCurrent()) return;
+      if(lockedDocs.length) {
+        let sendAsStickers = false;
+        try {
+          await confirmationPopup({
+            titleLangKey: 'Exterayond.PremiumEmojiFallback.Title',
+            descriptionLangKey: 'Exterayond.PremiumEmojiFallback.Confirm',
+            button: {
+              langKey: 'Exterayond.PremiumEmojiFallback.SendAsSticker'
+            }
+          });
+          sendAsStickers = true;
+        } catch{
+          sendAsStickers = false;
+        }
+        if(!isCurrent()) return;
+        if(sendAsStickers) {
+          for(let i = 0; i < lockedDocs.length; i++) {
+            await this.sendMessageWithDocument({
+              document: lockedDocs[i],
+              clearDraft: i === 0,
+              silent: flags.sendSilent,
+              ignoreNoPremium: true
+            });
+          }
+          this.forgetWebPage();
+          this.clearInput();
+          this.clearHelper();
+          this.updateSendBtn();
+          return;
+        }
+      }
+    }
     let left = false;
     const result = await ChatInput.sendMessageWithForward({
       inputField: this.messageInputField,

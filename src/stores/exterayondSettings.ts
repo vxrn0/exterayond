@@ -657,7 +657,11 @@ export const OE_DEFAULTS = {
    * Inline currency calculation (`CHAT-18`): evaluates `<amount> <FROM> to <TO>=`
    * using cached live rates (if opted in) or clearly marked static fallback rates.
    */
-  OEChatsInlineCurrency: false
+  OEChatsInlineCurrency: false,
+  /**
+   * Send locked Premium emoji as sticker fallback (`CHAT-07`).
+   */
+  OEChatsSendPremiumEmojiAsSticker: false
 } as const;
 
 export type ExterayondSettingsKey = keyof typeof OE_DEFAULTS;

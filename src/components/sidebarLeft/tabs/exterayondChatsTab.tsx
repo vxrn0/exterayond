@@ -126,6 +126,7 @@ const ExterayondChats = () => {
       <Section name="Exterayond.Chats.StickersAndInput">
         <ToggleRow settingKey="OEChatsInlineMathResult" title="Exterayond.InlineMath" subtitle="Exterayond.InlineMath.Info" />
         <ToggleRow settingKey="OEChatsInlineCurrency" title="Exterayond.InlineCurrency" subtitle="Exterayond.InlineCurrency.Info" />
+        <ToggleRow settingKey="OEChatsSendPremiumEmojiAsSticker" title="Exterayond.PremiumEmojiFallback" subtitle="Exterayond.PremiumEmojiFallback.Info" />
         <ToggleRow settingKey="DontSendGreetingSticker" title="Exterayond.DisableGreetingSticker" subtitle="Exterayond.DisableGreetingSticker.Info" />
         <ToggleRow settingKey="DisableTrending" title="Exterayond.DisableTrending" subtitle="Exterayond.DisableTrending.Info" />
         <ToggleRow settingKey="hideGroupSticker" title="Exterayond.HideGroupSticker" subtitle="Exterayond.HideGroupSticker.Info" />
