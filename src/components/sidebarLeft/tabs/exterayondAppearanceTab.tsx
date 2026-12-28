@@ -877,6 +877,11 @@ const ExterayondAppearance = () => {
           <Row.Icon icon="brush" />
           <Row.Title>{i18n('Exterayond.IconPacks')}</Row.Title>
         </Row>
+        <Row clickable={() => import('@components/popups/exterayondEmojiPacks').then((m) => m.default())}>
+          <Row.Icon icon="smile" />
+          <Row.Title>{i18n('Exterayond.EmojiPacks.Title')}</Row.Title>
+          <Row.Subtitle>{i18n('Exterayond.EmojiPacks.Enable.Info')}</Row.Subtitle>
+        </Row>
       </Section>
       <Section name="Exterayond.Appearance.Navigation">
         <Row clickable={() => tab.slider.createTab(hotReloadGuard.tabs.AppExterayondPillStackTab).open()}>

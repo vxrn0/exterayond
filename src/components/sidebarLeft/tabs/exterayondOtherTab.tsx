@@ -243,6 +243,17 @@ const ExterayondOther = () => {
           <Row.Title>{i18n('Exterayond.Ayu')}</Row.Title>
         </Row>
       </Section>
+      <Section name="Exterayond.Ai" caption="Exterayond.Ai.Info">
+        <Row clickable={() => import('@components/popups/exterayondAiAssistant').then((m) => m.default())}>
+          <Row.Icon icon="ai_star1" />
+          <Row.Title>{i18n('Exterayond.Ai.Assistant.Title')}</Row.Title>
+          <Row.Subtitle>{i18n('Exterayond.Ai.Enable.Info')}</Row.Subtitle>
+        </Row>
+        <Row clickable={() => import('@components/popups/exterayondAiSettings').then((m) => m.default())}>
+          <Row.Icon icon="settings" />
+          <Row.Title>{i18n('Exterayond.Ai.Settings.Title')}</Row.Title>
+        </Row>
+      </Section>
       <Section name="Exterayond.Ghost" caption="Exterayond.Ghost.Notice">
         {/* GHOST-01 — the master toggle (GhostModeActivity's TypeCheck2 row);
             the counter is Android's "%d/5" essentials-in-ghost-state */}
