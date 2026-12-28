@@ -636,7 +636,11 @@ export const OE_DEFAULTS = {
    * iOS-style translucent chat header & navigation bar (`LOOK-24`, `LOOK-25`).
    */
   OEAppearanceIosChatHeader: false,
-  OEAppearanceIosNavBar: false
+  OEAppearanceIosNavBar: false,
+  /**
+   * Theme palette derivation mode (`THEME-01`): 0 Classic Material, 1 Monet / Tonal.
+   */
+  OEAppearancePaletteMode: 0
 } as const;
 
 export type ExterayondSettingsKey = keyof typeof OE_DEFAULTS;
@@ -700,7 +704,9 @@ const NUMERIC_RANGES: {[K in NumericKey]: readonly [min: number, max: number]} =
   OEDesktopSplitViewRatio: [30, 70],
   /** Seasonal canvas effects (`LOOK-06` & `W-7`). */
   OELookSeasonalEffect: [0, 2],
-  OELookSeasonalScope: [0, 2]
+  OELookSeasonalScope: [0, 2],
+  /** Theme palette mode (`THEME-01`). */
+  OEAppearancePaletteMode: [0, 1]
 };
 
 /** A value of the wrong type or out of range falls back like an untrusted import. */
@@ -1020,7 +1026,7 @@ if(typeof document !== 'undefined') {
  * The settings whose consumers re-read the store from this event; no new bus,
  * no effect per row or message.
  */
-const LIVE_EVENT_KEYS: ExterayondSettingsKey[] = ['DisableNumberRounding', 'IgnoreUnreadCount', 'HideAllTab', 'OEAppearanceWallpaperPattern', 'OEAppearanceThemePalette', 'OEPillActivePills', 'OEPillHiddenPills', 'OEAppearanceMainMenuLayout', 'HideStoriesFromHeader', 'silentMessageByDefault', 'OEAppearanceAttachedSidebar', 'MediaViewerMenuItemForward', 'hideGroupSticker', 'OEIconPacksEnabled', 'OEIconPacksActive', 'OEIconPacksEditing'];
+const LIVE_EVENT_KEYS: ExterayondSettingsKey[] = ['DisableNumberRounding', 'IgnoreUnreadCount', 'HideAllTab', 'OEAppearanceWallpaperPattern', 'OEAppearanceThemePalette', 'OEAppearancePaletteMode', 'OEPillActivePills', 'OEPillHiddenPills', 'OEAppearanceMainMenuLayout', 'HideStoriesFromHeader', 'silentMessageByDefault', 'OEAppearanceAttachedSidebar', 'MediaViewerMenuItemForward', 'hideGroupSticker', 'OEIconPacksEnabled', 'OEIconPacksActive', 'OEIconPacksEditing'];
 
 /** Sets one setting (validated) and writes the whole record back. */
 const setExterayondSetting = <K extends ExterayondSettingsKey>(key: K, value: ExterayondSettingValue<K>) => {

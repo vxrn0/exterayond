@@ -289,6 +289,15 @@ const ExterayondAppearance = () => {
           </Row.CheckboxFieldToggle>
           <Row.Title>{i18n('Exterayond.ThemePalette')}</Row.Title>
         </Row>
+        <ExterayondSelectRow
+          title="Exterayond.PaletteMode"
+          value={exterayondSettings.OEAppearancePaletteMode}
+          options={[
+            {value: 0, label: 'Exterayond.PaletteMode.Classic'},
+            {value: 1, label: 'Exterayond.PaletteMode.Monet'}
+          ]}
+          onChange={(value) => setExterayondSetting('OEAppearancePaletteMode', value)}
+        />
       </Section>
       <AccentColorSection registerPendingAccent={(api) => { pendingAccentApi = api; }} />
       <Section name="Exterayond.Md3" caption="Exterayond.Md3.Info">
