@@ -625,7 +625,13 @@ export const OE_DEFAULTS = {
    */
   OEDesktopSplitView: false,
   OEDesktopSplitViewRatio: 50,
-  OEDesktopSplitViewPeerId: ''
+  OEDesktopSplitViewPeerId: '',
+  /**
+   * Seasonal canvas effects (`LOOK-06` & `W-7`): 0 Off, 1 Snow, 2 Fireworks.
+   * Scope: 0 Header, 1 Chat, 2 Both.
+   */
+  OELookSeasonalEffect: 0,
+  OELookSeasonalScope: 0
 } as const;
 
 export type ExterayondSettingsKey = keyof typeof OE_DEFAULTS;
@@ -686,7 +692,10 @@ const NUMERIC_RANGES: {[K in NumericKey]: readonly [min: number, max: number]} =
   OEDesktopPipWidth: [320, 900],
   OEDesktopPipHeight: [400, 1200],
   /** Desktop / Web-exclusive (`DW-06`): Split View primary pane width ratio (%). */
-  OEDesktopSplitViewRatio: [30, 70]
+  OEDesktopSplitViewRatio: [30, 70],
+  /** Seasonal canvas effects (`LOOK-06` & `W-7`). */
+  OELookSeasonalEffect: [0, 2],
+  OELookSeasonalScope: [0, 2]
 };
 
 /** A value of the wrong type or out of range falls back like an untrusted import. */

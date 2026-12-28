@@ -41,6 +41,8 @@ void import('@lib/exterayondUserCss');
 void import('@lib/exterayondBossLock');
 // * Wide-desktop Split View dual-chat pane controller
 void import('@lib/exterayondSplitView');
+// * Seasonal canvas effects (Snow / Fireworks)
+void import('@lib/exterayondSeasonal');
 import '@lib/debug/mountLogExport'; // main-thread-only: wires window.downloadLogs / collectLogs
 import '@lib/debug/memoryReport'; // main-thread-only: wires window.memoryReport
 import '@lib/debug/memoryWatch'; // main-thread-only: wires window.memoryWatch (crash-proof memory series)

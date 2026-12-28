@@ -842,6 +842,28 @@ const ExterayondAppearance = () => {
           <Row.Title>{i18n('Exterayond.IconPacks')}</Row.Title>
         </Row>
       </Section>
+      <Section name="Exterayond.Seasonal.Section">
+        <ExterayondSelectRow
+          title="Exterayond.Seasonal.Effect"
+          value={exterayondSettings.OELookSeasonalEffect}
+          options={[
+            {value: 0, label: 'Exterayond.Seasonal.Effect.Off'},
+            {value: 1, label: 'Exterayond.Seasonal.Effect.Snow'},
+            {value: 2, label: 'Exterayond.Seasonal.Effect.Fireworks'}
+          ]}
+          onChange={(value) => setExterayondSetting('OELookSeasonalEffect', value)}
+        />
+        <ExterayondSelectRow
+          title="Exterayond.Seasonal.Scope"
+          value={exterayondSettings.OELookSeasonalScope}
+          options={[
+            {value: 0, label: 'Exterayond.Seasonal.Scope.Header'},
+            {value: 1, label: 'Exterayond.Seasonal.Scope.Chat'},
+            {value: 2, label: 'Exterayond.Seasonal.Scope.Both'}
+          ]}
+          onChange={(value) => setExterayondSetting('OELookSeasonalScope', value)}
+        />
+      </Section>
       <Section name="Exterayond.Appearance.Navigation">
         <Row clickable={() => tab.slider.createTab(hotReloadGuard.tabs.AppExterayondPillStackTab).open()}>
           <Row.Icon icon="data_filled" />
