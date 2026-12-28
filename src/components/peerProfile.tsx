@@ -57,6 +57,9 @@ import {wrapSolidComponent} from '../helpers/solid/wrapSolidComponent';
 import showStarGiftInfoPopup from './popups/starGiftInfo';
 import showCollectibleInfoPopup from '@components/popups/collectibleInfo';
 import {openSavedMusicTab} from '@components/savedMusicActions';
+import appMediaPlaybackController from '@components/appMediaPlaybackController';
+import createFakeAudioMessage, {getSavedMusicFakeMid} from '@components/wrappers/fakeAudioMessage';
+import toHHMMSS from '@helpers/string/toHHMMSS';
 import choosePhotoSize from '@appManagers/utils/photos/choosePhotoSize';
 import wrapPhoto from './wrappers/photo';
 import {unwrap} from 'solid-js/store';
@@ -756,31 +759,89 @@ PeerProfile.PinnedMusic = () => {
     return music || wallet ? {music, wallet} : prev;
   }, {});
   const titles = createMemo(() => getAudioTitles(pills().music));
+  const durationLabel = createMemo(() => {
+    const music = pills().music;
+    return music?.duration ? toHHMMSS(Math.round(music.duration), false) : '';
+  });
+
+  const [isMusicPlaying, setIsMusicPlaying] = createSignal(false);
+  const syncMusicState = () => {
+    const doc = pills().music;
+    if(!doc) {
+      setIsMusicPlaying(false);
+      return;
+    }
+    const details = appMediaPlaybackController.getPlayingDetails();
+    setIsMusicPlaying(!!details && details.doc?.id === doc.id && !details.media?.paused);
+  };
+  createEffect(() => {
+    pills();
+    syncMusicState();
+  });
+  subscribeOn(appMediaPlaybackController)('play', syncMusicState);
+  subscribeOn(appMediaPlaybackController)('pause', syncMusicState);
+  subscribeOn(appMediaPlaybackController)('stop', syncMusicState);
+
+  const togglePlayMusic = async(e: Event) => {
+    cancelEvent(e);
+    const doc = pills().music;
+    if(!doc) return;
+    const details = appMediaPlaybackController.getPlayingDetails();
+    if(details && details.doc?.id === doc.id) {
+      appMediaPlaybackController.toggle();
+      syncMusicState();
+      return;
+    }
+    const mid = getSavedMusicFakeMid(doc.id);
+    const message = await createFakeAudioMessage({doc, peerId: context.peerId, mid, savedMusic: true});
+    const media = appMediaPlaybackController.addMedia({
+      message,
+      autoload: true,
+      clean: false
+    });
+    if(media) {
+      appMediaPlaybackController.toggle(true, media);
+      syncMusicState();
+    }
+  };
 
   return (
     <div class={classNames('profile-music-container', pills().wallet && 'profile-music-container-with-wallet')}>
       <div class="profile-music-row">
         <Show when={pills().music}>
-          <ProfilePill onClick={openSavedMusic}>
-            <IconTsx icon="note_filled" class="profile-music-icon" />
-            {/* `EmojiTextTsx` rather than a bare `wrapEmojiText`: that returns a fragment, and a
-              reactive expression handing Solid a fragment with a sibling beside it — the dash below —
-              appends the new value next to the old one instead of replacing it, so the row read as two
-              track names run together the moment the top track changed */}
-            <Show when={titles()?.performer}>
-              {(performer) => (
-                <span class="profile-music-performer text-overflow-no-wrap">
-                  <EmojiTextTsx text={performer()} />
-                </span>
-              )}
-            </Show>
-            <span class={`profile-music-title text-overflow-no-wrap ${titles()?.performer ? '' : 'only-title'}`}>
+          <div class="oe-profile-music-card">
+            <button
+              type="button"
+              class="btn-icon oe-profile-music-play"
+              aria-label={isMusicPlaying() ? 'Pause' : 'Play'}
+              onClick={togglePlayMusic}
+            >
+              <IconTsx icon={isMusicPlaying() ? 'pause_filled' : 'play_filled'} />
+            </button>
+            <ProfilePill onClick={openSavedMusic}>
+              <IconTsx icon="note_filled" class="profile-music-icon" />
+              {/* `EmojiTextTsx` rather than a bare `wrapEmojiText`: that returns a fragment, and a
+                reactive expression handing Solid a fragment with a sibling beside it — the dash below —
+                appends the new value next to the old one instead of replacing it, so the row read as two
+                track names run together the moment the top track changed */}
               <Show when={titles()?.performer}>
-                &nbsp;-&nbsp;
+                {(performer) => (
+                  <span class="profile-music-performer text-overflow-no-wrap">
+                    <EmojiTextTsx text={performer()} />
+                  </span>
+                )}
               </Show>
-              <EmojiTextTsx text={titles()?.title || ''} />
-            </span>
-          </ProfilePill>
+              <span class={`profile-music-title text-overflow-no-wrap ${titles()?.performer ? '' : 'only-title'}`}>
+                <Show when={titles()?.performer}>
+                  &nbsp;-&nbsp;
+                </Show>
+                <EmojiTextTsx text={titles()?.title || ''} />
+              </span>
+              <Show when={durationLabel()}>
+                {(dur) => <span class="oe-profile-music-duration">{dur()}</span>}
+              </Show>
+            </ProfilePill>
+          </div>
         </Show>
         <Show when={pills().wallet}>
           {(state) => (

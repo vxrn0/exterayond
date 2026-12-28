@@ -7460,6 +7460,8 @@ const lang = {
   'Exterayond.PaletteMode': 'Palette Mode',
   'Exterayond.PaletteMode.Classic': 'Classic Material',
   'Exterayond.PaletteMode.Monet': 'Monet / Tonal',
+  'Exterayond.ProfileMusicCard': 'Profile Music Card',
+  'Exterayond.ProfileMusicCard.Info': 'Show the enhanced profile music card with inline play/pause and duration.',
   'Exterayond.Desktop.Layout': 'Desktop Layout',
   'Exterayond.Desktop.CompactDensity': 'Compact density',
   'Exterayond.Desktop.CompactDensity.Info': 'Tighter chat list rows, bubbles, headers and sidebar spacing on desktop.',

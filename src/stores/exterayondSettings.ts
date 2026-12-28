@@ -640,7 +640,12 @@ export const OE_DEFAULTS = {
   /**
    * Theme palette derivation mode (`THEME-01`): 0 Classic Material, 1 Monet / Tonal.
    */
-  OEAppearancePaletteMode: 0
+  OEAppearancePaletteMode: 0,
+  /**
+   * Profile music card (`THEME-02`): shows the enhanced profile music card with
+   * inline play/pause toggle and metadata polish.
+   */
+  OEAppearanceProfileMusicCard: true
 } as const;
 
 export type ExterayondSettingsKey = keyof typeof OE_DEFAULTS;
@@ -1832,6 +1837,7 @@ if(typeof document !== 'undefined') {
       classList.toggle('oe-desktop-compact-density', exterayondSettings.OEDesktopCompactDensity);
       classList.toggle('oe-ios-chat-header', exterayondSettings.OEAppearanceIosChatHeader);
       classList.toggle('oe-ios-nav-bar', exterayondSettings.OEAppearanceIosNavBar);
+      classList.toggle('oe-hide-profile-music-card', !exterayondSettings.OEAppearanceProfileMusicCard);
       if(exterayondSettings.DeletedMarkColor) {
         style.setProperty('--oe-ayu-deleted-color', '#' + ((exterayondSettings.DeletedMarkColor >>> 0) & 0xffffff).toString(16).padStart(6, '0'));
       } else {

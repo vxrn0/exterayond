@@ -844,6 +844,17 @@ const ExterayondAppearance = () => {
           <Row.Title>{i18n('Exterayond.HideActionBarStatus')}</Row.Title>
           <Row.Subtitle>{i18n('Exterayond.HideActionBarStatus.Info')}</Row.Subtitle>
         </Row>
+        <Row>
+          <Row.CheckboxFieldToggle>
+            <CheckboxFieldTsx
+              toggle
+              checked={exterayondSettings.OEAppearanceProfileMusicCard}
+              onChange={(value) => setExterayondSetting('OEAppearanceProfileMusicCard', value)}
+            />
+          </Row.CheckboxFieldToggle>
+          <Row.Title>{i18n('Exterayond.ProfileMusicCard')}</Row.Title>
+          <Row.Subtitle>{i18n('Exterayond.ProfileMusicCard.Info')}</Row.Subtitle>
+        </Row>
       </Section>
       <Section name="Exterayond.Appearance.ThemesAndWallpaper">
         <Row>
