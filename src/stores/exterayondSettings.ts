@@ -630,7 +630,18 @@ export const OE_DEFAULTS = {
    * Custom Emoji Fonts & Packs (`EMOJI-02..04`): off by default = stock emoji rendering.
    */
   OEEmojiCustomFontEnabled: false,
-  OEEmojiPackId: ''
+  OEEmojiPackId: '',
+  /**
+   * Built-in AI Assistant (`AI-01..13`): off by default = stock behavior.
+   * API keys are NEVER stored here or in `.extera`/Cloud backups — they live
+   * strictly in localStorage (`exterayond_ai_api_key`).
+   */
+  OEAiEnabled: false,
+  OEAiBaseUrl: 'https://api.openai.com/v1',
+  OEAiModel: 'gpt-4o-mini',
+  OEAiSystemPrompt: '',
+  OEAiReplaceEditor: false,
+  OEAiReplaceSummary: false
 } as const;
 
 export type ExterayondSettingsKey = keyof typeof OE_DEFAULTS;
