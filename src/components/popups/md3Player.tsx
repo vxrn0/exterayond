@@ -314,9 +314,16 @@ export default function showMd3Player(controller: AppMediaPlaybackController) {
     });
     createEffect(() => progress.setMaxAmplitude(exterayondSettings.OEPlayerWavy ? WAVE_AMPLITUDE : 0));
     createEffect(() => {
-      if(panel() === 'lyrics') {
-        loadLyrics();
-      } else if(panel() === 'queue') {
+      const currentPanel = panel();
+      const allowed = exterayondSettings.OEPlayerLrclibAllowed;
+      const docId = details().doc.id;
+      if(currentPanel === 'lyrics') {
+        if(allowed && lyricsState() === 'offer') {
+          loadLyrics(true);
+        } else if(docId) {
+          loadLyrics();
+        }
+      } else if(currentPanel === 'queue') {
         refreshQueue();
       }
     });
@@ -700,6 +707,12 @@ export default function showMd3Player(controller: AppMediaPlaybackController) {
               state={lyricsState()}
               lyrics={lyricsData()}
               timeMs={time() * 1000}
+              autoFetch={exterayondSettings.OEPlayerLrclibAllowed}
+              onToggleAutoFetch={() => {
+                const next = !exterayondSettings.OEPlayerLrclibAllowed;
+                setExterayondSetting('OEPlayerLrclibAllowed', next);
+                if(next) loadLyrics(true);
+              }}
               onSeek={seekToMs}
               onOfferAccept={() => {
                 setExterayondSetting('OEPlayerLrclibAllowed', true);

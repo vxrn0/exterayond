@@ -23,6 +23,8 @@ export function Md3LyricsPanel(props: {
   state: Md3LyricsState;
   lyrics?: LyricsData;
   timeMs: number;
+  autoFetch: boolean;
+  onToggleAutoFetch: () => void;
   onSeek: (ms: number) => void;
   onOfferAccept: () => void;
   onRetry: () => void;
@@ -59,6 +61,15 @@ export function Md3LyricsPanel(props: {
     <div class={styles.panelCard}>
       <div class={styles.panelHeader}>
         <strong>{i18n('Exterayond.Player.Lyrics')}</strong>
+        <button
+          type="button"
+          class={styles.queueChip}
+          classList={{[styles.queueChipActive]: props.autoFetch}}
+          aria-pressed={props.autoFetch}
+          onClick={props.onToggleAutoFetch}
+        >
+          <span>{i18n('Exterayond.Player.Lyrics.AutoFetch')}</span>
+        </button>
       </div>
       <Show
         when={props.state === 'ready' && props.lyrics}
@@ -74,6 +85,7 @@ export function Md3LyricsPanel(props: {
               <button type="button" class={styles.lyricsActionBtn} onClick={props.onOfferAccept}>
                 {i18n('Exterayond.Player.Lyrics.OfferButton')}
               </button>
+              <p class={styles.lyricsHint}>{i18n('Exterayond.Player.Lyrics.OfferHint')}</p>
             </Show>
             <Show when={props.state === 'not_found'}>
               <strong>{i18n('Exterayond.Player.Lyrics.NotFound')}</strong>
