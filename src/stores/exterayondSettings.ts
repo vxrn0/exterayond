@@ -665,7 +665,12 @@ export const OE_DEFAULTS = {
   /**
    * Click record button to toggle voice / video note mode (`CHAT-19`); hold to record.
    */
-  OEChatsClickToggleRecordMode: false
+  OEChatsClickToggleRecordMode: false,
+  /**
+   * Voice recording audio processing (`MEDIA-16`).
+   */
+  OEMediaVoiceNoiseSuppression: false,
+  OEMediaVoiceGainBoost: false
 } as const;
 
 export type ExterayondSettingsKey = keyof typeof OE_DEFAULTS;

@@ -1100,7 +1100,13 @@ export default class ChatRecording {
     if(this.recorder.setMicrophoneId) {
       this.recorder.setMicrophoneId(microphoneId);
     } else if(this.recorder.config) {
-      this.recorder.config.mediaTrackConstraints = microphoneId ? {deviceId: {exact: microphoneId}} : true;
+      const base: MediaTrackConstraints = microphoneId ? {deviceId: {exact: microphoneId}} : {};
+      this.recorder.config.mediaTrackConstraints = exterayondSettings.OEMediaVoiceNoiseSuppression ? {
+        ...base,
+        noiseSuppression: true,
+        echoCancellation: true,
+        autoGainControl: true
+      } : (microphoneId ? base : true);
     }
 
     this.recorder.start().then(() => {
