@@ -670,7 +670,13 @@ export const OE_DEFAULTS = {
    * Voice recording audio processing (`MEDIA-16`).
    */
   OEMediaVoiceNoiseSuppression: false,
-  OEMediaVoiceGainBoost: false
+  OEMediaVoiceGainBoost: false,
+  /**
+   * Map previews and coordinate drift fix (`MAP-02..03`):
+   * `OEMapPreviewProvider`: 0 Telegram, 1 Yandex Static Maps, 2 Off.
+   */
+  OEMapPreviewProvider: 0,
+  OEMapFixCoordinateDrift: false
 } as const;
 
 export type ExterayondSettingsKey = keyof typeof OE_DEFAULTS;
@@ -738,7 +744,9 @@ const NUMERIC_RANGES: {[K in NumericKey]: readonly [min: number, max: number]} =
   /** Theme palette mode (`THEME-01`). */
   OEAppearancePaletteMode: [0, 1],
   /** Pill stack weather unit (`PILLS-05`): 0 Celsius, 1 Fahrenheit. */
-  OEPillWeatherUnit: [0, 1]
+  OEPillWeatherUnit: [0, 1],
+  /** Map preview provider (`MAP-02`): 0 Telegram, 1 Yandex, 2 Off. */
+  OEMapPreviewProvider: [0, 2]
 };
 
 /** A value of the wrong type or out of range falls back like an untrusted import. */
