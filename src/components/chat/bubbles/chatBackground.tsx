@@ -237,7 +237,7 @@ function createGiftModel(
   doc: MyDocument
 ): GiftModel {
   const el = document.createElement('div');
-  el.classList.add(styles.GiftModel);
+  el.classList.add(styles.GiftModel, 'oe-bg-gift-model');
   const middlewareHelper = getMiddleware();
   let size: number, area: GiftPatternArea, shown: {width: number, height: number};
   // * the canvas is drawn at the window's size and shown cover-fitted in its layer, which a preview's is smaller than:
@@ -374,7 +374,7 @@ function buildContent(
     const created = ChatBackgroundGradientRenderer.create(colors);
     gradientRenderer = created.gradientRenderer;
     gradientCanvas = created.canvas;
-    gradientCanvas.classList.add(styles.CanvasCommon, styles.GradientCanvas);
+    gradientCanvas.classList.add(styles.CanvasCommon, styles.GradientCanvas, 'oe-bg-gradient-canvas');
   }
 
   // * an image's intensity is how much it is dimmed in the dark, and only there

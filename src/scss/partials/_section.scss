@@ -123,3 +123,30 @@
   padding: 0;
   border-radius: 0;
 }
+
+// * `LOOK-13`: Section divider style (0 = stock cards, 1 = hairlines, 2 = hidden).
+:root.oe-dividers-hairlines {
+  .sidebar-left-section {
+    border-radius: 0;
+    box-shadow: none;
+    border-top: 1px solid var(--border-color);
+    border-bottom: 1px solid var(--border-color);
+  }
+
+  .sidebar-left-section-content > .row + .row {
+    border-top: 1px solid color-mix(in srgb, var(--border-color) 65%, transparent);
+  }
+}
+
+:root.oe-dividers-hidden {
+  .sidebar-left-section {
+    border-radius: 0;
+    box-shadow: none;
+    border: none;
+    padding-block: .25rem;
+  }
+
+  .sidebar-left-section-container {
+    padding-bottom: .25rem;
+  }
+}

@@ -236,23 +236,29 @@ export const OE_DEFAULTS = {
    * keys have no web menu item and stay unstored.
    */
   MediaViewerMenuItemForward: true,
+  MediaViewerMenuItemDownload: true,
+  MediaViewerMenuItemCopy: true,
+  MediaViewerMenuItemEdit: true,
+  MediaViewerMenuItemDelete: true,
+  MediaViewerMenuItemRotate: true,
   /**
    * Android NaConfig.ActionBarButtonForward ("Forward", default true): the
-   * forward button of the selection action bar (ChatActivity:11327). The
-   * web gates its selection bar's forward button; Reply (default false),
-   * Edit, SelectBetween and Copy have no web bar button and stay unstored.
+   * forward button of the selection action bar (ChatActivity:11327), plus
+   * Delete/SendNow (stock visible = true) and opt-in Copy/Save (default false
+   * so off = stock plate byte-for-byte).
    */
   ActionBarButtonForward: true,
+  ActionBarButtonDelete: true,
+  ActionBarButtonSendNow: true,
+  ActionBarButtonCopy: false,
+  ActionBarButtonSave: false,
   /**
    * Android NaConfig's text-style menu keys (`TextBold`, `TextItalic`,
    * `TextUnderline`, `TextStrikethrough`, `TextQuote`, `TextSpoiler`,
    * `TextLink`, `TextCreateDate` — all bool, default true,
-   * ChatActivity:29548+). The web gates the composer formatting tooltip's
-   * buttons of the same names. Android's Translate/Monospace/MonoCode/
-   * CreateMention/Regular have no 1:1 web button (the tooltip's single
-   * monospace button answers two Android entries) and stay unstored, as do
-   * the tooltip-only highlight/subscript/superscript (no Android key);
-   * `TextStyleOrder` — the web tooltip's order is fixed (see the checklist).
+   * ChatActivity:29548+) plus Web K's remaining formatting tooltip buttons
+   * (`TextMonospace`, `TextHighlight`, `TextSubscript`, `TextSuperscript`).
+   * The 13th tooltip item (AI editor) is gated by `OEAppearanceHideAiEditor`.
    */
   TextBold: true,
   TextItalic: true,
@@ -262,6 +268,10 @@ export const OE_DEFAULTS = {
   TextSpoiler: true,
   TextLink: true,
   TextCreateDate: true,
+  TextMonospace: true,
+  TextHighlight: true,
+  TextSubscript: true,
+  TextSuperscript: true,
   DisableClickCommandToSend: false,
   DateOfForwardedMsg: false,
   ShowTimeHint: false,
@@ -625,7 +635,26 @@ export const OE_DEFAULTS = {
    */
   OEDesktopSplitView: false,
   OEDesktopSplitViewRatio: 50,
-  OEDesktopSplitViewPeerId: ''
+  OEDesktopSplitViewPeerId: '',
+  /**
+   * `HIDE-20`: granular Premium Effects Visibility toggles (all default false = stock).
+   */
+  OEHidePremiumEffectsAvatars: false,
+  OEHidePremiumEffectsProfile: false,
+  OEHidePremiumEffectsReplies: false,
+  OEHidePremiumEffectsStickers: false,
+  OEHidePremiumEffectsReactions: false,
+  OEHidePremiumEffectsStatuses: false,
+  OEHidePremiumEffectsEmojiAnimations: false,
+  OEHidePremiumEffectsWallpapers: false,
+  /**
+   * `LOOK-13`: section divider style (0 = stock cards, 1 = hairlines, 2 = hidden).
+   */
+  OEAppearanceDividerStyle: 0,
+  /**
+   * `OTHER-04`: Local Premium UI preview only (never fakes server-side paid features).
+   */
+  OEOtherLocalPremium: false
 } as const;
 
 export type ExterayondSettingsKey = keyof typeof OE_DEFAULTS;
@@ -686,7 +715,9 @@ const NUMERIC_RANGES: {[K in NumericKey]: readonly [min: number, max: number]} =
   OEDesktopPipWidth: [320, 900],
   OEDesktopPipHeight: [400, 1200],
   /** Desktop / Web-exclusive (`DW-06`): Split View primary pane width ratio (%). */
-  OEDesktopSplitViewRatio: [30, 70]
+  OEDesktopSplitViewRatio: [30, 70],
+  /** `LOOK-13`: section divider style (0 = stock, 1 = hairlines, 2 = hidden). */
+  OEAppearanceDividerStyle: [0, 2]
 };
 
 /** A value of the wrong type or out of range falls back like an untrusted import. */
@@ -1006,7 +1037,16 @@ if(typeof document !== 'undefined') {
  * The settings whose consumers re-read the store from this event; no new bus,
  * no effect per row or message.
  */
-const LIVE_EVENT_KEYS: ExterayondSettingsKey[] = ['DisableNumberRounding', 'IgnoreUnreadCount', 'HideAllTab', 'OEAppearanceWallpaperPattern', 'OEAppearanceThemePalette', 'OEPillActivePills', 'OEPillHiddenPills', 'OEAppearanceMainMenuLayout', 'HideStoriesFromHeader', 'silentMessageByDefault', 'OEAppearanceAttachedSidebar', 'MediaViewerMenuItemForward', 'hideGroupSticker', 'OEIconPacksEnabled', 'OEIconPacksActive', 'OEIconPacksEditing'];
+const LIVE_EVENT_KEYS: ExterayondSettingsKey[] = [
+  'DisableNumberRounding', 'IgnoreUnreadCount', 'HideAllTab', 'OEAppearanceWallpaperPattern',
+  'OEAppearanceThemePalette', 'OEPillActivePills', 'OEPillHiddenPills', 'OEAppearanceMainMenuLayout',
+  'HideStoriesFromHeader', 'silentMessageByDefault', 'OEAppearanceAttachedSidebar',
+  'MediaViewerMenuItemForward', 'MediaViewerMenuItemDownload', 'MediaViewerMenuItemCopy',
+  'MediaViewerMenuItemEdit', 'MediaViewerMenuItemDelete', 'MediaViewerMenuItemRotate',
+  'ActionBarButtonForward', 'ActionBarButtonDelete', 'ActionBarButtonSendNow',
+  'ActionBarButtonCopy', 'ActionBarButtonSave', 'OEOtherLocalPremium',
+  'hideGroupSticker', 'OEIconPacksEnabled', 'OEIconPacksActive', 'OEIconPacksEditing'
+];
 
 /** Sets one setting (validated) and writes the whole record back. */
 const setExterayondSetting = <K extends ExterayondSettingsKey>(key: K, value: ExterayondSettingValue<K>) => {
@@ -1021,6 +1061,9 @@ const setExterayondSetting = <K extends ExterayondSettingsKey>(key: K, value: Ex
   }
   if(LIVE_EVENT_KEYS.includes(key) && previous !== clamped) {
     rootScope.dispatchEventSingle('exterayond_settings_updated', {key, value: clamped});
+  }
+  if(key === 'OEOtherLocalPremium' && previous !== clamped && rootScope.myId) {
+    rootScope.dispatchEvent('peer_title_edit', {peerId: rootScope.myId});
   }
   if(key === 'SortByUnread' && previous !== clamped) {
     pushSortByUnread();
@@ -1105,6 +1148,9 @@ const resetExterayondSettings = () => {
 
   if((Object.keys(OE_DEFAULTS) as ExterayondSettingsKey[]).some((key) => previous[key] !== OE_DEFAULTS[key])) {
     rootScope.dispatchEventSingle('exterayond_settings_changed', {key: 'reset', value: true});
+  }
+  if(previous.OEOtherLocalPremium !== OE_DEFAULTS.OEOtherLocalPremium && rootScope.myId) {
+    rootScope.dispatchEvent('peer_title_edit', {peerId: rootScope.myId});
   }
 };
 
@@ -1635,7 +1681,11 @@ export const FORMAT_TOOLTIP_TOGGLE_KEYS = {
   quote: 'TextQuote',
   spoiler: 'TextSpoiler',
   link: 'TextLink',
-  date: 'TextCreateDate'
+  date: 'TextCreateDate',
+  monospace: 'TextMonospace',
+  highlight: 'TextHighlight',
+  subscript: 'TextSubscript',
+  superscript: 'TextSuperscript'
 } as const satisfies Record<string, ExterayondSettingsKey>;
 
 /** Android `PlayerStyle.order()`: 0 progress, 1 controls, 2 actions. */
@@ -1810,6 +1860,17 @@ if(typeof document !== 'undefined') {
       classList.toggle('oe-ayu-deleted-icon', exterayondSettings.UseDeletedIcon);
       classList.toggle('oe-show-online-status', exterayondSettings.ShowOnlineStatus);
       classList.toggle('oe-desktop-compact-density', exterayondSettings.OEDesktopCompactDensity);
+      classList.toggle('oe-hide-fx-avatars', exterayondSettings.OEHidePremiumEffectsAvatars);
+      classList.toggle('oe-hide-fx-profile', exterayondSettings.OEHidePremiumEffectsProfile);
+      classList.toggle('oe-hide-fx-replies', exterayondSettings.OEHidePremiumEffectsReplies);
+      classList.toggle('oe-hide-fx-stickers', exterayondSettings.OEHidePremiumEffectsStickers);
+      classList.toggle('oe-hide-fx-reactions', exterayondSettings.OEHidePremiumEffectsReactions);
+      classList.toggle('oe-hide-fx-statuses', exterayondSettings.OEHidePremiumEffectsStatuses);
+      classList.toggle('oe-hide-fx-emoji-animations', exterayondSettings.OEHidePremiumEffectsEmojiAnimations);
+      classList.toggle('oe-hide-fx-wallpapers', exterayondSettings.OEHidePremiumEffectsWallpapers);
+      classList.toggle('oe-dividers-hairlines', exterayondSettings.OEAppearanceDividerStyle === 1);
+      classList.toggle('oe-dividers-hidden', exterayondSettings.OEAppearanceDividerStyle === 2);
+      classList.toggle('oe-local-premium', exterayondSettings.OEOtherLocalPremium);
       if(exterayondSettings.DeletedMarkColor) {
         style.setProperty('--oe-ayu-deleted-color', '#' + ((exterayondSettings.DeletedMarkColor >>> 0) & 0xffffff).toString(16).padStart(6, '0'));
       } else {

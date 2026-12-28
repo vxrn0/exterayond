@@ -1,0 +1,104 @@
+// Granular Premium Effects Visibility (`HIDE-20`), Local Premium preview badge (`OTHER-04`),
+// and multi-button selection bar support (`MENU-08`).
+// Every rule is strictly scoped so default (off) = stock Web K byte-for-byte.
+
+// 1. Animated / video avatars
+:root.oe-hide-fx-avatars {
+  video.avatar-video,
+  .media-viewer-avatar-video {
+    display: none !important;
+  }
+
+  .avatar.has-stories {
+    background: none !important;
+  }
+}
+
+// 2. Profile background effects / patterns / sparkles
+:root.oe-hide-fx-profile {
+  .profile-avatars-pattern,
+  .profile-avatars-container .sparkles-container,
+  .profile-content .sparkles-container {
+    display: none !important;
+  }
+}
+
+// 3. Reply background patterns, collectible badges & custom emoji effects
+:root.oe-hide-fx-replies {
+  .bubble .reply.quote-like .quote-like-pattern,
+  .bubble .reply.quote-like .reply-collectible,
+  .bubble .reply.quote-like .sparkles-container {
+    display: none !important;
+  }
+
+  .bubble .reply.has-collectible {
+    padding-inline-end: 0;
+  }
+}
+
+// 4. Sticker sparkle / premium overlay effects
+:root.oe-hide-fx-stickers {
+  .media-sticker-wrapper .sparkles-container,
+  .bubble.sticker .sparkles-container,
+  .bubble.sticker [data-effect-id] {
+    display: none !important;
+  }
+}
+
+// 5. Reaction burst / sparkle / flight animations
+:root.oe-hide-fx-reactions {
+  .reaction-sticker-activate,
+  .reaction .sparkles-container,
+  .reactions .sparkles-container,
+  .reaction-flight {
+    display: none !important;
+  }
+}
+
+// 6. Emoji status sparkles & collectible animations
+:root.oe-hide-fx-statuses {
+  .emoji-status .sparkles-container,
+  .sidebar-emoji-status .sparkles-container,
+  .peer-title .sparkles-container {
+    display: none !important;
+  }
+}
+
+// 7. Full-screen emoji & message effect animations
+:root.oe-hide-fx-emoji-animations {
+  .emoji-animation-container,
+  .emoji-animation,
+  .animated-super,
+  [data-effect-id] {
+    display: none !important;
+  }
+}
+
+// 8. Animated wallpaper gradients & gift models
+:root.oe-hide-fx-wallpapers {
+  .oe-bg-gift-model {
+    display: none !important;
+  }
+
+  .oe-bg-gradient-canvas {
+    filter: saturate(0.85);
+    will-change: auto;
+    animation: none !important;
+  }
+}
+
+// `OTHER-04`: Local Premium UI preview star badge (client-side only)
+:root:not(.oe-local-premium) .oe-local-premium-badge {
+  display: none !important;
+}
+
+.oe-local-premium-badge {
+  opacity: 0.9;
+}
+
+// `MENU-08`: Allow multi-button selection plate sides to expand cleanly only when extra buttons exist
+.selection-container .chat-input-plate-side:has(> .btn-icon:not(.hide) ~ .btn-icon:not(.hide)) {
+  flex: 0 0 auto;
+  min-width: var(--button-size);
+  gap: 2px;
+}
