@@ -6,6 +6,8 @@ import {createEffect, createSignal, onMount, type JSX} from 'solid-js';
 import {i18n} from '@lib/langPack';
 import {toastNew} from '@components/toast';
 import confirmationPopup from '@components/confirmationPopup';
+import showPeerPopup from '@components/popups/peer';
+import safeWindowOpen from '@helpers/dom/safeWindowOpen';
 import {useSuperTab} from '@components/solidJsTabs/superTabProvider';
 import {hotReloadGuard} from '@lib/solidjs/hotReloadGuardProvider';
 import noop from '@helpers/noop';
@@ -160,6 +162,30 @@ const ExterayondOther = () => {
     resetExterayondPreferences();
     toastNew({langPackKey: 'Exterayond.Reset.Done'});
   }).catch(noop);
+
+  const openDeleteAccountFlow = () => {
+    showPeerPopup('popup-confirmation', {
+      titleLangKey: 'Exterayond.DeleteAccount.PopupTitle',
+      descriptionLangKey: 'Exterayond.DeleteAccount.PopupDesc',
+      buttons: [{
+        langKey: 'Exterayond.DeleteAccount.OpenPortal',
+        isDanger: true,
+        callback: () => {
+          safeWindowOpen('https://my.telegram.org/auth?to=deactivate');
+        }
+      }, {
+        langKey: 'Exterayond.DeleteAccount.OpenPrivacy',
+        callback: () => {
+          const PrivacyTab = hotReloadGuard.tabs.AppPrivacyAndSecurityTab;
+          const getInitArgs = (PrivacyTab as unknown as {getInitArgs?: (t: typeof tab) => unknown}).getInitArgs;
+          void tab.slider.createTab(PrivacyTab).open(getInitArgs ? getInitArgs(tab) as never : undefined as never);
+        }
+      }, {
+        langKey: 'Cancel',
+        isCancel: true
+      }]
+    });
+  };
 
   const importBackup = () => {
     const input = document.createElement('input');
@@ -320,6 +346,17 @@ const ExterayondOther = () => {
           </Row.CheckboxFieldToggle>
           <Row.Title>{i18n('PrivacyAndSecurity.SensitiveText')}</Row.Title>
         </Row>
+        <Row>
+          <Row.CheckboxFieldToggle>
+            <CheckboxFieldTsx
+              toggle
+              checked={exterayondSettings.OEOtherLocalPremium}
+              onChange={(value) => setExterayondSetting('OEOtherLocalPremium', value)}
+            />
+          </Row.CheckboxFieldToggle>
+          <Row.Title>{i18n('Exterayond.LocalPremium')}</Row.Title>
+          <Row.Subtitle>{i18n('Exterayond.LocalPremium.Info')}</Row.Subtitle>
+        </Row>
       </Section>
       <Section caption="Exterayond.Backup.Info">
         <Row clickable={importBackup}>
@@ -335,6 +372,12 @@ const ExterayondOther = () => {
         <Row clickable={resetSettings}>
           <Row.Icon icon="delete" />
           <Row.Title>{i18n('Exterayond.Reset')}</Row.Title>
+        </Row>
+      </Section>
+      <Section caption="Exterayond.DeleteAccount.Info">
+        <Row clickable={openDeleteAccountFlow}>
+          <Row.Icon icon="deleteuser" />
+          <Row.Title><span class="danger">{i18n('Exterayond.DeleteAccount')}</span></Row.Title>
         </Row>
       </Section>
     </>

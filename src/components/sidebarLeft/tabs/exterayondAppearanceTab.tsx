@@ -732,6 +732,16 @@ const ExterayondAppearance = () => {
           </Row.CheckboxFieldToggle>
           <Row.Title>{i18n('Exterayond.SeparateHeaders')}</Row.Title>
         </Row>
+        <ExterayondSelectRow
+          title="Exterayond.DividerStyle"
+          value={exterayondSettings.OEAppearanceDividerStyle}
+          options={[
+            {value: 0, label: 'Exterayond.DividerStyle.Stock'},
+            {value: 1, label: 'Exterayond.DividerStyle.Hairlines'},
+            {value: 2, label: 'Exterayond.DividerStyle.Hidden'}
+          ]}
+          onChange={(value) => setExterayondSetting('OEAppearanceDividerStyle', value)}
+        />
       </Section>
       <Section name="Exterayond.Appearance.Glass">
         <Row>
@@ -813,6 +823,32 @@ const ExterayondAppearance = () => {
           <Row.Title>{i18n('Exterayond.HideActionBarStatus')}</Row.Title>
           <Row.Subtitle>{i18n('Exterayond.HideActionBarStatus.Info')}</Row.Subtitle>
         </Row>
+      </Section>
+      <Section name="Exterayond.PremiumEffects" caption="Exterayond.PremiumEffects.Info">
+        <details class="exterayond-options-reveal">
+          <summary>{i18n('Exterayond.PremiumEffects.Customize')}</summary>
+          {([
+            ['OEHidePremiumEffectsAvatars', 'Exterayond.PremiumEffects.Avatars'],
+            ['OEHidePremiumEffectsProfile', 'Exterayond.PremiumEffects.Profile'],
+            ['OEHidePremiumEffectsReplies', 'Exterayond.PremiumEffects.Replies'],
+            ['OEHidePremiumEffectsStickers', 'Exterayond.PremiumEffects.Stickers'],
+            ['OEHidePremiumEffectsReactions', 'Exterayond.PremiumEffects.Reactions'],
+            ['OEHidePremiumEffectsStatuses', 'Exterayond.PremiumEffects.Statuses'],
+            ['OEHidePremiumEffectsEmojiAnimations', 'Exterayond.PremiumEffects.EmojiAnimations'],
+            ['OEHidePremiumEffectsWallpapers', 'Exterayond.PremiumEffects.Wallpapers']
+          ] as const).map(([key, label]) => (
+            <Row>
+              <Row.CheckboxFieldToggle>
+                <CheckboxFieldTsx
+                  toggle
+                  checked={exterayondSettings[key]}
+                  onChange={(value) => setExterayondSetting(key, value)}
+                />
+              </Row.CheckboxFieldToggle>
+              <Row.Title>{i18n(label)}</Row.Title>
+            </Row>
+          ))}
+        </details>
       </Section>
       <Section name="Exterayond.Appearance.ThemesAndWallpaper">
         <Row>

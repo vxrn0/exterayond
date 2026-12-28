@@ -193,6 +193,10 @@ export const fireMessageEffect = ({e, isOut, element, middleware, scrollable, ef
   scrollable?: Scrollable,
   effectId: DocId
 }) => {
+  if(exterayondSettings.OEHidePremiumEffectsEmojiAnimations) {
+    return;
+  }
+
   if(element.dataset.playing) {
     e && cancelEvent(e);
     return;

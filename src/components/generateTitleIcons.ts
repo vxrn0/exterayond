@@ -1,6 +1,6 @@
 import {attachClickEvent} from '@helpers/dom/clickEvent';
 import {Chat, User} from '@layer';
-import {i18n} from '@lib/langPack';
+import I18n, {i18n} from '@lib/langPack';
 import apiManagerProxy from '@lib/apiManagerProxy';
 import rootScope from '@lib/rootScope';
 import generateFakeIcon from '@components/generateFakeIcon';
@@ -10,6 +10,7 @@ import {wrapAdaptiveCustomEmoji} from '@components/wrappers/customEmojiSimple';
 import wrapEmojiStatus from '@components/wrappers/emojiStatus';
 import {hotReloadGuard} from '@lib/solidjs/hotReloadGuardProvider';
 import {bindManagersToSession} from '@lib/accounts/bindManagersToAccount';
+import {exterayondSettings} from '@stores/exterayondSettings';
 
 export default async function generateTitleIcons({
   peerId,
@@ -97,6 +98,11 @@ export default async function generateTitleIcons({
       }
 
       elements.push(premiumIcon);
+    } else if(peerId === rootScope.myId && exterayondSettings.OEOtherLocalPremium && !isPremiumFeaturesHidden) {
+      const localBadge = generatePremiumIcon();
+      localBadge.classList.add('oe-local-premium-badge');
+      localBadge.title = I18n.format('Exterayond.LocalPremium.BadgeHint', true);
+      elements.push(localBadge);
     }
   }
 
