@@ -999,7 +999,11 @@ export default class ChatRecording {
         pressTimer = window.setTimeout(() => {
           pressTimer = 0;
           this.recordModeLongPressed = true; // suppress the release click (see onBtnSendClick)
-          contextMenu.open(e);
+          if(exterayondSettings.OEChatsClickToggleRecordMode) {
+            this.startActive();
+          } else {
+            contextMenu.open(e);
+          }
         }, 400);
       });
       this.input.listenerSetter.add(this.input.btnSend)('mouseup', clearPressTimer);
@@ -1096,7 +1100,13 @@ export default class ChatRecording {
     if(this.recorder.setMicrophoneId) {
       this.recorder.setMicrophoneId(microphoneId);
     } else if(this.recorder.config) {
-      this.recorder.config.mediaTrackConstraints = microphoneId ? {deviceId: {exact: microphoneId}} : true;
+      const base: MediaTrackConstraints = microphoneId ? {deviceId: {exact: microphoneId}} : {};
+      this.recorder.config.mediaTrackConstraints = exterayondSettings.OEMediaVoiceNoiseSuppression ? {
+        ...base,
+        noiseSuppression: true,
+        echoCancellation: true,
+        autoGainControl: true
+      } : (microphoneId ? base : true);
     }
 
     this.recorder.start().then(() => {

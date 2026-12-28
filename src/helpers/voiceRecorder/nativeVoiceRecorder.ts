@@ -8,6 +8,7 @@
 import OggOpusWriter from './oggOpusWriter';
 import isNativeVoiceRecorderSupported from './isNativeSupported';
 import getStream from '@lib/calls/helpers/getStream';
+import {exterayondSettings} from '@stores/exterayondSettings';
 
 export {isNativeVoiceRecorderSupported};
 
@@ -75,6 +76,7 @@ export default class NativeVoiceRecorder {
   private stream: MediaStream;
   private audioContext: AudioContext;
   private workletNode: AudioWorkletNode;
+  private processingNodes: AudioNode[] = [];
   private encoder: AudioEncoder;
   private writer: OggOpusWriter;
   private encoderTimestampUs = 0;
@@ -98,7 +100,17 @@ export default class NativeVoiceRecorder {
   // (appSettings.callDevices.microphoneId), same source as calls. Applied on the
   // next start().
   public setMicrophoneId(microphoneId?: string) {
-    this.config.mediaTrackConstraints = microphoneId ? {deviceId: {exact: microphoneId}} : true;
+    const base: MediaTrackConstraints = microphoneId ? {deviceId: {exact: microphoneId}} : {};
+    if(exterayondSettings.OEMediaVoiceNoiseSuppression) {
+      this.config.mediaTrackConstraints = {
+        ...base,
+        noiseSuppression: true,
+        echoCancellation: true,
+        autoGainControl: true
+      };
+      return;
+    }
+    this.config.mediaTrackConstraints = microphoneId ? base : true;
   }
 
   // * one start at a time: asked again while the microphone and the graph are being set up (a second press of
@@ -162,7 +174,31 @@ export default class NativeVoiceRecorder {
 
       this.workletNode.port.onmessage = (e: MessageEvent<Float32Array>) => this.onWorkletMessage(e.data);
 
-      this.sourceNode.connect(this.workletNode);
+      this.processingNodes = [];
+      if(exterayondSettings.OEMediaVoiceGainBoost) {
+        const highPass = this.audioContext.createBiquadFilter();
+        highPass.type = 'highpass';
+        highPass.frequency.value = 85;
+        highPass.Q.value = 0.707;
+
+        const compressor = this.audioContext.createDynamicsCompressor();
+        compressor.threshold.value = -24;
+        compressor.knee.value = 18;
+        compressor.ratio.value = 4;
+        compressor.attack.value = 0.005;
+        compressor.release.value = 0.15;
+
+        const boostGain = this.audioContext.createGain();
+        boostGain.gain.value = 1.6;
+
+        this.sourceNode.connect(highPass);
+        highPass.connect(compressor);
+        compressor.connect(boostGain);
+        boostGain.connect(this.workletNode);
+        this.processingNodes = [highPass, compressor, boostGain];
+      } else {
+        this.sourceNode.connect(this.workletNode);
+      }
       // AudioWorkletNode needs a downstream consumer for process() to be called;
       // outputs are silent (we never write to them).
       this.workletNode.connect(this.audioContext.destination);
@@ -276,6 +312,12 @@ export default class NativeVoiceRecorder {
     try {
       this.sourceNode?.disconnect();
     } catch(e) {}
+    for(const node of this.processingNodes) {
+      try {
+        node.disconnect();
+      } catch(e) {}
+    }
+    this.processingNodes = [];
     if(this.workletNode) {
       try {
         this.workletNode.disconnect();

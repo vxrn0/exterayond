@@ -12,6 +12,8 @@ import wrapEmojiText from '@lib/richTextProcessor/wrapEmojiText';
 import {avatarNew} from '@components/avatarNew';
 import {createGeoPin} from '@components/geoPin';
 import wrapPhoto from '@components/wrappers/photo';
+import {buildStaticMapPreviewUrl, resolveMapCoordinates} from '@lib/exterayondGeo';
+import {exterayondSettings} from '@stores/exterayondSettings';
 
 export type GeoLiveUpdate = {
   messageMedia: MessageMedia.messageMediaGeoLive,
@@ -148,8 +150,52 @@ export default function wrapGeo({
       imageContainer.append(createGeoPin());
     }
 
+    const previewUrl = buildStaticMapPreviewUrl(
+      geo,
+      width,
+      width / (svgWidth / svgHeight),
+      zoom,
+      exterayondSettings.OEMapPreviewProvider,
+      exterayondSettings.OEMapFixCoordinateDrift
+    );
+
+    if(previewUrl === 'off') {
+      container.classList.remove('shimmer');
+      return;
+    }
+
+    if(typeof previewUrl === 'string') {
+      const img = document.createElement('img');
+      img.className = 'media-photo';
+      img.alt = '';
+      img.loading = 'lazy';
+      img.decoding = 'async';
+      img.src = previewUrl;
+      img.addEventListener('load', () => {
+        if(_wrapTempId !== wrapTempId) return;
+        container.classList.remove('shimmer');
+        svgPlaceholder.remove();
+        oldImageContainer?.remove();
+      }, {once: true});
+      img.addEventListener('error', () => {
+        if(_wrapTempId !== wrapTempId) return;
+        container.classList.remove('shimmer');
+        img.remove();
+      }, {once: true});
+      imageContainer.prepend(img);
+      container.append(imageContainer);
+      return;
+    }
+
+    const effectiveCoords = resolveMapCoordinates(geo, exterayondSettings.OEMapFixCoordinateDrift);
+    const effectiveGeo: GeoPoint.geoPoint = exterayondSettings.OEMapFixCoordinateDrift ? {
+      ...geo,
+      lat: effectiveCoords.lat,
+      long: effectiveCoords.long
+    } : geo;
+
     wrapPhoto({
-      photo: getWebFileLocation(geo, width, width / (svgWidth / svgHeight), zoom),
+      photo: getWebFileLocation(effectiveGeo, width, width / (svgWidth / svgHeight), zoom),
       container: imageContainer,
       fadeInElement: imageContainer,
       onRender: () => {

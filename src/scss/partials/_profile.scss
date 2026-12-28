@@ -1294,6 +1294,60 @@
   }
 }
 
+:root.oe-hide-profile-music-card {
+  .oe-profile-music-card {
+    display: none !important;
+  }
+}
+
+.oe-profile-music-card {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  flex: 1 1 auto;
+  border-radius: 0.75rem;
+  background-color: rgba(0, 0, 0, 0.22);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  overflow: hidden;
+
+  .profile-music {
+    flex: 1 1 auto;
+    min-width: 0;
+    width: auto;
+    background-color: transparent;
+  }
+
+  .oe-profile-music-play {
+    flex: 0 0 auto;
+    width: 1.75rem;
+    height: 1.75rem;
+    margin-inline-start: 0.375rem;
+    border-radius: 999px;
+    border: 0;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: inherit;
+    background-color: rgba(255, 255, 255, 0.16);
+    font-size: 0.9375rem;
+    cursor: pointer;
+
+    &:hover {
+      background-color: rgba(255, 255, 255, 0.28);
+    }
+  }
+
+  .oe-profile-music-duration {
+    flex: 0 0 auto;
+    margin-inline-start: 0.375rem;
+    font-size: 0.75rem;
+    opacity: 0.72;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
 // * the Gram and the digits after the label, as one: right to left the Gram stands between them. The Gram is as tall
 // * as the digits, in the middle of the pill as they are
 .profile-wallet-amount {

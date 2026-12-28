@@ -76,13 +76,64 @@ export const tintPaletteSurface = (surfaceHex: string, tintHex: string): string 
   return surfaceHex;
 };
 
+/**
+ * Derives a Monet / Material 3 tonal surface hex from a tint source hue and
+ * target tone (`0..100`) and chroma factor (`0..1`). Produces distinct tonal
+ * container levels while keeping contrast-safe saturation bounds.
+ */
+export const deriveMonetTone = (tintHex: string, lightness: number, saturation: number): string => {
+  const source = rgbaToHsla(...hexToRgb(tintHex));
+  const h = source.s > 0 ? ((source.h % 360) + 360) % 360 : 220;
+  const s = source.s > 0 ? Math.min(saturation, Math.max(4, source.s * 0.45)) : 0;
+  const [r, g, b] = hslaToRgba(h, s, lightness, 1);
+  return '#' + [r, g, b].map((c) => c.toString(16).padStart(2, '0')).join('');
+};
+
+const MONET_DARK_TONES: {[key in typeof THEME_PALETTE_SURFACE_KEYS[number]]: readonly [l: number, s: number]} = {
+  'background-color': [6, 18],
+  'body-background-color': [5, 16],
+  'surface-color': [10, 20],
+  'input-search-background-color': [13, 22],
+  'message-background-color': [15, 22],
+  'border-color': [20, 18],
+  'secondary-color': [48, 12]
+};
+
+const MONET_LIGHT_TONES: {[key in typeof THEME_PALETTE_SURFACE_KEYS[number]]: readonly [l: number, s: number]} = {
+  'background-color': [94, 24],
+  'body-background-color': [93, 20],
+  'surface-color': [98, 16],
+  'input-search-background-color': [92, 22],
+  'message-background-color': [99, 12],
+  'border-color': [85, 18],
+  'secondary-color': [42, 14]
+};
+
 /** The surfaces a palette apply writes: the tinted family, or undefined when nothing applies. */
 export const resolveThemePaletteSurfaces = (
   enabled: boolean | undefined,
   isDark: boolean,
-  tintHex: string | undefined
+  tintHex: string | undefined,
+  paletteMode = 0
 ): {[key in typeof THEME_PALETTE_SURFACE_KEYS[number]]: string} | undefined => {
-  if(!enabled || !isDark) {
+  if(!enabled) {
+    return undefined;
+  }
+
+  // * Monet / Tonal mode (THEME-01) derives a full tonal elevation ladder on
+  // * both dark and light themes from the active seed/accent color.
+  if(paletteMode === 1) {
+    const seed = tintHex || '#6750a4';
+    const tones = isDark ? MONET_DARK_TONES : MONET_LIGHT_TONES;
+    const out = {} as {[key in typeof THEME_PALETTE_SURFACE_KEYS[number]]: string};
+    for(const key of THEME_PALETTE_SURFACE_KEYS) {
+      const [l, s] = tones[key];
+      out[key] = deriveMonetTone(seed, l, s);
+    }
+    return out;
+  }
+
+  if(!isDark) {
     return undefined;
   }
 
@@ -128,7 +179,8 @@ export const applyThemePalette = (
   enabled: boolean | undefined,
   isDark: boolean,
   tintHex: string | undefined,
-  element: HTMLElement = document.documentElement
+  element: HTMLElement = document.documentElement,
+  paletteMode = 0
 ): void => {
   for(const [key, applied] of appliedInline) {
     const foreign = foreignInline.get(key);
@@ -148,7 +200,7 @@ export const applyThemePalette = (
   foreignInline.clear();
   appliedInline.clear();
 
-  const values = resolveThemePaletteSurfaces(enabled, isDark, tintHex);
+  const values = resolveThemePaletteSurfaces(enabled, isDark, tintHex, paletteMode);
   if(!values) {
     return;
   }
@@ -236,18 +288,21 @@ const isDarkTheme = () => document.documentElement.classList.contains('night');
 export const applyCurrentPalette = (overrideTintHex?: string) => {
   const tintHex = typeof overrideTintHex === 'string' ? overrideTintHex : paletteTintSource();
   const enabled = exterayondSettings.OEAppearanceThemePalette as boolean;
+  const paletteMode = exterayondSettings.OEAppearancePaletteMode as number;
   const dark = isDarkTheme();
   applyThemePalette(
     enabled,
     dark,
-    tintHex
+    tintHex,
+    document.documentElement,
+    paletteMode
   );
   // * subtrees that opt into `.night` (popups over the media viewer,
   // * stories, calls) resolve from the controller's mirror rule, which the
   // * inline writes above don't reach — the palette surfaces ride the rule
   // * while the override is dark and on
-  const values = resolveThemePaletteSurfaces(enabled, dark, tintHex);
-  if(values) {
+  const values = resolveThemePaletteSurfaces(enabled, dark, tintHex, paletteMode);
+  if(values && dark) {
     const overrides: {[key: string]: {value: string, rgb: string}} = {};
     for(const key of THEME_PALETTE_SURFACE_KEYS) {
       overrides[key] = {value: values[key], rgb: hexToRgb(values[key]).join(',')};
@@ -279,7 +334,7 @@ if(typeof document !== 'undefined') {
     applyCurrentPalette();
   });
   hotListen(import.meta.hot, rootScope, 'exterayond_settings_updated', ({key}: {key: string}) => {
-    if(key === 'OEAppearanceThemePalette') {
+    if(key === 'OEAppearanceThemePalette' || key === 'OEAppearancePaletteMode') {
       applyCurrentPalette();
     }
   });

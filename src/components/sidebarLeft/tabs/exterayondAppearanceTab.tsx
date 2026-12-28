@@ -289,6 +289,15 @@ const ExterayondAppearance = () => {
           </Row.CheckboxFieldToggle>
           <Row.Title>{i18n('Exterayond.ThemePalette')}</Row.Title>
         </Row>
+        <ExterayondSelectRow
+          title="Exterayond.PaletteMode"
+          value={exterayondSettings.OEAppearancePaletteMode}
+          options={[
+            {value: 0, label: 'Exterayond.PaletteMode.Classic'},
+            {value: 1, label: 'Exterayond.PaletteMode.Monet'}
+          ]}
+          onChange={(value) => setExterayondSetting('OEAppearancePaletteMode', value)}
+        />
       </Section>
       <AccentColorSection registerPendingAccent={(api) => { pendingAccentApi = api; }} />
       <Section name="Exterayond.Md3" caption="Exterayond.Md3.Info">
@@ -794,6 +803,28 @@ const ExterayondAppearance = () => {
           <Row.CheckboxFieldToggle>
             <CheckboxFieldTsx
               toggle
+              checked={exterayondSettings.OEAppearanceIosChatHeader}
+              onChange={(value) => setExterayondSetting('OEAppearanceIosChatHeader', value)}
+            />
+          </Row.CheckboxFieldToggle>
+          <Row.Title>{i18n('Exterayond.IosChatHeader')}</Row.Title>
+          <Row.Subtitle>{i18n('Exterayond.IosChatHeader.Info')}</Row.Subtitle>
+        </Row>
+        <Row>
+          <Row.CheckboxFieldToggle>
+            <CheckboxFieldTsx
+              toggle
+              checked={exterayondSettings.OEAppearanceIosNavBar}
+              onChange={(value) => setExterayondSetting('OEAppearanceIosNavBar', value)}
+            />
+          </Row.CheckboxFieldToggle>
+          <Row.Title>{i18n('Exterayond.IosNavBar')}</Row.Title>
+          <Row.Subtitle>{i18n('Exterayond.IosNavBar.Info')}</Row.Subtitle>
+        </Row>
+        <Row>
+          <Row.CheckboxFieldToggle>
+            <CheckboxFieldTsx
+              toggle
               checked={exterayondSettings.OEAppearanceAttachedSidebar}
               onChange={(value) => setExterayondSetting('OEAppearanceAttachedSidebar', value)}
             />
@@ -822,6 +853,17 @@ const ExterayondAppearance = () => {
           </Row.CheckboxFieldToggle>
           <Row.Title>{i18n('Exterayond.HideActionBarStatus')}</Row.Title>
           <Row.Subtitle>{i18n('Exterayond.HideActionBarStatus.Info')}</Row.Subtitle>
+        </Row>
+        <Row>
+          <Row.CheckboxFieldToggle>
+            <CheckboxFieldTsx
+              toggle
+              checked={exterayondSettings.OEAppearanceProfileMusicCard}
+              onChange={(value) => setExterayondSetting('OEAppearanceProfileMusicCard', value)}
+            />
+          </Row.CheckboxFieldToggle>
+          <Row.Title>{i18n('Exterayond.ProfileMusicCard')}</Row.Title>
+          <Row.Subtitle>{i18n('Exterayond.ProfileMusicCard.Info')}</Row.Subtitle>
         </Row>
       </Section>
       <Section name="Exterayond.PremiumEffects" caption="Exterayond.PremiumEffects.Info">
@@ -882,6 +924,28 @@ const ExterayondAppearance = () => {
           <Row.Title>{i18n('Exterayond.EmojiPacks.Title')}</Row.Title>
           <Row.Subtitle>{i18n('Exterayond.EmojiPacks.Enable.Info')}</Row.Subtitle>
         </Row>
+      </Section>
+      <Section name="Exterayond.Seasonal.Section">
+        <ExterayondSelectRow
+          title="Exterayond.Seasonal.Effect"
+          value={exterayondSettings.OELookSeasonalEffect}
+          options={[
+            {value: 0, label: 'Exterayond.Seasonal.Effect.Off'},
+            {value: 1, label: 'Exterayond.Seasonal.Effect.Snow'},
+            {value: 2, label: 'Exterayond.Seasonal.Effect.Fireworks'}
+          ]}
+          onChange={(value) => setExterayondSetting('OELookSeasonalEffect', value)}
+        />
+        <ExterayondSelectRow
+          title="Exterayond.Seasonal.Scope"
+          value={exterayondSettings.OELookSeasonalScope}
+          options={[
+            {value: 0, label: 'Exterayond.Seasonal.Scope.Header'},
+            {value: 1, label: 'Exterayond.Seasonal.Scope.Chat'},
+            {value: 2, label: 'Exterayond.Seasonal.Scope.Both'}
+          ]}
+          onChange={(value) => setExterayondSetting('OELookSeasonalScope', value)}
+        />
       </Section>
       <Section name="Exterayond.Appearance.Navigation">
         <Row clickable={() => tab.slider.createTab(hotReloadGuard.tabs.AppExterayondPillStackTab).open()}>

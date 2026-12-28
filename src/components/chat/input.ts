@@ -93,7 +93,9 @@ import AutocompleteHelperController from '@components/chat/autocompleteHelperCon
 import AutocompleteHelper from '@components/chat/autocompleteHelper';
 import MentionsHelper from '@components/chat/mentionsHelper';
 import {exterayondSettings} from '@stores/exterayondSettings';
-import {getInlineMathSuggestion, InlineMathSuggestion} from '@lib/exterayondInlineMath';
+import {getInlineCurrencySuggestion, getInlineMathSuggestion, InlineMathSuggestion} from '@lib/exterayondInlineMath';
+import {resolveLockedCustomEmojiDocs} from '@lib/exterayondPremiumEmojiFallback';
+import confirmationPopup from '@components/confirmationPopup';
 import {applyPagePreviewRules} from '@lib/linkCleaner/pagePreviewRules';
 import fixSafariStickyInput from '@helpers/dom/fixSafariStickyInput';
 import ReplyKeyboard from '@components/chat/replyKeyboard';
@@ -4590,9 +4592,12 @@ export default class ChatInput {
 
   private updateInlineMathSuggestion(text: string, caret: number) {
     if(!this.inlineMathBtn) return;
-    const suggestion = exterayondSettings.OEChatsInlineMathResult ?
-      getInlineMathSuggestion(text, caret >= 0 ? caret : text.length) :
-      null;
+    const effectiveCaret = caret >= 0 ? caret : text.length;
+    const suggestion = (exterayondSettings.OEChatsInlineCurrency ?
+      getInlineCurrencySuggestion(text, effectiveCaret) :
+      null) ?? (exterayondSettings.OEChatsInlineMathResult ?
+      getInlineMathSuggestion(text, effectiveCaret) :
+      null);
     this.inlineMathSuggestion = suggestion;
     if(!suggestion) {
       this.inlineMathBtn.classList.add('hide');
@@ -5180,9 +5185,14 @@ export default class ChatInput {
         this.sendMessage();
       }
     } else {
-      // Empty input + not recording: LMB starts recording in the active media
-      // type. Switching voice ↔ video is done via the button's context menu
-      // (right-click / long-press), not by clicking.
+      // Empty input + not recording: when Click-to-Toggle is enabled and both
+      // recorders exist, a short click toggles voice ↔ video mode (hold records).
+      if(exterayondSettings.OEChatsClickToggleRecordMode && this.recordingController.canSwitchRecordingMode()) {
+        const next = this.recordingController.getActiveRecordingMediaType() === 'voice' ? 'video' : 'voice';
+        this.recordingController.setRecordingMediaType(next);
+        return;
+      }
+      // Stock behavior: LMB starts recording in the active media type.
       this.recordingController.startActive();
     }
   };
@@ -6169,6 +6179,51 @@ export default class ChatInput {
     const clearDraft = !this.isWelcomeComposer;
     // what goes, as it is read right below
     const {totalEntities} = this.getValueAndEntities(this.messageInput);
+    if(
+      exterayondSettings.OEChatsSendPremiumEmojiAsSticker &&
+      !rootScope.premium &&
+      !ephemeralCommandReceiverId &&
+      chat.peerId !== rootScope.myId
+    ) {
+      const lockedDocs = await resolveLockedCustomEmojiDocs(
+        totalEntities,
+        this.managers,
+        !!rootScope.premium,
+        chat.peerId === rootScope.myId
+      );
+      if(!isCurrent()) return;
+      if(lockedDocs.length) {
+        let sendAsStickers = false;
+        try {
+          await confirmationPopup({
+            titleLangKey: 'Exterayond.PremiumEmojiFallback.Title',
+            descriptionLangKey: 'Exterayond.PremiumEmojiFallback.Confirm',
+            button: {
+              langKey: 'Exterayond.PremiumEmojiFallback.SendAsSticker'
+            }
+          });
+          sendAsStickers = true;
+        } catch{
+          sendAsStickers = false;
+        }
+        if(!isCurrent()) return;
+        if(sendAsStickers) {
+          for(let i = 0; i < lockedDocs.length; i++) {
+            await this.sendMessageWithDocument({
+              document: lockedDocs[i],
+              clearDraft: i === 0,
+              silent: flags.sendSilent,
+              ignoreNoPremium: true
+            });
+          }
+          this.forgetWebPage();
+          this.clearInput();
+          this.clearHelper();
+          this.updateSendBtn();
+          return;
+        }
+      }
+    }
     let left = false;
     const result = await ChatInput.sendMessageWithForward({
       inputField: this.messageInputField,

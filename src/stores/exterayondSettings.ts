@@ -670,7 +670,58 @@ export const OE_DEFAULTS = {
   OEAiModel: 'gpt-4o-mini',
   OEAiSystemPrompt: '',
   OEAiReplaceEditor: false,
-  OEAiReplaceSummary: false
+  OEAiReplaceSummary: false,
+  /**
+   * Seasonal canvas effects (`LOOK-06` & `W-7`): 0 Off, 1 Snow, 2 Fireworks.
+   * Scope: 0 Header, 1 Chat, 2 Both.
+   */
+  OELookSeasonalEffect: 0,
+  OELookSeasonalScope: 0,
+  /**
+   * iOS-style translucent chat header & navigation bar (`LOOK-24`, `LOOK-25`).
+   */
+  OEAppearanceIosChatHeader: false,
+  OEAppearanceIosNavBar: false,
+  /**
+   * Theme palette derivation mode (`THEME-01`): 0 Classic Material, 1 Monet / Tonal.
+   */
+  OEAppearancePaletteMode: 0,
+  /**
+   * Profile music card (`THEME-02`): shows the enhanced profile music card with
+   * inline play/pause toggle and metadata polish.
+   */
+  OEAppearanceProfileMusicCard: true,
+  /**
+   * Pill stack external data providers (`PILLS-05, 11`): explicit opt-in for
+   * Open-Meteo weather and Frankfurter/CoinGecko exchange rates.
+   */
+  OEPillWeatherCity: '',
+  OEPillWeatherUnit: 0,
+  OEPillExternalDataEnabled: false,
+  /**
+   * Inline currency calculation (`CHAT-18`): evaluates `<amount> <FROM> to <TO>=`
+   * using cached live rates (if opted in) or clearly marked static fallback rates.
+   */
+  OEChatsInlineCurrency: false,
+  /**
+   * Send locked Premium emoji as sticker fallback (`CHAT-07`).
+   */
+  OEChatsSendPremiumEmojiAsSticker: false,
+  /**
+   * Click record button to toggle voice / video note mode (`CHAT-19`); hold to record.
+   */
+  OEChatsClickToggleRecordMode: false,
+  /**
+   * Voice recording audio processing (`MEDIA-16`).
+   */
+  OEMediaVoiceNoiseSuppression: false,
+  OEMediaVoiceGainBoost: false,
+  /**
+   * Map previews and coordinate drift fix (`MAP-02..03`):
+   * `OEMapPreviewProvider`: 0 Telegram, 1 Yandex Static Maps, 2 Off.
+   */
+  OEMapPreviewProvider: 0,
+  OEMapFixCoordinateDrift: false
 } as const;
 
 export type ExterayondSettingsKey = keyof typeof OE_DEFAULTS;
@@ -733,7 +784,16 @@ const NUMERIC_RANGES: {[K in NumericKey]: readonly [min: number, max: number]} =
   /** Desktop / Web-exclusive (`DW-06`): Split View primary pane width ratio (%). */
   OEDesktopSplitViewRatio: [30, 70],
   /** `LOOK-13`: section divider style (0 = stock, 1 = hairlines, 2 = hidden). */
-  OEAppearanceDividerStyle: [0, 2]
+  OEAppearanceDividerStyle: [0, 2],
+  /** Seasonal canvas effects (`LOOK-06` & `W-7`). */
+  OELookSeasonalEffect: [0, 2],
+  OELookSeasonalScope: [0, 2],
+  /** Theme palette mode (`THEME-01`). */
+  OEAppearancePaletteMode: [0, 1],
+  /** Pill stack weather unit (`PILLS-05`): 0 Celsius, 1 Fahrenheit. */
+  OEPillWeatherUnit: [0, 1],
+  /** Map preview provider (`MAP-02`): 0 Telegram, 1 Yandex, 2 Off. */
+  OEMapPreviewProvider: [0, 2]
 };
 
 /** A value of the wrong type or out of range falls back like an untrusted import. */
@@ -1055,7 +1115,8 @@ if(typeof document !== 'undefined') {
  */
 const LIVE_EVENT_KEYS: ExterayondSettingsKey[] = [
   'DisableNumberRounding', 'IgnoreUnreadCount', 'HideAllTab', 'OEAppearanceWallpaperPattern',
-  'OEAppearanceThemePalette', 'OEPillActivePills', 'OEPillHiddenPills', 'OEAppearanceMainMenuLayout',
+  'OEAppearanceThemePalette', 'OEAppearancePaletteMode', 'OEPillActivePills', 'OEPillHiddenPills',
+  'OEPillWeatherCity', 'OEPillWeatherUnit', 'OEPillExternalDataEnabled', 'OEAppearanceMainMenuLayout',
   'HideStoriesFromHeader', 'silentMessageByDefault', 'OEAppearanceAttachedSidebar',
   'MediaViewerMenuItemForward', 'MediaViewerMenuItemDownload', 'MediaViewerMenuItemCopy',
   'MediaViewerMenuItemEdit', 'MediaViewerMenuItemDelete', 'MediaViewerMenuItemRotate',
@@ -1888,6 +1949,9 @@ if(typeof document !== 'undefined') {
       classList.toggle('oe-dividers-hairlines', exterayondSettings.OEAppearanceDividerStyle === 1);
       classList.toggle('oe-dividers-hidden', exterayondSettings.OEAppearanceDividerStyle === 2);
       classList.toggle('oe-local-premium', exterayondSettings.OEOtherLocalPremium);
+      classList.toggle('oe-ios-chat-header', exterayondSettings.OEAppearanceIosChatHeader);
+      classList.toggle('oe-ios-nav-bar', exterayondSettings.OEAppearanceIosNavBar);
+      classList.toggle('oe-hide-profile-music-card', !exterayondSettings.OEAppearanceProfileMusicCard);
       if(exterayondSettings.DeletedMarkColor) {
         style.setProperty('--oe-ayu-deleted-color', '#' + ((exterayondSettings.DeletedMarkColor >>> 0) & 0xffffff).toString(16).padStart(6, '0'));
       } else {

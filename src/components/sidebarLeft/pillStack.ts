@@ -15,6 +15,12 @@ import rootScope from '@lib/rootScope';
 import {getVisiblePillIds, getRegisteredPill, nextPillIndex} from '@stores/exterayondPills';
 import type {WebPillKind} from '@stores/exterayondPills';
 import {
+  fetchExchangeRates,
+  fetchWeather,
+  formatPillCurrencyValue,
+  measureDcPing
+} from '@lib/exterayondPillProviders';
+import {
   exterayondSettings,
   isExterayondGhostModeActive,
   setExterayondGhostMode,
@@ -44,6 +50,8 @@ import {
 const CACHE_REFRESH_INTERVAL = 3 * 60 * 1000;
 /** Android `LastSeenPill.getRefreshInterval` (1 minute). */
 const LAST_SEEN_REFRESH_INTERVAL = 60 * 1000;
+const DC_PING_REFRESH_INTERVAL = 30 * 1000;
+const EXTERNAL_REFRESH_INTERVAL = 15 * 60 * 1000;
 /** One wheel notch = one switch; a trackpad burst is collapsed. */
 const WHEEL_SWITCH_COOLDOWN = 300;
 
@@ -218,10 +226,135 @@ const lastSeenPillRenderer: PillRendererFn = (button, valueEl, nameKey) => {
   };
 };
 
+/** DC Ping RTT pill (PILLS-10): real round-trip latency cached for 30s. */
+const dcPingPillRenderer: PillRendererFn = (button, valueEl, nameKey) => {
+  let disposed = false;
+  let inflight = false;
+  let timer: ReturnType<typeof setInterval> | undefined = undefined;
+
+  const setText = (text: string) => {
+    valueEl.textContent = text;
+    button.setAttribute('aria-label', `${I18n.format(nameKey, true)}: ${text}`);
+  };
+
+  const refresh = async(force = false) => {
+    if(inflight) return;
+    inflight = true;
+    try {
+      const result = await measureDcPing(force);
+      if(disposed) return;
+      if(!result) {
+        setText('—');
+        button.classList.remove('is-active');
+        return;
+      }
+      setText(result.dcId ? `DC${result.dcId} ${result.rttMs}ms` : `${result.rttMs}ms`);
+      button.classList.toggle('is-active', result.rttMs < 250);
+    } finally {
+      inflight = false;
+    }
+  };
+
+  setText('...');
+  void refresh();
+  timer = setInterval(() => void refresh(), DC_PING_REFRESH_INTERVAL);
+
+  return {
+    onClick: () => void refresh(true),
+    dispose: () => {
+      disposed = true;
+      clearInterval(timer);
+    }
+  };
+};
+
+/** Weather pill (PILLS-05): opt-in Open-Meteo temperature for configured city. */
+const weatherPillRenderer: PillRendererFn = (button, valueEl, nameKey) => {
+  let disposed = false;
+  let inflight = false;
+  let timer: ReturnType<typeof setInterval> | undefined = undefined;
+
+  const setText = (text: string) => {
+    valueEl.textContent = text;
+    button.setAttribute('aria-label', `${I18n.format(nameKey, true)}: ${text}`);
+  };
+
+  const refresh = async(force = false) => {
+    if(inflight) return;
+    if(!exterayondSettings.OEPillExternalDataEnabled || !exterayondSettings.OEPillWeatherCity.trim()) {
+      setText('—');
+      return;
+    }
+    inflight = true;
+    try {
+      const result = await fetchWeather(force);
+      if(disposed) return;
+      setText(result ? `${result.temperature}°${result.unit}` : '—');
+    } finally {
+      inflight = false;
+    }
+  };
+
+  setText('—');
+  void refresh();
+  timer = setInterval(() => void refresh(), EXTERNAL_REFRESH_INTERVAL);
+
+  return {
+    onClick: () => void refresh(true),
+    dispose: () => {
+      disposed = true;
+      clearInterval(timer);
+    }
+  };
+};
+
+/** Currency / Crypto rate pill factory (PILLS-11): opt-in live or static fallback. */
+const makeCurrencyPillRenderer = (currency: 'usd' | 'eur' | 'btc' | 'eth' | 'gram'): PillRendererFn => (button, valueEl, nameKey) => {
+  let disposed = false;
+  let inflight = false;
+  let timer: ReturnType<typeof setInterval> | undefined = undefined;
+
+  const setText = (text: string, isLive: boolean) => {
+    valueEl.textContent = text;
+    button.classList.toggle('is-active', isLive);
+    button.setAttribute('aria-label', `${I18n.format(nameKey, true)}: ${text}`);
+  };
+
+  const refresh = async(force = false) => {
+    if(inflight) return;
+    inflight = true;
+    try {
+      const rates = await fetchExchangeRates(force);
+      if(disposed) return;
+      setText(formatPillCurrencyValue(currency, rates), rates.isLive);
+    } finally {
+      inflight = false;
+    }
+  };
+
+  void refresh();
+  timer = setInterval(() => void refresh(), EXTERNAL_REFRESH_INTERVAL);
+
+  return {
+    onClick: () => void refresh(true),
+    dispose: () => {
+      disposed = true;
+      clearInterval(timer);
+    }
+  };
+};
+
 const PILL_RENDERERS: Record<WebPillKind, PillRendererFn> = {
   cache: cachePillRenderer,
   ghost: ghostPillRenderer,
-  lastSeen: lastSeenPillRenderer
+  lastSeen: lastSeenPillRenderer,
+  dcPing: dcPingPillRenderer,
+  weather: weatherPillRenderer,
+  usd: makeCurrencyPillRenderer('usd'),
+  eur: makeCurrencyPillRenderer('eur'),
+  btc: makeCurrencyPillRenderer('btc'),
+  eth: makeCurrencyPillRenderer('eth'),
+  gram: makeCurrencyPillRenderer('gram')
 };
 
 const createPillIcon = (kind: WebPillKind): HTMLElement => {
@@ -229,7 +362,25 @@ const createPillIcon = (kind: WebPillKind): HTMLElement => {
     return createGhostIcon('oe-pill-icon');
   }
 
-  return Icon(kind === 'lastSeen' ? 'recent' : 'data_filled', 'oe-pill-icon');
+  switch(kind) {
+    case 'lastSeen':
+      return Icon('recent', 'oe-pill-icon');
+    case 'dcPing':
+      return Icon('clouddownload', 'oe-pill-icon');
+    case 'weather':
+      return Icon('cloud', 'oe-pill-icon');
+    case 'usd':
+      return Icon('dollar_circle', 'oe-pill-icon');
+    case 'eur':
+    case 'btc':
+      return Icon('cash_circle', 'oe-pill-icon');
+    case 'eth':
+      return Icon('ton', 'oe-pill-icon');
+    case 'gram':
+      return Icon('gram', 'oe-pill-icon');
+    default:
+      return Icon('data_filled', 'oe-pill-icon');
+  }
 };
 
 export type PillStackStrip = {
@@ -375,7 +526,13 @@ export const attachPillStackStrip = (
   // * pill renderers' intervals and imports restart once
   let rebuildQueued = false;
   const onSettingsUpdated = ({key}: {key: string}) => {
-    if(key === 'OEPillActivePills' || key === 'OEPillHiddenPills') {
+    if(
+      key === 'OEPillActivePills' ||
+      key === 'OEPillHiddenPills' ||
+      key === 'OEPillWeatherCity' ||
+      key === 'OEPillWeatherUnit' ||
+      key === 'OEPillExternalDataEnabled'
+    ) {
       if(rebuildQueued) return;
       rebuildQueued = true;
       queueMicrotask(() => {

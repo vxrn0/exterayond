@@ -1,4 +1,6 @@
 import CheckboxFieldTsx from '@components/checkboxFieldTsx';
+import ExterayondSelectRow from '@components/exterayondSelectRow';
+import {InputFieldTsx} from '@components/inputFieldTsx';
 import Row from '@components/rowTsx';
 import Section from '@components/section';
 import {toastNew} from '@components/toast';
@@ -53,6 +55,34 @@ const ExterayondPillStack = () => {
           </Row.CheckboxFieldToggle>
           <Row.Title>{i18n('Exterayond.PillStack.InfiniteScrolling')}</Row.Title>
         </Row>
+      </Section>
+      <Section name="Exterayond.PillStack.ExternalData" caption="Exterayond.PillStack.ExternalData.Info">
+        <Row>
+          <Row.CheckboxFieldToggle>
+            <CheckboxFieldTsx
+              toggle
+              checked={exterayondSettings.OEPillExternalDataEnabled}
+              onChange={(value) => setExterayondSetting('OEPillExternalDataEnabled', value)}
+            />
+          </Row.CheckboxFieldToggle>
+          <Row.Title>{i18n('Exterayond.PillStack.ExternalDataEnable')}</Row.Title>
+        </Row>
+        <div style={{padding: '0 1rem 0.5rem'}}>
+          <InputFieldTsx
+            label="Exterayond.PillStack.WeatherCity"
+            value={exterayondSettings.OEPillWeatherCity}
+            onRawInput={(value: string) => setExterayondSetting('OEPillWeatherCity', value)}
+          />
+        </div>
+        <ExterayondSelectRow
+          title="Exterayond.PillStack.WeatherUnit"
+          value={exterayondSettings.OEPillWeatherUnit}
+          options={[
+            {value: 0, label: 'Exterayond.PillStack.WeatherUnit.Celsius'},
+            {value: 1, label: 'Exterayond.PillStack.WeatherUnit.Fahrenheit'}
+          ]}
+          onChange={(value) => setExterayondSetting('OEPillWeatherUnit', value)}
+        />
       </Section>
       <PillListSection nameKey="Exterayond.PillStack.ActivePills" activate={false} />
       <PillListSection nameKey="Exterayond.PillStack.HiddenPills" activate={true} />
