@@ -1,6 +1,8 @@
+import {convertCurrency} from '@lib/exterayondPillProviders';
+
 /**
- * Pure inline arithmetic evaluator and suggestion matcher ported from Android's
- * `app.exteraless.math.MathExpression` (`CHAT-17` / `OEChatsInlineMathResult`).
+ * Pure inline arithmetic & currency evaluator and suggestion matcher ported from Android's
+ * `app.exteraless.math.MathExpression` (`CHAT-17` / `CHAT-18`).
  * Never uses `eval()` or `Function()`.
  */
 
@@ -342,6 +344,58 @@ export function evaluateMathExpression(input: string): MathEvalResult | null {
     value: parsed.value,
     formatted,
     hasOperation: parsed.hasOperation
+  };
+}
+
+const CURRENCY_EXPR_RE = /(\d+(?:[.,]\d+)?)\s*([a-zA-Z]{3,4})\s+(?:to|in|->|→)\s+([a-zA-Z]{3,4})$/i;
+
+function formatCurrencyAmount(value: number, code: string): string {
+  const upper = code.toUpperCase();
+  if(upper === 'BTC' || upper === 'ETH') {
+    return value >= 1 ? value.toFixed(4) : value.toPrecision(4);
+  }
+  if(Math.abs(value) >= 100) {
+    return value.toFixed(2);
+  }
+  if(Math.abs(value) >= 1) {
+    return value.toFixed(2);
+  }
+  return value.toPrecision(4);
+}
+
+/**
+ * Inspects composer text up to `caret` and returns an inline currency conversion
+ * suggestion when the text right before `=` matches `<amount> <FROM> to|in|-> <TO>=`.
+ */
+export function getInlineCurrencySuggestion(text: string, caret: number = text.length): InlineMathSuggestion | null {
+  const clampedCaret = Math.max(0, Math.min(caret, text.length));
+  let equalsIdx = clampedCaret - 1;
+  while(equalsIdx >= 0 && (text[equalsIdx] === ' ' || text[equalsIdx] === '\t')) {
+    equalsIdx--;
+  }
+  if(equalsIdx < 0 || text[equalsIdx] !== '=') {
+    return null;
+  }
+
+  const lineStart = text.lastIndexOf('\n', equalsIdx) + 1;
+  const line = text.slice(lineStart, equalsIdx).trimEnd();
+  const match = line.match(CURRENCY_EXPR_RE);
+  if(!match) return null;
+
+  const amount = Number(match[1].replace(',', '.'));
+  const fromCode = match[2].toUpperCase();
+  const toCode = match[3].toUpperCase();
+  if(!Number.isFinite(amount) || fromCode === toCode) return null;
+
+  const converted = convertCurrency(amount, fromCode, toCode);
+  if(!converted) return null;
+
+  const formatted = `${converted.isLive ? '' : '~'}${formatCurrencyAmount(converted.value, toCode)} ${toCode}`;
+  const hasTrailingSpace = equalsIdx < clampedCaret - 1;
+  return {
+    caret: clampedCaret,
+    insertText: hasTrailingSpace ? formatted : ` ${formatted}`,
+    value: formatted
   };
 }
 

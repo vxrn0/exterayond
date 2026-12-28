@@ -652,7 +652,12 @@ export const OE_DEFAULTS = {
    */
   OEPillWeatherCity: '',
   OEPillWeatherUnit: 0,
-  OEPillExternalDataEnabled: false
+  OEPillExternalDataEnabled: false,
+  /**
+   * Inline currency calculation (`CHAT-18`): evaluates `<amount> <FROM> to <TO>=`
+   * using cached live rates (if opted in) or clearly marked static fallback rates.
+   */
+  OEChatsInlineCurrency: false
 } as const;
 
 export type ExterayondSettingsKey = keyof typeof OE_DEFAULTS;

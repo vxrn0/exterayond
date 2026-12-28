@@ -93,7 +93,7 @@ import AutocompleteHelperController from '@components/chat/autocompleteHelperCon
 import AutocompleteHelper from '@components/chat/autocompleteHelper';
 import MentionsHelper from '@components/chat/mentionsHelper';
 import {exterayondSettings} from '@stores/exterayondSettings';
-import {getInlineMathSuggestion, InlineMathSuggestion} from '@lib/exterayondInlineMath';
+import {getInlineCurrencySuggestion, getInlineMathSuggestion, InlineMathSuggestion} from '@lib/exterayondInlineMath';
 import {applyPagePreviewRules} from '@lib/linkCleaner/pagePreviewRules';
 import fixSafariStickyInput from '@helpers/dom/fixSafariStickyInput';
 import ReplyKeyboard from '@components/chat/replyKeyboard';
@@ -4590,9 +4590,12 @@ export default class ChatInput {
 
   private updateInlineMathSuggestion(text: string, caret: number) {
     if(!this.inlineMathBtn) return;
-    const suggestion = exterayondSettings.OEChatsInlineMathResult ?
-      getInlineMathSuggestion(text, caret >= 0 ? caret : text.length) :
-      null;
+    const effectiveCaret = caret >= 0 ? caret : text.length;
+    const suggestion = (exterayondSettings.OEChatsInlineCurrency ?
+      getInlineCurrencySuggestion(text, effectiveCaret) :
+      null) ?? (exterayondSettings.OEChatsInlineMathResult ?
+      getInlineMathSuggestion(text, effectiveCaret) :
+      null);
     this.inlineMathSuggestion = suggestion;
     if(!suggestion) {
       this.inlineMathBtn.classList.add('hide');

@@ -7476,6 +7476,8 @@ const lang = {
   'Exterayond.PaletteMode.Monet': 'Monet / Tonal',
   'Exterayond.ProfileMusicCard': 'Profile Music Card',
   'Exterayond.ProfileMusicCard.Info': 'Show the enhanced profile music card with inline play/pause and duration.',
+  'Exterayond.InlineCurrency': 'Inline Currency Calculations',
+  'Exterayond.InlineCurrency.Info': 'Suggest conversions like "100 USD to EUR=" in the composer. Shows "~" when using offline fallback rates.',
   'Exterayond.Desktop.Layout': 'Desktop Layout',
   'Exterayond.Desktop.CompactDensity': 'Compact density',
   'Exterayond.Desktop.CompactDensity.Info': 'Tighter chat list rows, bubbles, headers and sidebar spacing on desktop.',
