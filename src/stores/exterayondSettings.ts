@@ -631,7 +631,12 @@ export const OE_DEFAULTS = {
    * Scope: 0 Header, 1 Chat, 2 Both.
    */
   OELookSeasonalEffect: 0,
-  OELookSeasonalScope: 0
+  OELookSeasonalScope: 0,
+  /**
+   * iOS-style translucent chat header & navigation bar (`LOOK-24`, `LOOK-25`).
+   */
+  OEAppearanceIosChatHeader: false,
+  OEAppearanceIosNavBar: false
 } as const;
 
 export type ExterayondSettingsKey = keyof typeof OE_DEFAULTS;
@@ -1819,6 +1824,8 @@ if(typeof document !== 'undefined') {
       classList.toggle('oe-ayu-deleted-icon', exterayondSettings.UseDeletedIcon);
       classList.toggle('oe-show-online-status', exterayondSettings.ShowOnlineStatus);
       classList.toggle('oe-desktop-compact-density', exterayondSettings.OEDesktopCompactDensity);
+      classList.toggle('oe-ios-chat-header', exterayondSettings.OEAppearanceIosChatHeader);
+      classList.toggle('oe-ios-nav-bar', exterayondSettings.OEAppearanceIosNavBar);
       if(exterayondSettings.DeletedMarkColor) {
         style.setProperty('--oe-ayu-deleted-color', '#' + ((exterayondSettings.DeletedMarkColor >>> 0) & 0xffffff).toString(16).padStart(6, '0'));
       } else {

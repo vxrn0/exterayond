@@ -784,6 +784,28 @@ const ExterayondAppearance = () => {
           <Row.CheckboxFieldToggle>
             <CheckboxFieldTsx
               toggle
+              checked={exterayondSettings.OEAppearanceIosChatHeader}
+              onChange={(value) => setExterayondSetting('OEAppearanceIosChatHeader', value)}
+            />
+          </Row.CheckboxFieldToggle>
+          <Row.Title>{i18n('Exterayond.IosChatHeader')}</Row.Title>
+          <Row.Subtitle>{i18n('Exterayond.IosChatHeader.Info')}</Row.Subtitle>
+        </Row>
+        <Row>
+          <Row.CheckboxFieldToggle>
+            <CheckboxFieldTsx
+              toggle
+              checked={exterayondSettings.OEAppearanceIosNavBar}
+              onChange={(value) => setExterayondSetting('OEAppearanceIosNavBar', value)}
+            />
+          </Row.CheckboxFieldToggle>
+          <Row.Title>{i18n('Exterayond.IosNavBar')}</Row.Title>
+          <Row.Subtitle>{i18n('Exterayond.IosNavBar.Info')}</Row.Subtitle>
+        </Row>
+        <Row>
+          <Row.CheckboxFieldToggle>
+            <CheckboxFieldTsx
+              toggle
               checked={exterayondSettings.OEAppearanceAttachedSidebar}
               onChange={(value) => setExterayondSetting('OEAppearanceAttachedSidebar', value)}
             />
