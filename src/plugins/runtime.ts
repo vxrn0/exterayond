@@ -18,8 +18,25 @@ import {
 } from './manager';
 import type {PluginRecord} from './manager';
 import {logger} from '@lib/logger';
+import rootScope from '@lib/rootScope';
+import {bindManagersToSession} from '@lib/accounts/bindManagersToAccount';
+import {
+  pluginHooks,
+  type ContextMenuContext,
+  type ContextMenuHook,
+  type DialogRowRenderHook,
+  type MessageRenderHook,
+  type OutgoingMessageHook
+} from './hooks';
 
 const log = logger('plugins');
+
+/**
+ * Android JNI / Java reflection hooks do not exist in the browser.
+ * Returned honestly by `elyx.hook_utils` so plugins never assume they ran.
+ */
+export const NATIVE_HOOKS_UNSUPPORTED_REASON =
+  'Android JNI, Java reflection, and Xposed method hooks are unsupported in the browser.';
 
 export type MenuItemData = {
   icon?: string,
@@ -90,16 +107,69 @@ const buildFacade = (instance: PluginInstance) => {
     },
 
     ui: {
-      /** `ui/alert` — the AlertDialogBuilder stand-in. */
-      alert(text: string, options?: {title?: string, onConfirm?: () => void}): void {
+      /** `ui/alert` — native confirmationPopup dialog gated by `ui`. */
+      alert(text: string, options?: {title?: string, onConfirm?: () => void, onCancel?: () => void}): void {
         if(!gate('ui')) return;
-        const result = window.confirm(options?.title ? `${options.title}\n\n${text}` : text);
-        if(result) options?.onConfirm?.();
+        const managers = bindManagersToSession(rootScope.managers);
+        void import('@components/confirmationPopup').then(({default: confirmationPopup}) => {
+          confirmationPopup({
+            managers,
+            title: options?.title,
+            descriptionRaw: String(text ?? ''),
+            button: {langKey: 'OK'}
+          }).then(() => {
+            options?.onConfirm?.();
+          }).catch(() => {
+            options?.onCancel?.();
+          });
+        });
       },
-      /** `ui/bulletin` — a bulletin is the web's toast. */
+      /** `ui/bulletin` — native toastNew bulletin gated by `ui`. */
       bulletin(text: string): void {
         if(!gate('ui')) return;
-        void import('@components/toast').then(({toast}) => toast(text));
+        void import('@components/toast').then(({toastNew}) => {
+          toastNew({
+            langPackKey: 'Exterayond.Plugins.Bulletin',
+            langPackArguments: [String(text ?? '')]
+          });
+        });
+      }
+    },
+
+    /** Typed browser extension-point hooks, each gated by its permission. */
+    hooks: {
+      onMessageRender(callback: MessageRenderHook): (() => void) | undefined {
+        if(!gate('messages.read') || typeof callback !== 'function') return undefined;
+        return pluginHooks.onMessageRender(id, callback);
+      },
+      onDialogRowRender(callback: DialogRowRenderHook): (() => void) | undefined {
+        if(!gate('messages.read') || typeof callback !== 'function') return undefined;
+        return pluginHooks.onDialogRowRender(id, callback);
+      },
+      onOutgoingMessage(callback: OutgoingMessageHook): (() => void) | undefined {
+        if(!gate('messages.send') || typeof callback !== 'function') return undefined;
+        return pluginHooks.onOutgoingMessage(id, callback);
+      },
+      onContextMenu(callback: ContextMenuHook): (() => void) | undefined {
+        if(!gate('ui') || typeof callback !== 'function') return undefined;
+        return pluginHooks.onContextMenu(id, callback);
+      }
+    },
+
+    /**
+     * Honest browser surface for Android `hook_utils`: Java/JNI/reflection
+     * hooks cannot run in a browser and always report unsupported.
+     */
+    hook_utils: {
+      isSupported: false,
+      unsupportedReason: NATIVE_HOOKS_UNSUPPORTED_REASON,
+      findClass(): null {
+        log.warn(`${id}: findClass is unsupported — ${NATIVE_HOOKS_UNSUPPORTED_REASON}`);
+        return null;
+      },
+      hookMethod(): {ok: false, supported: false, reason: string} {
+        log.warn(`${id}: hookMethod is unsupported — ${NATIVE_HOOKS_UNSUPPORTED_REASON}`);
+        return {ok: false, supported: false, reason: NATIVE_HOOKS_UNSUPPORTED_REASON};
       }
     },
 
@@ -199,6 +269,7 @@ export const pluginsRuntime = {
     if(!instance) return;
     instance.menuItems = [];
     instance.eventHandlers.clear();
+    pluginHooks.clearPlugin(id);
     instances.delete(id);
     // * only the unloaded plugin's own callbacks — a global set fired every
     // * other plugin's unload too (and destroyed them)
@@ -234,11 +305,12 @@ export const pluginsRuntime = {
    * The message context menu's extension point: the items of every loaded
    * plugin with the `ui` permission, in install order.
    */
-  menuItemsFor(): MenuItemData[] {
+  menuItemsFor(ctx?: ContextMenuContext): MenuItemData[] {
     const items: MenuItemData[] = [];
     for(const instance of instances.values()) {
       items.push(...instance.menuItems);
     }
+    items.push(...pluginHooks.emitContextMenu(ctx));
 
     return items;
   },
@@ -253,8 +325,13 @@ export const pluginsRuntime = {
   },
 
   /** The permission keys, re-exported for the install dialog. */
-  ALL_PERMISSIONS
+  ALL_PERMISSIONS,
+
+  /** Typed browser hook registries. */
+  hooks: pluginHooks
 };
+
+export {pluginHooks};
 
 // * a self-accepting module, like the other singletons: an edit hot-updates it
 // * (the boot loads it for the plugins' start), instead of reloading the page

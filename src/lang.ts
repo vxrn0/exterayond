@@ -7401,6 +7401,7 @@ const lang = {
   'Exterayond.Plugins.Deleted': 'Plugin deleted',
   'Exterayond.Plugins.SafeMode': 'Safe mode',
   'Exterayond.Plugins.SafeMode.Info': 'Loads no plugins at all. Trips automatically after three crashes of one plugin.',
+  'Exterayond.Plugins.Bulletin': '%1$s',
   // * Android's GhostEssentialsHeader — the section heading above the master
   // * toggle ("Ghost Mode" stays the master row's own title, GhostMode)
   'Exterayond.Ghost': 'Ghost essentials',
