@@ -661,7 +661,11 @@ export const OE_DEFAULTS = {
   /**
    * Send locked Premium emoji as sticker fallback (`CHAT-07`).
    */
-  OEChatsSendPremiumEmojiAsSticker: false
+  OEChatsSendPremiumEmojiAsSticker: false,
+  /**
+   * Click record button to toggle voice / video note mode (`CHAT-19`); hold to record.
+   */
+  OEChatsClickToggleRecordMode: false
 } as const;
 
 export type ExterayondSettingsKey = keyof typeof OE_DEFAULTS;

@@ -999,7 +999,11 @@ export default class ChatRecording {
         pressTimer = window.setTimeout(() => {
           pressTimer = 0;
           this.recordModeLongPressed = true; // suppress the release click (see onBtnSendClick)
-          contextMenu.open(e);
+          if(exterayondSettings.OEChatsClickToggleRecordMode) {
+            this.startActive();
+          } else {
+            contextMenu.open(e);
+          }
         }, 400);
       });
       this.input.listenerSetter.add(this.input.btnSend)('mouseup', clearPressTimer);

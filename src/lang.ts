@@ -7483,6 +7483,8 @@ const lang = {
   'Exterayond.PremiumEmojiFallback.Title': 'Send as Sticker?',
   'Exterayond.PremiumEmojiFallback.Confirm': 'This message contains locked Premium emoji. Send them as sticker media instead?',
   'Exterayond.PremiumEmojiFallback.SendAsSticker': 'Send as Sticker',
+  'Exterayond.ClickToggleRecordMode': 'Click to Toggle Voice/Video Mode',
+  'Exterayond.ClickToggleRecordMode.Info': 'Short click switches between voice and video note mode; hold to start recording.',
   'Exterayond.Desktop.Layout': 'Desktop Layout',
   'Exterayond.Desktop.CompactDensity': 'Compact density',
   'Exterayond.Desktop.CompactDensity.Info': 'Tighter chat list rows, bubbles, headers and sidebar spacing on desktop.',

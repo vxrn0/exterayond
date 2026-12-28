@@ -5184,9 +5184,14 @@ export default class ChatInput {
         this.sendMessage();
       }
     } else {
-      // Empty input + not recording: LMB starts recording in the active media
-      // type. Switching voice ↔ video is done via the button's context menu
-      // (right-click / long-press), not by clicking.
+      // Empty input + not recording: when Click-to-Toggle is enabled and both
+      // recorders exist, a short click toggles voice ↔ video mode (hold records).
+      if(exterayondSettings.OEChatsClickToggleRecordMode && this.recordingController.canSwitchRecordingMode()) {
+        const next = this.recordingController.getActiveRecordingMediaType() === 'voice' ? 'video' : 'voice';
+        this.recordingController.setRecordingMediaType(next);
+        return;
+      }
+      // Stock behavior: LMB starts recording in the active media type.
       this.recordingController.startActive();
     }
   };
