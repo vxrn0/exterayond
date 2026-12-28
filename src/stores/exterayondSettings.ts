@@ -625,7 +625,12 @@ export const OE_DEFAULTS = {
    */
   OEDesktopSplitView: false,
   OEDesktopSplitViewRatio: 50,
-  OEDesktopSplitViewPeerId: ''
+  OEDesktopSplitViewPeerId: '',
+  /**
+   * Custom Emoji Fonts & Packs (`EMOJI-02..04`): off by default = stock emoji rendering.
+   */
+  OEEmojiCustomFontEnabled: false,
+  OEEmojiPackId: ''
 } as const;
 
 export type ExterayondSettingsKey = keyof typeof OE_DEFAULTS;
@@ -1006,7 +1011,7 @@ if(typeof document !== 'undefined') {
  * The settings whose consumers re-read the store from this event; no new bus,
  * no effect per row or message.
  */
-const LIVE_EVENT_KEYS: ExterayondSettingsKey[] = ['DisableNumberRounding', 'IgnoreUnreadCount', 'HideAllTab', 'OEAppearanceWallpaperPattern', 'OEAppearanceThemePalette', 'OEPillActivePills', 'OEPillHiddenPills', 'OEAppearanceMainMenuLayout', 'HideStoriesFromHeader', 'silentMessageByDefault', 'OEAppearanceAttachedSidebar', 'MediaViewerMenuItemForward', 'hideGroupSticker', 'OEIconPacksEnabled', 'OEIconPacksActive', 'OEIconPacksEditing'];
+const LIVE_EVENT_KEYS: ExterayondSettingsKey[] = ['DisableNumberRounding', 'IgnoreUnreadCount', 'HideAllTab', 'OEAppearanceWallpaperPattern', 'OEAppearanceThemePalette', 'OEPillActivePills', 'OEPillHiddenPills', 'OEAppearanceMainMenuLayout', 'HideStoriesFromHeader', 'silentMessageByDefault', 'OEAppearanceAttachedSidebar', 'MediaViewerMenuItemForward', 'hideGroupSticker', 'OEIconPacksEnabled', 'OEIconPacksActive', 'OEIconPacksEditing', 'OEEmojiCustomFontEnabled', 'OEEmojiPackId'];
 
 /** Sets one setting (validated) and writes the whole record back. */
 const setExterayondSetting = <K extends ExterayondSettingsKey>(key: K, value: ExterayondSettingValue<K>) => {

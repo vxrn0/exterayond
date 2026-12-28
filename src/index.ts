@@ -35,6 +35,8 @@ void import('@stores/exterayondThemePalette');
 void import('@lib/exteraCloud');
 // * icon packs stylesheet applies at boot when enabled
 void import('@lib/exterayondIconPacks');
+// * custom emoji font pack applies at boot when enabled
+void import('@lib/exterayondEmojiPacks');
 // * custom user.css stylesheet applies at boot unless ?safecss=1 is set
 void import('@lib/exterayondUserCss');
 // * Boss-Key local lock screen shortcut and idle timer
