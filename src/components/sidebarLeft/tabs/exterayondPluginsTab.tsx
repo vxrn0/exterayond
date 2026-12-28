@@ -1,4 +1,4 @@
-import {createSignal, For, Show} from 'solid-js';
+import {createMemo, createSignal, For, Show} from 'solid-js';
 import RadioFieldTsx from '@components/radioFieldTsx';
 import Row from '@components/rowTsx';
 import Section from '@components/section';
@@ -7,8 +7,9 @@ import {I18n, i18n, LangPackKey} from '@lib/langPack';
 import findUpClassName from '@helpers/dom/findUpClassName';
 import {ROW_CHECKBOX_FIELD_TOGGLE_CLASS} from '@components/rowFieldClasses';
 import confirmationPopup from '@components/confirmationPopup';
-import {toastNew} from '@components/toast';
+import {toast, toastNew} from '@components/toast';
 import rootScope from '@lib/rootScope';
+import {bindManagersToSession} from '@lib/accounts/bindManagersToAccount';
 import noop from '@helpers/noop';
 import {
   ENGINE_JS,
@@ -19,18 +20,22 @@ import {
 import {
   describePermission,
   getEffectivePermissions,
+  isDangerousPermission,
   permissionStorage,
   PluginTrustLevel,
-  trustLevel
+  REQUESTABLE_PERMISSIONS,
+  trustLevel,
+  type PluginPermission
 } from '@plugins/permissions';
-import {pluginsRuntime} from '@plugins/runtime';
+import {NATIVE_HOOKS_UNSUPPORTED_REASON, pluginsRuntime} from '@plugins/runtime';
+import styles from './exterayondPluginsTab.module.scss';
 
 /**
- * The Plugins category of the exteraless Preferences hub: install, enable,
- * trust, per-plugin settings — the management surface of the plugin contract.
- * The settings screen renders the models a plugin's `create_settings()` gave
- * (switch / selector / slider / input / text / headers), and Python plugins
- * show why they are not running instead of pretending to.
+ * The Plugins category of the exteraless Preferences hub: install, search,
+ * enable, reload, export, trust, per-plugin permissions, interactive
+ * `create_settings()` models, and opt-in AI security review.
+ * Python and Android JNI/reflection hooks are honestly surfaced as
+ * unsupported in the browser — never faked.
  */
 
 const TRUST_LEVEL_NAMES: Record<number, string> = {
@@ -39,14 +44,127 @@ const TRUST_LEVEL_NAMES: Record<number, string> = {
   [PluginTrustLevel.TRUSTED]: 'Exterayond.Plugins.Trust.Trusted'
 };
 
-const reloadPlugin = (record: PluginRecord) => {
+const SETTINGS_MODEL_TYPES = new Set([
+  'switch',
+  'selector',
+  'slider',
+  'input',
+  'text',
+  'edit_text',
+  'header',
+  'divider'
+]);
+
+const reloadPlugin = (record: PluginRecord): {ok: boolean; error?: string} => {
   pluginsRuntime.unload(record.id);
   if(record.engine !== ENGINE_PYTHON) {
-    pluginsRuntime.load(record.id);
+    return pluginsRuntime.load(record.id);
   }
+  return {ok: false, error: record.unsupportedReason};
 };
 
-const PluginSettingsModels = (props: {record: PluginRecord}) => {
+const exportPluginSource = (record: PluginRecord) => {
+  const payload = pluginsManager.getPayload(record.id);
+  if(payload === null) {
+    toastNew({langPackKey: 'Exterayond.Plugins.ExportFailed'});
+    return;
+  }
+  const blob = new Blob([payload], {type: 'text/plain;charset=utf-8'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = record.fileName || `${record.id}.${record.engine === ENGINE_JS ? 'js' : 'plugin'}`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+
+const SliderModelControl = (props: {
+  record: PluginRecord;
+  model: Record<string, any>;
+  initialValue: number;
+  onChanged: () => void;
+}) => {
+  const min = () => (typeof props.model.min === 'number' ? props.model.min : 0);
+  const max = () => (typeof props.model.max === 'number' ? props.model.max : 100);
+  const step = () => (typeof props.model.step === 'number' && props.model.step > 0 ? props.model.step : 1);
+  const [val, setVal] = createSignal(props.initialValue);
+
+  return (
+    <div class={styles.modelControl}>
+      <div class={styles.modelLabelRow}>
+        <span>{props.model.text}</span>
+        <span class={styles.modelValue}>{String(val())}</span>
+      </div>
+      <input
+        type="range"
+        class={styles.modelSlider}
+        min={min()}
+        max={max()}
+        step={step()}
+        value={val()}
+        onInput={(e) => {
+          setVal(Number(e.currentTarget.value));
+        }}
+        onChange={(e) => {
+          const next = Number(e.currentTarget.value);
+          setVal(next);
+          pluginsManager.setSetting(props.record.id, props.model.key, next);
+          reloadPlugin(props.record);
+          props.onChanged();
+        }}
+      />
+      <Show when={props.model.subtext}>
+        <div class={styles.modelSubtext}>{props.model.subtext}</div>
+      </Show>
+    </div>
+  );
+};
+
+const InputModelControl = (props: {
+  record: PluginRecord;
+  model: Record<string, any>;
+  initialValue: string;
+  onChanged: () => void;
+}) => {
+  const [val, setVal] = createSignal(props.initialValue);
+
+  const commit = () => {
+    pluginsManager.setSetting(props.record.id, props.model.key, val());
+    reloadPlugin(props.record);
+    props.onChanged();
+  };
+
+  return (
+    <div class={styles.modelControl}>
+      <div class={styles.modelLabelRow}>
+        <span>{props.model.text}</span>
+      </div>
+      <div class={styles.modelInputRow}>
+        <input
+          type="text"
+          class={styles.modelInput}
+          value={val()}
+          placeholder={typeof props.model.hint === 'string' ? props.model.hint : (typeof props.model.placeholder === 'string' ? props.model.placeholder : '')}
+          onInput={(e) => setVal(e.currentTarget.value)}
+          onKeyDown={(e) => {
+            if(e.key === 'Enter') {
+              e.preventDefault();
+              commit();
+            }
+          }}
+        />
+        <button type="button" class={styles.saveBtn} onClick={commit}>
+          {i18n('Save')}
+        </button>
+      </div>
+      <Show when={props.model.subtext}>
+        <div class={styles.modelSubtext}>{props.model.subtext}</div>
+      </Show>
+    </div>
+  );
+};
+
+const PluginSettingsModels = (props: {record: PluginRecord; onChanged: () => void}) => {
   const models = () => pluginsRuntime.getSettingsModels(props.record.id) as Array<Record<string, any>>;
   const settingOf = (model: Record<string, any>) => {
     const settings = pluginsManager.getSettings(props.record.id);
@@ -56,12 +174,12 @@ const PluginSettingsModels = (props: {record: PluginRecord}) => {
   return (
     <Show when={models().length}>
       <Section name="Exterayond.Plugins.Settings">
-        {models().filter((model) => !!model && SETTINGS_MODEL_TYPES.has(model.type)).map((model) => {
+        <For each={models().filter((model) => !!model && SETTINGS_MODEL_TYPES.has(model.type))}>{(model) => {
           if(model.type === 'header') {
-            return <Row><Row.Title>{model.text}</Row.Title></Row>;
+            return <div class={styles.modelHeader}>{model.text}</div>;
           }
           if(model.type === 'divider') {
-            return <Row><Row.Title>· · ·</Row.Title></Row>;
+            return <hr class={styles.modelDivider} />;
           }
           if(model.type === 'switch') {
             return (
@@ -73,16 +191,19 @@ const PluginSettingsModels = (props: {record: PluginRecord}) => {
                     onChange={(value) => {
                       pluginsManager.setSetting(props.record.id, model.key, value);
                       reloadPlugin(props.record);
+                      props.onChanged();
                     }}
                   />
                 </Row.CheckboxFieldToggle>
                 <Row.Title>{model.text}</Row.Title>
-                {model.subtext && <Row.Subtitle>{model.subtext}</Row.Subtitle>}
+                <Show when={model.subtext}>
+                  <Row.Subtitle>{model.subtext}</Row.Subtitle>
+                </Show>
               </Row>
             );
           }
           if(model.type === 'selector') {
-            const items: string[] = model.items ?? [];
+            const items: string[] = Array.isArray(model.items) ? model.items : [];
             return (
               <Section>
                 <Row><Row.Title>{model.text}</Row.Title></Row>
@@ -90,6 +211,7 @@ const PluginSettingsModels = (props: {record: PluginRecord}) => {
                   <Row clickable={() => {
                     pluginsManager.setSetting(props.record.id, model.key, item);
                     reloadPlugin(props.record);
+                    props.onChanged();
                   }}>
                     <Row.RadioField>
                       <RadioFieldTsx
@@ -102,6 +224,7 @@ const PluginSettingsModels = (props: {record: PluginRecord}) => {
                           if(!checked) return;
                           pluginsManager.setSetting(props.record.id, model.key, item);
                           reloadPlugin(props.record);
+                          props.onChanged();
                         }}
                       />
                     </Row.RadioField>
@@ -112,27 +235,103 @@ const PluginSettingsModels = (props: {record: PluginRecord}) => {
             );
           }
           if(model.type === 'slider') {
+            const raw = Number(settingOf(model));
+            const fallback = typeof model.min === 'number' ? model.min : 0;
             return (
-              <Row>
-                <Row.Title>{model.text}: {String(settingOf(model) ?? 0)}</Row.Title>
-                {model.subtext && <Row.Subtitle>{model.subtext}</Row.Subtitle>}
-              </Row>
+              <SliderModelControl
+                record={props.record}
+                model={model}
+                initialValue={Number.isFinite(raw) ? raw : fallback}
+                onChanged={props.onChanged}
+              />
+            );
+          }
+          if(model.type === 'input' || model.type === 'edit_text') {
+            return (
+              <InputModelControl
+                record={props.record}
+                model={model}
+                initialValue={String(settingOf(model) ?? '')}
+                onChanged={props.onChanged}
+              />
             );
           }
 
           return (
             <Row>
               <Row.Title>{model.text}</Row.Title>
-              <Row.Subtitle>{String(settingOf(model) ?? '')}</Row.Subtitle>
+              <Row.Subtitle>{model.subtext ?? String(settingOf(model) ?? '')}</Row.Subtitle>
             </Row>
           );
-        })}
+        }}</For>
       </Section>
     </Show>
   );
 };
 
-const SETTINGS_MODEL_TYPES = new Set(['switch', 'selector', 'slider', 'input', 'text', 'edit_text', 'header', 'divider']);
+const PluginPermissionsSection = (props: {record: PluginRecord; onChanged: () => void}) => {
+  const storedSet = () => new Set(permissionStorage.getStored(props.record.id) ?? []);
+  const effectiveSet = () => new Set(getEffectivePermissions(props.record.id));
+  const currentLevel = () => trustLevel.getLevel(props.record.id);
+
+  const togglePermission = (perm: PluginPermission, granted: boolean) => {
+    const next = new Set(permissionStorage.getStored(props.record.id) ?? []);
+    if(granted) next.add(perm);
+    else next.delete(perm);
+    permissionStorage.setGranted(props.record.id, next);
+    reloadPlugin(props.record);
+    props.onChanged();
+  };
+
+  return (
+    <Section name="Exterayond.Plugins.Permissions">
+      <div class={styles.permNote}>
+        <Show when={currentLevel() === PluginTrustLevel.ISOLATED}>
+          {i18n('Exterayond.Plugins.Permissions.IsolatedNote')}
+        </Show>
+        <Show when={currentLevel() === PluginTrustLevel.GATED}>
+          {i18n('Exterayond.Plugins.Permissions.GatedNote')}
+        </Show>
+        <Show when={currentLevel() === PluginTrustLevel.TRUSTED}>
+          {i18n('Exterayond.Plugins.Permissions.TrustedNote')}
+        </Show>
+      </div>
+      <For each={REQUESTABLE_PERMISSIONS}>{(perm) => {
+        const isStored = () => storedSet().has(perm);
+        const isEffective = () => effectiveSet().has(perm);
+        const isNativeUnsupported = perm === 'hooks' || perm === 'native';
+        return (
+          <Row>
+            <Row.CheckboxFieldToggle>
+              <CheckboxFieldTsx
+                toggle
+                checked={isStored()}
+                onChange={(checked) => togglePermission(perm, checked)}
+              />
+            </Row.CheckboxFieldToggle>
+            <Row.Title>
+              <span>{describePermission(perm)}</span>
+              <Show when={isDangerousPermission(perm)}>
+                <span class={styles.dangerTag}>{i18n('Exterayond.Plugins.Permissions.NativeTag')}</span>
+              </Show>
+            </Row.Title>
+            <Row.Subtitle>
+              <span class={styles.statusTag}>
+                {isNativeUnsupported ?
+                  NATIVE_HOOKS_UNSUPPORTED_REASON :
+                  isEffective() ?
+                    I18n.format('Exterayond.Plugins.Permissions.Granted', true) :
+                    isStored() ?
+                      I18n.format('Exterayond.Plugins.Permissions.BlockedByTrust', true) :
+                      I18n.format('Exterayond.Plugins.Permissions.Denied', true)}
+              </span>
+            </Row.Subtitle>
+          </Row>
+        );
+      }}</For>
+    </Section>
+  );
+};
 
 const PluginRow = (props: {
   record: PluginRecord,
@@ -151,11 +350,52 @@ const PluginRow = (props: {
     props.onChanged();
   };
 
+  const handleReload = () => {
+    const result = reloadPlugin(record());
+    if(result.ok) {
+      toastNew({langPackKey: 'Exterayond.Plugins.Reloaded', langPackArguments: [record().name]});
+    } else {
+      toast(result.error || I18n.format('Error.AnError', true));
+    }
+    props.onChanged();
+  };
+
+  const handleAnalyzeSecurity = () => {
+    const payload = pluginsManager.getPayload(record().id);
+    if(!payload) {
+      toastNew({langPackKey: 'Exterayond.Plugins.ExportFailed'});
+      return;
+    }
+    void import('@components/popups/exterayondAiAssistant').then(({default: showAi}) => {
+      showAi({
+        initialMode: 'security',
+        initialText: payload,
+        hideInsert: true,
+        title: `${I18n.format('Exterayond.Ai.Security.Title', true)}: ${record().name}`
+      });
+    });
+  };
+
+  const handleDelete = () => {
+    const managers = bindManagersToSession(rootScope.managers);
+    confirmationPopup({
+      managers,
+      titleLangKey: 'Exterayond.Plugins.Delete',
+      descriptionLangKey: 'Exterayond.Plugins.Delete.Confirm',
+      descriptionLangArgs: [record().name],
+      button: {langKey: 'Delete', isDanger: true}
+    }).then(() => {
+      pluginsRuntime.unload(record().id);
+      pluginsManager.uninstall(record().id);
+      toastNew({langPackKey: 'Exterayond.Plugins.Deleted'});
+      props.onToggleExpand(false);
+      props.onChanged();
+    }).catch(noop);
+  };
+
   return (
     <>
       <Row clickable={(e) => {
-        // * the toggle sits inside the clickable row: its click must not also
-        // * expand the details
         if(findUpClassName(e.target as HTMLElement, ROW_CHECKBOX_FIELD_TOGGLE_CLASS)) return;
         props.onToggleExpand();
       }}>
@@ -181,6 +421,11 @@ const PluginRow = (props: {
         }</Row.Subtitle>
       </Row>
       <Show when={props.expanded}>
+        <Show when={record().engine === ENGINE_PYTHON}>
+          <div class={styles.unsupportedBanner}>
+            {record().unsupportedReason || NATIVE_HOOKS_UNSUPPORTED_REASON}
+          </div>
+        </Show>
         <Section>
           <Row clickable={cycleTrust}>
             <Row.Icon icon="lock" />
@@ -189,41 +434,56 @@ const PluginRow = (props: {
             </Row.Title>
             <Row.Subtitle>{i18n('Exterayond.Plugins.TrustLevel.Info')}</Row.Subtitle>
           </Row>
-          <Row clickable={() => {
-            confirmationPopup({
-              managers: rootScope.managers,
-              titleLangKey: 'Exterayond.Plugins.Delete',
-              descriptionLangKey: 'Exterayond.Plugins.Delete.Confirm',
-              descriptionLangArgs: [record().name],
-              button: {langKey: 'Delete', isDanger: true}
-            }).then(() => {
-              pluginsRuntime.unload(record().id);
-              pluginsManager.uninstall(record().id);
-              toastNew({langPackKey: 'Exterayond.Plugins.Deleted'});
-              props.onToggleExpand(false);
-              props.onChanged();
-            }).catch(noop);
-          }}>
+          <Show when={record().engine === ENGINE_JS}>
+            <Row clickable={handleReload}>
+              <Row.Icon icon="rotate" />
+              <Row.Title>{i18n('Exterayond.Plugins.Reload')}</Row.Title>
+            </Row>
+          </Show>
+          <Row clickable={() => exportPluginSource(record())}>
+            <Row.Icon icon="download" />
+            <Row.Title>{i18n('Exterayond.Plugins.Export')}</Row.Title>
+          </Row>
+          <Row clickable={handleAnalyzeSecurity}>
+            <Row.Icon icon="ai_star1" />
+            <Row.Title>{i18n('Exterayond.Plugins.AnalyzeSecurity')}</Row.Title>
+            <Row.Subtitle>{i18n('Exterayond.Plugins.AnalyzeSecurity.Info')}</Row.Subtitle>
+          </Row>
+          <Row clickable={handleDelete}>
             <Row.Icon icon="delete" />
             <Row.Title class="danger">{i18n('Exterayond.Plugins.Delete')}</Row.Title>
           </Row>
         </Section>
-        <PluginSettingsModels record={record()} />
+        <PluginPermissionsSection record={record()} onChanged={props.onChanged} />
+        <PluginSettingsModels record={record()} onChanged={props.onChanged} />
       </Show>
     </>
   );
 };
 
 const ExterayondPlugins = () => {
-  // * the manager's reads are plain localStorage — the version signal makes
-  // * the tab's list (and its enable states) re-read after every mutation
   const [recordsVersion, bumpRecordsVersion] = createSignal(0);
   const [safeMode, setSafeMode] = createSignal(pluginsManager.isSafeMode());
   const [expandedIds, setExpandedIds] = createSignal<Record<string, boolean>>({});
-  const records = () => {
+  const [searchQuery, setSearchQuery] = createSignal('');
+
+  const allRecords = createMemo(() => {
     recordsVersion();
     return pluginsManager.getRecords();
-  };
+  });
+
+  const filteredRecords = createMemo(() => {
+    const q = searchQuery().trim().toLowerCase();
+    const list = allRecords();
+    if(!q) return list;
+    return list.filter((record) =>
+      record.name.toLowerCase().includes(q) ||
+      record.id.toLowerCase().includes(q) ||
+      (record.author || '').toLowerCase().includes(q) ||
+      (record.description || '').toLowerCase().includes(q) ||
+      (record.fileName || '').toLowerCase().includes(q)
+    );
+  });
 
   const setExpanded = (id: string, next?: boolean) => {
     setExpandedIds((prev) => ({...prev, [id]: next ?? !prev[id]}));
@@ -263,22 +523,38 @@ const ExterayondPlugins = () => {
           <Row.Title>{i18n('Exterayond.Plugins.Install')}</Row.Title>
         </Row>
       </Section>
-      <Show when={records().length} fallback={
-        <Section>
-          <Row>
-            <Row.Title>{i18n('Exterayond.Plugins.Empty')}</Row.Title>
-          </Row>
-        </Section>
-      }>
+      <Show when={allRecords().length > 0}>
+        <div class={styles.searchWrap}>
+          <input
+            type="search"
+            class={styles.searchInput}
+            value={searchQuery()}
+            placeholder={I18n.format('Exterayond.Plugins.Search', true)}
+            onInput={(e) => setSearchQuery(e.currentTarget.value)}
+          />
+        </div>
+      </Show>
+      <Show
+        when={filteredRecords().length}
+        fallback={
+          <Section>
+            <Row>
+              <Row.Title>
+                {allRecords().length ? i18n('Exterayond.Plugins.SearchEmpty') : i18n('Exterayond.Plugins.Empty')}
+              </Row.Title>
+            </Row>
+          </Section>
+        }
+      >
         <Section name="Exterayond.Plugins">
-          {records().map((record) => (
+          <For each={filteredRecords()}>{(record) => (
             <PluginRow
               record={record}
               expanded={!!expandedIds()[record.id]}
               onToggleExpand={(next) => setExpanded(record.id, next)}
               onChanged={bumpRecordsVersion}
             />
-          ))}
+          )}</For>
         </Section>
       </Show>
       <Section name="Exterayond.Plugins.SafeMode">
@@ -290,8 +566,6 @@ const ExterayondPlugins = () => {
               onChange={(value) => {
                 pluginsManager.setSafeMode(value);
                 setSafeMode(value);
-                // * safe mode is a runtime state, not just a flag: on stops
-                // * every loaded plugin, off reloads only enabled JS plugins
                 for(const record of pluginsManager.getRecords()) {
                   if(record.engine !== ENGINE_JS) continue;
                   if(value) pluginsRuntime.unload(record.id);
