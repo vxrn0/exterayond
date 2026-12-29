@@ -2,7 +2,7 @@
 
 Single source of truth for **exterayond** Release 1.0 progress, audited against **exteraless Release 1 (`v13.3.1`, `996db78`)** and **exteraGram (`v13.2.2`, `b4d852f4`)** source code (updated 2026-12-29, base commit `56d37834f`, live at `https://exterayond.pages.dev`).
 
-> **Scope update (2026-12-30):** **Material You & Built-in Icon Packs (`ICONS-07..12`)** was promoted to a top-priority user-directed track. Earlier (2026-12-29): **Channel Feed (`FEED`)** and **Custom Translator (`TRANS`)** are **re-enabled** in the active backlog by user decision. **Speech-to-Text (`STT-01..06`)** stays **excluded** (users rely on built-in OS/keyboard dictation such as Gboard).
+> **Scope update (2026-12-30):** **Material You & Built-in Icon Packs (`ICONS-07..12`)** and **Appearance Color / Material You Theme Engine Overhaul (`THEME-01`)** were promoted to top-priority user-directed tracks. Earlier (2026-12-29): **Channel Feed (`FEED`)** and **Custom Translator (`TRANS`)** are **re-enabled** in the active backlog by user decision. **Speech-to-Text (`STT-01..06`)** stays **excluded** (users rely on built-in OS/keyboard dictation such as Gboard).
 
 ## Overview & Honest Parity
 
@@ -41,7 +41,7 @@ Fix these before tagging Release 1.0:
 - [ ] **Pill Stack completion (`PILLS-02`, `PILLS-11`):**
   - Add reorder UI (↑/↓ buttons and/or drag-and-drop) in `exterayondPillStackTab.tsx` (currently click only moves to end).
   - Add `GOLD` (`12`) pill, fix `GRAM` price (currently hardcoded `TON = 5.5` in `exterayondPillProviders.ts`), and add target-currency selection (unlocking `*TargetCurrency` keys in `etgBackup.ts`).
-- [ ] **Monet (`THEME-01`) standalone mode & link contrast:** let `OEAppearancePaletteMode = 1` work independently of `OEAppearanceThemePalette`, add `Telemone` vs `Classic` style option, and implement HCT `enforceLinkContrast (>= 4.5)` like `MonetHelper.java`.
+- [ ] **Appearance Color & Monet engine overhaul (`THEME-01`):** fix broken coupling where `OEAppearancePaletteMode = 1` (Monet) does nothing when `OEAppearanceThemePalette = false`, replace crude HSL surface tinting (`src/stores/exterayondThemePalette.ts`) with perceptual HCT/OKLCH Material 3 tonal palettes for both Light & Dark themes, add `enforceLinkContrast (>= 4.5)`, and untangle the priority conflict with `AccentColorSection` / chat background color (full scope in Section 3.1).
 - [ ] **Ghost Mode `ghostScheduledSend` (`appMessagesManager.ts:7551`):** allow scheduled send in Saved Messages and bots + add `ScheduledGuard` behavior matching `exteraless v13.3.1`.
 - [ ] **`OEMapFixCoordinateDrift` default:** flip default from `false` to `true` to match `exteraless v13.3.1` `NekoConfig.java:296`.
 - [ ] **Do not count no-op keys as applied:** stop `OEChatsWideFeedPosts` (until `FEED` lands) and `OEChatsHideCameraTile` from silently reporting as applied in `.extera` import counts.
@@ -99,6 +99,10 @@ Fix these before tagging Release 1.0:
   - **Full Web K & Android `.icons` coverage:** expand `ANDROID_TO_WEB_ICON_MAP` in `src/lib/exterayondIconPacks.ts` from 76 entries to full `BaseIconPacks` / Android drawable parity (~500+ keys → `src/icons.ts`), fix dynamic icon updates that omit `data-oe-icon` (e.g., `src/components/sendingStatusIcon.ts:390`), and ensure all Web K `.tgico` / sidebar / chat / header / player / folder icons respond cleanly.
   - **Visual Pack Preview & Live Icon Picker (`src/components/sidebarLeft/tabs/exterayondIconPacksTab.tsx`):** add preview strips (`IconPackPreviewView`) on every pack card showing key Material You / chat / nav icons, plus interactive on-screen icon picker mode (`IconPickerController` + `ReplaceIconBottomSheet` web analog) to click any UI icon and replace/reset it directly.
   - **`.extera` backup sync (`src/lib/exteraBackup/etgBackup.ts`):** wire bidirectional mapping for `iconPack` (`exteraGram`) and `iconReplacements` (`exteraless` / `NaConfig`).
+- [ ] **Appearance Color & Material You Theme Engine Overhaul (`THEME-01`):**
+  - **Perceptual HCT / OKLCH M3 tonal engine (`src/stores/exterayondThemePalette.ts`):** replace the 7-variable `rgbaToHsla` hack (`deriveMonetTone` / `tintPaletteSurface`) with proper Material 3 tonal roles (`surfaceContainerLowest..Highest`, `primary`, `onPrimary`, `primaryContainer`, `onPrimaryContainer`, `secondaryContainer`, `outline`, `outlineVariant`) for both Light and Dark themes, plus WCAG `enforceLinkContrast (>= 4.5)` matching `MonetHelper.java` and `Telemone` vs `Classic` style options.
+  - **Full Web K visual token coverage:** wire derived M3 tokens into outgoing message bubbles, links, active tabs/pills/chips, switches/sliders, FAB/primary buttons, unread badges, hover/selection states, and `.night` mirror overlays without leaking into stock mode when disabled.
+  - **Clean, unified Appearance color UX (`src/components/sidebarLeft/tabs/exterayondAppearanceTab.tsx`):** replace the confusing pair of coupled controls (`ThemePalette` toggle + `PaletteMode` dropdown fighting with `AccentColorSection` and solid chat background color) with a single clear Color Engine selector (`Stock` / `Material Dark` / `Material You (Monet)`), an explicit seed source choice (`Accent` / `Wallpaper` / `Custom`), live contrast-checked preview swatches, and clean reset back to stock Web K.
 - [ ] **Channel Feed (`FEED-01..06`, `THEME-03`, `v13.3.1` Feed Categories):** unified broadcast channels feed tab, feed categories/filtering, unread counter (`showFeedUnreadCounter`), and wire `OEChatsWideFeedPosts` / `widePostsInFeed`.
 - [ ] **Custom Translator (`TRANS-01..18` + `TranslateBeforeSend`):** multi-provider translation (Google / Yandex / Microsoft / DeepL / AI / native TG), auto-translate rules, language exclusions, and composer translate-before-send wrapper.
 
