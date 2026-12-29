@@ -73,9 +73,19 @@ export async function bootstrapIm(): Promise<void> {
   void import('@plugins/runtime').then(({pluginsRuntime}) => {
     pluginsRuntime.loadAll();
     pluginsRuntime.appEvent('START');
+    if(!pluginLifecycleBound) {
+      pluginLifecycleBound = true;
+      document.addEventListener('visibilitychange', () => {
+        pluginsRuntime.appEvent(document.hidden ? 'PAUSE' : 'RESUME');
+      });
+      window.addEventListener('pagehide', () => {
+        pluginsRuntime.appEvent('STOP');
+      });
+    }
   });
 }
 
+let pluginLifecycleBound = false;
 let topLevel: Promise<typeof import('@lib/appDialogsManager')['default']>;
 let topLevelFailed = false;
 

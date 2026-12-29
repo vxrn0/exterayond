@@ -17,6 +17,7 @@ import {formatDateAccordingToTodayNew} from '@helpers/date';
 import {IS_MOBILE_SAFARI} from '@environment/userAgent';
 import {logger, LogTypes} from '@lib/logger';
 import rootScope from '@lib/rootScope';
+import {pluginHooks} from '@plugins/hooks';
 import appImManager, {AppImManager} from '@lib/appImManager';
 import {APP_TABS} from '@lib/appColumns';
 import Button from '@components/button';
@@ -2817,11 +2818,20 @@ export class AppDialogsManager {
       // * a row built while the peer is already typing gets no `peer_typings` event
       // * of its own, so the indicator has to be restored here — after the subtitle
       // * is rendered, and off the returned promise so it never delays the row
-      allPromise.then(() => setDialogTyping({
-        dom: dialogElement.dom,
-        peerId,
-        threadId: isForumTopic(dialog) ? dialog.id : undefined
-      })).catch(noop);
+      allPromise.then(() => {
+        setDialogTyping({
+          dom: dialogElement.dom,
+          peerId,
+          threadId: isForumTopic(dialog) ? dialog.id : undefined
+        });
+        if(pluginHooks.counts().dialogRowRender > 0) {
+          pluginHooks.emitDialogRowRender({
+            peerId,
+            title: dialogElement.dom.titleSpan?.textContent || undefined,
+            element: dialogElement.dom.listEl
+          });
+        }
+      }).catch(noop);
 
       return allPromise;
     });

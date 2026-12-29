@@ -2255,7 +2255,7 @@ export default class ChatContextMenu {
     const filteredButtons = await this.filterButtons(this.buttons);
     // * the plugins' extension point: items registered through the elyx facade
     // * ride after the stock ones (MenuInjector's analog)
-    const pluginMenuItems = pluginsRuntime.menuItemsFor();
+    const pluginMenuItems = pluginsRuntime.menuItemsFor({peerId: this.peerId, mid: this.message?.mid});
 
     if(!filteredButtons.length && !pluginMenuItems.length) {
       return;

@@ -31,6 +31,7 @@ import repeatMessages from '@components/chat/repeatMessages';
 import appDownloadManager from '@lib/appDownloadManager';
 import detectLanguageForTranslation from '@helpers/detectLanguageForTranslation';
 import {DOUBLE_TAP_ACTIONS, markDoubleTapMenuEvent, resolveDoubleTapAction} from '@stores/exterayondSettings';
+import {pluginHooks} from '@plugins/hooks';
 import {AudioElement, DeferredMediaElement, isAudioElement} from '@components/audio';
 import {ChannelParticipant, Chat as MTChat, ChatParticipant, Document, Game, Message, MessageEntity,  MessageMedia,  MessageReplyHeader, Photo, PhotoSize, ReactionCount, SponsoredMessage, User, UserFull, WebPage, WebPageAttribute, Reaction, DocumentAttribute, InputStickerSet, TextWithEntities, FactCheck, WebDocument, MessageExtendedMedia, PeerSettings, LangPackString, ForumTopic, MessageAction, StarGift} from '@layer';
 import {BOT_START_PARAM, NULL_PEER_ID, REPLIES_PEER_ID, SEND_WHEN_ONLINE_TIMESTAMP, SERVICE_PEER_ID, STARS_CURRENCY} from '@appManagers/constants';
@@ -9097,6 +9098,14 @@ export default class ChatBubbles {
         // Both renderers use the delegated media click path. Expose only the
         // innermost preview, leaving embedded players and their own controls alone.
         makeMediaPreviewsAccessible(bubble);
+        if(pluginHooks.counts().messageRender > 0 && message._ === 'message') {
+          pluginHooks.emitMessageRender({
+            peerId: message.peerId,
+            mid: message.mid,
+            text: message.message,
+            element: bubble
+          });
+        }
         return {...r, updatePosition, canAnimateLadder} as typeof result;
       });
 

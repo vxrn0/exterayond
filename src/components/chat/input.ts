@@ -17,6 +17,7 @@ import AiRewriteEffect from '@components/chat/aiRewriteEffect';
 import AiSendFlight from '@components/chat/aiSendFlight';
 import liteMode from '@helpers/liteMode';
 import {appState, setAppState} from '@stores/appState';
+import {pluginHooks} from '@plugins/hooks';
 import anchorCallback from '@helpers/dom/anchorCallback';
 import type {MyDocument} from '@appManagers/appDocsManager';
 import getDocumentInput from '@appManagers/utils/docs/getDocumentInput';
@@ -6222,6 +6223,17 @@ export default class ChatInput {
           this.updateSendBtn();
           return;
         }
+      }
+    }
+    if(!this.isInputEmpty() && pluginHooks.counts().outgoingMessage > 0) {
+      const {value: rawText} = this.getValueAndEntities(this.messageInput);
+      const hookResult = pluginHooks.emitOutgoingMessage({peerId: chat.peerId, text: rawText});
+      if(hookResult.cancel) {
+        return;
+      }
+      if(hookResult.text !== rawText) {
+        if(this.messageInputEditor) this.messageInputEditor.replaceAllText(hookResult.text, []);
+        else this.messageInputField.value = hookResult.text;
       }
     }
     let left = false;
