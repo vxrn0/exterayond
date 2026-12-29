@@ -1,21 +1,18 @@
 /**
  * The `.extera` import/export contract, ported from exteraless
- * `backup/EtgBackup.java` (a byte-port of exteraGram 12.9.0
- * `PreferencesUtils`). JSON, top-level sections named after the
- * SharedPreferences files (`exteraconfig`, `pillstackconfig`, `mainconfig`),
- * pretty-printed; values validated like the Android reader does — a foreign
- * file is untrusted.
+ * `backup/EtgBackup.java` and aligned with `exteraGram v13.2.2` / `exteraless v13.3.1`.
+ * JSON, top-level sections named after the SharedPreferences files (`exteraconfig`,
+ * `pillstackconfig`, `mainconfig`), plus recognition of `aiConfig` (camelCase) and
+ * `custompills` (lowercase) as unsupported sections until implemented.
  *
- * Keys with a web target are read from and applied to the exteraless settings
- * store; the rest of the Android key set is recognized by name and reported as
- * unsupported — never applied, never faked.
+ * Security: `pluginsSafeMode`, `pluginsDevMode`, and `pluginsDisableArtOpts` are
+ * strictly excluded from both export and import (matching `PreferencesUtils.java:77-82`).
  */
 import {OE_DEFAULTS, clampExterayondSetting, exterayondSettings, setExterayondSetting, getStickerTimeMode, setStickerTimeMode} from '@stores/exterayondSettings';
 import type {ExterayondSettings, ExterayondSettingsKey} from '@stores/exterayondSettings';
 import type {FormatterArguments} from '@lib/langPack';
 import {isArchiveHidden, setArchiveHidden} from '@stores/exterayondPreferences';
-import {applyMainMenuHalf, isMainMenuCustomized, resolveMainMenuLayout, isMenuIdArray} from '@stores/exterayondMenuLayout';
-import {PLUGINS_DEVELOPER_MODE_KEY, pluginsManager} from '@plugins/manager';
+import {applyMainMenuHalf, isMainMenuCustomized, resolveMainMenuLayout, isMenuIdArray, remapExteraGramMenuIds} from '@stores/exterayondMenuLayout';
 import {invisibleEncryptor} from './invisibleEncryptor';
 
 export const EXTENSION = '.extera';
@@ -23,6 +20,8 @@ export const EXTENSION = '.extera';
 export const SECTION_EXTERA = 'exteraconfig';
 export const SECTION_PILLS = 'pillstackconfig';
 export const SECTION_MAIN = 'mainconfig';
+export const SECTION_AI_CONFIG = 'aiConfig';
+export const SECTION_CUSTOM_PILLS = 'custompills';
 
 export type BackupSection = typeof SECTION_EXTERA | typeof SECTION_PILLS | typeof SECTION_MAIN;
 
@@ -30,8 +29,14 @@ type Kind = 'bool' | 'int' | 'float' | 'string';
 
 type SupportedEntry = {
   section: BackupSection,
-  /** the key the exteraGram format uses */
+  /** canonical key the exteraGram format uses */
   key: string,
+  /** legacy or alternate key names accepted on import */
+  aliases?: string[],
+  /** import-only fallback (never written on export) */
+  importOnly?: boolean,
+  /** skip if canonical key is already present in the section */
+  skipIfKeyPresent?: string,
   kind: Kind,
   min?: number,
   max?: number,
@@ -45,54 +50,70 @@ type SupportedEntry = {
   validate?: (value: string) => boolean
 };
 
+/** Security-excluded keys: never exported, never applied, never counted. */
+export const EXCLUDED_SECURITY_KEYS = new Set<string>([
+  'pluginsSafeMode',
+  'pluginsDevMode',
+  'pluginsDisableArtOpts'
+]);
+
+/** Keys that distinguish an exteraGram v13.2.2 export from an exteraless export. */
+const EXTERAGRAM_FLAVOR_KEYS = [
+  'widePostsInChannels',
+  'widePostsInFeed',
+  'tabCounterMode',
+  'transitionAnimation',
+  'headerBlurStyle',
+  'newFabStyle',
+  'newProfileActionsStyle',
+  'stickerCornerRoundness',
+  'hideNavigationBarLabels',
+  'showForwardsCount'
+];
+
+/** Keys present only in exteraless exports. */
+const EXTERALESS_ONLY_KEYS = [
+  'iosChatHeader',
+  'iosNavigationBarStyle',
+  'profileMusicCard',
+  'ethTargetCurrency',
+  'eurTargetCurrency',
+  'goldTargetCurrency'
+];
+
 /** The Android key set the format carries beyond the web's reach: recognized, reported, never applied. */
 export const KNOWN_UNSUPPORTED_KEYS: string[] = [
-  // exteraconfig (Neko/Na/Android-bound targets)
+  // exteraconfig (Neko/Na/Android-bound targets or pending web tracks)
   'uploadSpeedBoost',
   'archiveOnPull', 'disableUnarchiveSwipe',
-  // * newChatHeaderStyle moved here from SUPPORTED (packet 091): the flat
-  // * full-width header has no honest web surface — class 3
   'newChatHeaderStyle',
   'doNotUseProxy',
-  'iosNavigationBarStyle', 'iosChatHeader', 'profileMusicCard',
   'gooeyAvatarAnimation', 'navigationDrawer', 'immersiveDrawerAnimation', 'showFeedTab',
   'hideKeyboardOnScroll',
-  // * showCopyPhotoButton / showSaveMessageButton / showReportButton moved to
-  // * SUPPORTED (packet 055)
+  // No-op keys kept out of SUPPORTED so they never report as applied:
+  'hideCameraTile', 'wideFeedPosts', 'widePostsInFeed',
   'showClearButton',
   'groupMessageMenu', 'extendedFramesPerSecond', 'cameraStabilization',
   'cameraMirrorMode', 'rememberLastUsedCamera', 'startWithWideAngleCamera', 'staticZoom',
   'swipeToPip', 'unmuteWithVolumeButtons',
   'useSystemIconShape', 'useGoogleCrashlytics',
-  // * glassOutlineStyle moved to SUPPORTED (packet 096): the hub row exists
   'inAppVibration', 'titleText', 'downloadSpeedBoost', 'tabletMode',
   'doubleTapSeekDuration', 'cameraType', 'videoMessagesCamera',
-  // * doubleTapAction / doubleTapActionOutOwner moved to SUPPORTED (packet 089):
-  // * Android's EtgBackup DOES export them, under its exteraGram remap tables
   'translationProvider',
   'predictiveBackIntensity', 'flashWarmth', 'flashIntensity',
-  'dividerStyle', 'bottomNavigationBarMode',
+  'bottomNavigationBarMode',
   'unlimitedRecentStickers', 'quickAdminShortcuts',
   'targetLang',
-  // * the download-save path, the six pill currency targets and the
-  // * back-animation style: real EtgBackup entries (EtgBackup.java:436-443,
-  // * :475) whose Android surfaces do not exist on the web (the browser owns
-  // * downloads, the web pill registry backs no crypto pill, Web K has no
-  // * back-animation style setting)
   'customSavePath',
-  'gramTargetCurrency', 'btcTargetCurrency', 'usdTargetCurrency',
-  'ethTargetCurrency', 'eurTargetCurrency', 'goldTargetCurrency',
-  'springAnimations',
-  // * the plugin flags with a web target moved to SUPPORTED; the two without
-  // * one (compact view, art options) stay recognized-but-unsupported
-  'pluginsCompactView', 'pluginsDisableArtOpts',
+  'springAnimations', 'transitionAnimation',
+  'pluginsCompactView',
+  // exteraGram v13.2.2-only visual keys (optional P2)
+  'headerBlurStyle', 'newFabStyle', 'newProfileActionsStyle',
+  'stickerCornerRoundness', 'hideNavigationBarLabels', 'showForwardsCount',
   // mainconfig (NagramX)
   'ChatSwipeAction', 'mediaColumnsCount', 'fons_size'
 ];
-/**
- * Android `EtgBackup.isPillsLayout`: empty is fine, then comma-separated
- * positive ints (1..100000), no duplicates, at most 100 of them, 4096 chars.
- */
+
 const isPillsLayout = (value: string): boolean => {
   if(!value) return true;
   if(value.length > 4096) return false;
@@ -109,43 +130,29 @@ const isPillsLayout = (value: string): boolean => {
   return seen.size <= 100;
 };
 
+const isCurrencyCode = (value: string): boolean => /^[A-Z]{3,4}$/.test(value);
+
 /**
- * Android's double-tap remap tables (EtgBackup.java:421-426), the numbers
- * verbatim. exteraGram numbers the double-tap actions differently from the
- * Nagram `DoubleTap` enum the web store keeps (0..12), and the sets do not
- * match, so only the common actions transfer:
- * - `toOurs` indexes by exteraGram's value; Android's -1 ("nothing to
- *   transfer") becomes `null` — the import reports such a value as
- *   unsupported instead of Android's silent drop (Android counts it applied),
- *   per the module contract. The entry's 0..8 / 0..9 range check runs first,
- *   so a validated value is always inside the table.
- * - `toEtg` maps our value → exteraGram's; a value outside the pairs exports
- *   nothing (Android's reader returns null), so the incoming side's
- *   web-only values — the LLM translate, repeat-as-copy, edit, forward,
- *   download — never enter the format half-mapped.
+ * Android's double-tap remap tables (EtgBackup.java:421-426).
+ * COPY (3) maps to `DOUBLE_TAP_ACTIONS.COPY` (13), and FORWARD (4) maps to
+ * `DOUBLE_TAP_ACTIONS.FORWARD` (11).
  */
 const DOUBLE_TAP_REMAP = {
   incoming: {
-    toOurs: [0, 2, 4, -1, -1, 5, 6, 10, 3],
-    toEtg: {0: 0, 1: 1, 2: 1, 3: 8, 4: 2, 5: 5, 6: 6, 10: 7} as {[ours: number]: number}
+    toOurs: [0, 2, 4, 13, 11, 5, 6, 10, 3],
+    toEtg: {0: 0, 1: 1, 2: 1, 3: 8, 4: 2, 5: 5, 6: 6, 10: 7, 11: 4, 13: 3} as {[ours: number]: number}
   },
   outgoing: {
-    toOurs: [0, 2, 4, -1, -1, 8, 5, 6, 10, 3],
-    toEtg: {0: 0, 1: 1, 2: 1, 3: 9, 4: 2, 5: 6, 6: 7, 8: 5, 10: 8} as {[ours: number]: number}
+    toOurs: [0, 2, 4, 13, 11, 8, 5, 6, 10, 3],
+    toEtg: {0: 0, 1: 1, 2: 1, 3: 9, 4: 2, 5: 6, 6: 7, 8: 5, 10: 8, 11: 4, 13: 3} as {[ours: number]: number}
   }
 };
 
-/** Android remap's import half: the -1 sentinel (and any out-of-table value) leaves the key unapplied. */
 const remapToOurs = (table: readonly number[], etg: number): number | null => {
   const ours = table[etg];
   return ours !== undefined && ours >= 0 ? ours : null;
 };
 
-/**
- * Android's folder tab-title remap (EtgBackup.java):
- * exteraGram `tabIcons`: 0 = icons+text, 1 = text, 2 = icons.
- * NekoConfig `TabTitleType`: 0 = text, 1 = icons, 2 = icons+text.
- */
 const TAB_ICONS_REMAP = {
   toOurs: [2, 0, 1] as const,
   toEtg: {0: 1, 1: 2, 2: 0} as {[ours: number]: number}
@@ -165,15 +172,12 @@ const SUPPORTED: SupportedEntry[] = [
   {section: SECTION_EXTERA, key: 'relativeLastSeen', kind: 'bool', storeKey: 'OERelativeLastSeen'},
   {section: SECTION_EXTERA, key: 'singleCornerRadius', kind: 'bool', storeKey: 'OEAppearanceSingleCornerRadius'},
   {section: SECTION_EXTERA, key: 'hideActionBarStatus', kind: 'bool', storeKey: 'OEAppearanceHideActionBarStatus'},
-  // * Android exports NaConfig.getHideStoriesFromHeader() under this alias (EtgBackup.java:326)
   {section: SECTION_EXTERA, key: 'hideStories', kind: 'bool', storeKey: 'HideStoriesFromHeader'},
   {section: SECTION_EXTERA, key: 'hideDialogsSearchBar', kind: 'bool', storeKey: 'HideDialogsSearchField'},
   {section: SECTION_EXTERA, key: 'hideFloatingButton', kind: 'bool', storeKey: 'DisableDialogsFloatingButton'},
   {section: SECTION_EXTERA, key: 'senderMiniAvatars', kind: 'bool', storeKey: 'OEAppearanceSenderMiniAvatars'},
   {section: SECTION_EXTERA, key: 'squareFab', kind: 'bool', storeKey: 'OEAppearanceSquareFab'},
-  // * Android exports NaConfig.centerActionBarTitle under this alias (EtgBackup.java:325)
   {section: SECTION_EXTERA, key: 'centerTitle', kind: 'bool', storeKey: 'OEAppearanceCenterTitle'},
-  // * Android exports NekoConfig.typeface under this alias (EtgBackup.java:339)
   {section: SECTION_EXTERA, key: 'useSystemFonts', kind: 'bool', storeKey: 'TypefaceUseDefault'},
   {section: SECTION_EXTERA, key: 'sectionsSeparatedHeaders', kind: 'bool', storeKey: 'OEAppearanceSeparateHeaders'},
   {section: SECTION_EXTERA, key: 'newLoadingStyle', kind: 'bool', storeKey: 'OEAppearanceNewLoadingStyle'},
@@ -182,6 +186,10 @@ const SUPPORTED: SupportedEntry[] = [
   {section: SECTION_EXTERA, key: 'newSwitchStyle', kind: 'bool', storeKey: 'SwitchStyle', toEtg: (value) => value >= 2, toOurs: (value) => value ? 3 : 0},
   {section: SECTION_EXTERA, key: 'customThemes', kind: 'bool', storeKey: 'OEAppearanceCustomThemes'},
   {section: SECTION_EXTERA, key: 'glassMessageMenu', kind: 'bool', storeKey: 'OEAppearanceGlassMessageMenu'},
+  {section: SECTION_EXTERA, key: 'dividerStyle', kind: 'int', min: 0, max: 2, storeKey: 'OEAppearanceDividerStyle'},
+  {section: SECTION_EXTERA, key: 'iosChatHeader', kind: 'bool', storeKey: 'OEAppearanceIosChatHeader'},
+  {section: SECTION_EXTERA, key: 'iosNavigationBarStyle', kind: 'bool', storeKey: 'OEAppearanceIosNavBar'},
+  {section: SECTION_EXTERA, key: 'profileMusicCard', kind: 'bool', storeKey: 'OEAppearanceProfileMusicCard'},
   {section: SECTION_EXTERA, key: 'addCommaAfterMention', kind: 'bool', storeKey: 'OEAddCommaAfterMention'},
   {section: SECTION_EXTERA, key: 'removeMessageTail', kind: 'bool', storeKey: 'OEChatsRemoveMessageTail'},
   {section: SECTION_EXTERA, key: 'hideSendAsPeer', kind: 'bool', storeKey: 'hideSendAsChannel'},
@@ -203,46 +211,43 @@ const SUPPORTED: SupportedEntry[] = [
     toOurs: (value) => remapToOurs(TAB_ICONS_REMAP.toOurs, value as number),
     toEtg: (value) => TAB_ICONS_REMAP.toEtg[value as number] ?? null
   },
-  // * Android exports NekoConfig.showRepeat under this alias (EtgBackup.java:371)
   {section: SECTION_EXTERA, key: 'showRepeatMessageButton', kind: 'bool', storeKey: 'showRepeat'},
   {section: SECTION_EXTERA, key: 'alwaysSendInHD', kind: 'bool', storeKey: 'OEChatsAlwaysSendInHD'},
   {section: SECTION_EXTERA, key: 'preferOriginalQuality', kind: 'bool', storeKey: 'OEChatsPreferOriginalQuality'},
+  // Inline results suite: master + sub-flags
+  {section: SECTION_EXTERA, key: 'inlineResults', kind: 'bool', storeKey: 'OEChatsInlineResults'},
   {section: SECTION_EXTERA, key: 'inlineMathResult', kind: 'bool', storeKey: 'OEChatsInlineMathResult'},
-  // * Android hides the attach panel's camera tile; the web attach menu has
-  // * none, so the applied flag is a documented no-op (kept for round-trips)
-  {section: SECTION_EXTERA, key: 'hideCameraTile', kind: 'bool', storeKey: 'OEChatsHideCameraTile'},
-  // * Android widens a broadcast channel's posts (EtgBackup.java:365)
-  {section: SECTION_EXTERA, key: 'wideChannelPosts', kind: 'bool', storeKey: 'OEChatsWideChannelPosts'},
-  // * the same treatment in the Feed; the web has no feed, so the applied
-  // * flag is a documented no-op (kept for round-trips)
-  {section: SECTION_EXTERA, key: 'wideFeedPosts', kind: 'bool', storeKey: 'OEChatsWideFeedPosts'},
+  {section: SECTION_EXTERA, key: 'inlineCurrencyRates', kind: 'bool', storeKey: 'OEChatsInlineCurrency'},
+  {section: SECTION_EXTERA, key: 'inlineUnitConversion', kind: 'bool', storeKey: 'OEChatsInlineUnitConversion'},
+  {section: SECTION_EXTERA, key: 'inlineTimeZones', kind: 'bool', storeKey: 'OEChatsInlineTimeZones'},
+  {section: SECTION_EXTERA, key: 'inlineDigitGrouping', kind: 'bool', storeKey: 'OEChatsInlineDigitGrouping'},
+  // Renamed key with legacy alias
+  {section: SECTION_EXTERA, key: 'widePostsInChannels', aliases: ['wideChannelPosts'], kind: 'bool', storeKey: 'OEChatsWideChannelPosts'},
   {section: SECTION_EXTERA, key: 'pauseOnMinimizeVoice', kind: 'bool', storeKey: 'OEChatsPauseVoice'},
   {section: SECTION_EXTERA, key: 'pauseOnMinimizeRound', kind: 'bool', storeKey: 'OEChatsPauseRound'},
-  // * Android maps NekoConfig.autoPauseVideo; the persisted key is the contract
   {section: SECTION_EXTERA, key: 'pauseOnMinimizeVideo', kind: 'bool', storeKey: 'AutoPauseVideo'},
   {section: SECTION_EXTERA, key: 'hideStickerTime', kind: 'bool', storeKey: 'HideTimeForSticker'},
-  // * the message-menu toggles with a web item behind them (packet 055)
   {section: SECTION_EXTERA, key: 'showSaveMessageButton', kind: 'bool', storeKey: 'showAddToSavedMessages'},
   {section: SECTION_EXTERA, key: 'showCopyPhotoButton', kind: 'bool', storeKey: 'CopyPhoto'},
   {section: SECTION_EXTERA, key: 'showReportButton', kind: 'bool', storeKey: 'showReport'},
-  // * showDetailsButton (W-4) drives the message-details popup;
-  // * showHistoryButton (W-5) drives the sender-history item
   {section: SECTION_EXTERA, key: 'showDetailsButton', kind: 'bool', storeKey: 'showMessageDetails'},
   {section: SECTION_EXTERA, key: 'showHistoryButton', kind: 'bool', storeKey: 'showViewHistory'},
   {section: SECTION_EXTERA, key: 'stickerSize', kind: 'float', min: 4, max: 20, storeKey: 'stickerSize'},
   {section: SECTION_EXTERA, key: 'stickerTimeMode', kind: 'int', min: 0, max: 2, storeKey: 'StickerTimeMode'},
   {section: SECTION_EXTERA, key: 'bottomButton', kind: 'int', min: 0, max: 2, storeKey: 'OEChatsBottomButton'},
-  // * Android's alias is a boolean: true = counters on (maps to the default
-  // * mode 1, "Except muted"), false = off (mode 2); mode 0 ("All chats")
-  // * cannot be distinguished from 1 in .extera format
-  {section: SECTION_EXTERA, key: 'tabCounter', kind: 'bool', storeKey: 'IgnoreUnreadCount', toEtg: (value) => value !== 2, toOurs: (value) => value ? 1 : 2},
-  // * Android exports AppearanceConfig.glassOutlineStyle under the same name
-  // * (EtgBackup.java:408, integer 0..2): the outline style of the glass
-  // * surfaces — GLARE (stock) / SOLID (divider ring, shadow off) / HIDDEN
+  // Canonical v13.2.2 integer counter mode + legacy bool alias on import only
+  {section: SECTION_EXTERA, key: 'tabCounterMode', kind: 'int', min: 0, max: 2, storeKey: 'IgnoreUnreadCount'},
+  {
+    section: SECTION_EXTERA,
+    key: 'tabCounter',
+    importOnly: true,
+    skipIfKeyPresent: 'tabCounterMode',
+    kind: 'bool',
+    storeKey: 'IgnoreUnreadCount',
+    toOurs: (value) => value ? 1 : 2
+  },
   {section: SECTION_EXTERA, key: 'glassOutlineStyle', kind: 'int', min: 0, max: 2, storeKey: 'OEAppearanceGlassOutlineStyle'},
   {section: SECTION_EXTERA, key: 'stickerShape', kind: 'int', min: 0, max: 2, storeKey: 'OEChatsStickerShape'},
-  // * the double-tap actions through Android's exteraGram remap tables above
-  // * (EtgBackup.java:421-426), next to stickerShape like the Java source
   {section: SECTION_EXTERA, key: 'doubleTapAction', kind: 'int', min: 0, max: 8, storeKey: 'DoubleTapAction',
     toEtg: (ours) => DOUBLE_TAP_REMAP.incoming.toEtg[ours] ?? null,
     toOurs: (etg) => remapToOurs(DOUBLE_TAP_REMAP.incoming.toOurs, etg)},
@@ -251,49 +256,19 @@ const SUPPORTED: SupportedEntry[] = [
     toOurs: (etg) => remapToOurs(DOUBLE_TAP_REMAP.outgoing.toOurs, etg)},
   {section: SECTION_EXTERA, key: 'avatarCorners', kind: 'float', min: 0, max: 28, storeKey: 'OEAppearanceAvatarCorners'},
   {section: SECTION_EXTERA, key: 'sectionRadius', kind: 'float', min: 0, max: 28, storeKey: 'OEAppearanceSectionRadius'},
-  // * Android exports SharedConfig.bubbleRadius under the same name in the
-  // * mainconfig section (EtgBackup.addMainConfigEntries, KIND_INT 0..17)
+  {section: SECTION_EXTERA, key: 'gramTargetCurrency', kind: 'string', storeKey: 'OEPillGramTargetCurrency', validate: isCurrencyCode},
+  {section: SECTION_EXTERA, key: 'btcTargetCurrency', kind: 'string', storeKey: 'OEPillBtcTargetCurrency', validate: isCurrencyCode},
+  {section: SECTION_EXTERA, key: 'usdTargetCurrency', kind: 'string', storeKey: 'OEPillUsdTargetCurrency', validate: isCurrencyCode},
+  {section: SECTION_EXTERA, key: 'ethTargetCurrency', kind: 'string', storeKey: 'OEPillEthTargetCurrency', validate: isCurrencyCode},
+  {section: SECTION_EXTERA, key: 'eurTargetCurrency', kind: 'string', storeKey: 'OEPillEurTargetCurrency', validate: isCurrencyCode},
+  {section: SECTION_EXTERA, key: 'goldTargetCurrency', kind: 'string', storeKey: 'OEPillGoldTargetCurrency', validate: isCurrencyCode},
   {section: SECTION_MAIN, key: 'bubbleRadius', kind: 'int', min: 0, max: 17, storeKey: 'bubbleRadius'},
-  // * Android exports PillStackConfig.infiniteScrolling under this alias (EtgBackup.java:391)
   {section: SECTION_EXTERA, key: 'infiniteScrolling', kind: 'bool', storeKey: 'OEPillInfiniteScrolling'},
-  // * the pill layout strings, exteraGram's names under the pillstack section
-  // * (EtgBackup.java:444-445), validated by EtgBackup.isPillsLayout
   {section: SECTION_PILLS, key: 'activePills', kind: 'string', storeKey: 'OEPillActivePills', validate: isPillsLayout},
   {section: SECTION_PILLS, key: 'hiddenPills', kind: 'string', storeKey: 'OEPillHiddenPills', validate: isPillsLayout},
-  // * Android's drawer halves export as exteraGram JSON arrays
-  // * (EtgBackup.addMainMenuEntries, `isIdArray` validation); both bridge into
-  // * the single `OEAppearanceMainMenuLayout` "visible;hidden" string
   {section: SECTION_EXTERA, key: 'mainMenuLayout', kind: 'string', storeKey: 'MainMenuLayoutHalf', validate: (value) => isMenuIdArray(value, true)},
   {section: SECTION_EXTERA, key: 'mainMenuHiddenItems', kind: 'string', storeKey: 'MainMenuHiddenHalf', validate: (value) => isMenuIdArray(value, false)}
 ];
-
-/**
- * The plugin flags with a web target travel inside the backup but live in the
- * plugin manager's own storage, not the settings store (PluginsConstants).
- */
-const PLUGIN_FLAG_KEYS = ['pluginsSafeMode', 'pluginsDevMode'] as const;
-
-const readPluginFlag = (key: typeof PLUGIN_FLAG_KEYS[number]): boolean =>
-  key === 'pluginsSafeMode' ?
-    pluginsManager.isSafeMode() :
-    (() => {
-      try {
-        return globalThis.localStorage?.getItem(PLUGINS_DEVELOPER_MODE_KEY) === 'true';
-      } catch(e) {
-        return false;
-      }
-    })();
-
-const applyPluginFlag = (key: typeof PLUGIN_FLAG_KEYS[number], value: boolean): void => {
-  if(key === 'pluginsSafeMode') {
-    pluginsManager.setSafeMode(value);
-    return;
-  }
-
-  try {
-    globalThis.localStorage?.setItem(PLUGINS_DEVELOPER_MODE_KEY, value ? 'true' : 'false');
-  } catch(e) {}
-};
 
 export type ReadBackupResult = {
   root: Record<string, Record<string, unknown>>,
@@ -312,8 +287,6 @@ const isExpected = (entry: SupportedEntry, value: unknown): boolean => {
   if(entry.kind === 'string') return typeof value === 'string' && value.length <= 1024 * 1024 &&
     (entry.validate?.(value) ?? true);
 
-  // * like the Android reader: ints are exact integers, floats are finite
-  // * numbers, both inside the entry's range
   if(typeof value !== 'number' || !Number.isFinite(value)) return false;
   if(entry.kind === 'int' && !Number.isInteger(value)) return false;
   if(entry.min !== undefined && value < entry.min) return false;
@@ -327,9 +300,6 @@ const sectionOf = (root: Record<string, Record<string, unknown>>, section: strin
     return value;
   }
 
-  // * Android EtgBackup.sectionOf: exteraGram names its per-account prefs
-  // * `mainconfig2`, … — when the plain section is missing, the first
-  // * suffixed one answers for mainconfig
   if(section !== SECTION_MAIN) {
     return undefined;
   }
@@ -346,17 +316,65 @@ const sectionOf = (root: Record<string, Record<string, unknown>>, section: strin
   return undefined;
 };
 
+const isNonEmptyObject = (value: unknown): boolean =>
+  !!value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length > 0;
+
+/** Looks up `entry.key` first, then any legacy aliases in order. */
+const lookupEntryValue = (section: Record<string, unknown>, entry: SupportedEntry): {foundKey: string, value: unknown} | undefined => {
+  if(entry.skipIfKeyPresent && section[entry.skipIfKeyPresent] !== undefined) {
+    return undefined;
+  }
+  if(section[entry.key] !== undefined) {
+    return {foundKey: entry.key, value: section[entry.key]};
+  }
+  if(entry.aliases) {
+    for(const alias of entry.aliases) {
+      if(section[alias] !== undefined) {
+        return {foundKey: alias, value: section[alias]};
+      }
+    }
+  }
+  return undefined;
+};
+
+/**
+ * Heuristic to detect `exteraGram v13.2.2` exports where `MainMenuItem` ID 107
+ * means Wallet instead of Ghost Mode.
+ */
+export const detectExteraGramFlavor = (root: Record<string, Record<string, unknown>>): boolean => {
+  if(isNonEmptyObject(root[SECTION_AI_CONFIG]) || isNonEmptyObject(root[SECTION_CUSTOM_PILLS])) {
+    return true;
+  }
+  const extera = sectionOf(root, SECTION_EXTERA);
+  if(!extera) return false;
+
+  if(EXTERALESS_ONLY_KEYS.some((key) => extera[key] !== undefined)) {
+    return false;
+  }
+
+  for(const menuKey of ['mainMenuLayout', 'mainMenuHiddenItems'] as const) {
+    const raw = extera[menuKey];
+    if(typeof raw === 'string') {
+      try {
+        const ids = JSON.parse(raw);
+        if(Array.isArray(ids) && (ids.includes(109) || ids.includes(110) || ids.includes(111))) {
+          return false;
+        }
+      } catch(e) {}
+    }
+  }
+
+  return EXTERAGRAM_FLAVOR_KEYS.some((key) => extera[key] !== undefined);
+};
+
 export const etgBackup = {
   /** Builds a backup in the exteraGram format; `encrypt` wraps it in invisible characters. */
   buildBackup(encrypt: boolean, settings: ExterayondSettings): string {
     const root: Record<string, Record<string, unknown>> = {};
     for(const entry of SUPPORTED) {
+      if(entry.importOnly) continue;
       const ours = entry.storeKey === 'HideArchive' ? isArchiveHidden() :
         entry.storeKey === 'StickerTimeMode' ? getStickerTimeMode(settings) :
-        // * an uncustomized menu exports nothing: writing the empty halves
-        // * would import back as `";"` — a customized key that collapses the
-        // * target's menu to the web-only composites (and wipes Android's
-        // * own layout on its import). Stock = nothing to transfer.
         entry.storeKey === 'MainMenuLayoutHalf' ? (isMainMenuCustomized() ? JSON.stringify(resolveMainMenuLayout().visible) : undefined) :
         entry.storeKey === 'MainMenuHiddenHalf' ? (isMainMenuCustomized() ? JSON.stringify(resolveMainMenuLayout().hidden) : undefined) :
         settings[entry.storeKey as ExterayondSettingsKey];
@@ -372,9 +390,6 @@ export const etgBackup = {
 
       (root[entry.section] ??= {})[entry.key] = value;
     }
-
-    (root[SECTION_EXTERA] ??= {})['pluginsSafeMode'] = readPluginFlag('pluginsSafeMode');
-    (root[SECTION_EXTERA] ??= {})['pluginsDevMode'] = readPluginFlag('pluginsDevMode');
 
     const json = JSON.stringify(root, null, 2);
     return encrypt ? invisibleEncryptor.encode(json) : json;
@@ -393,8 +408,6 @@ export const etgBackup = {
   /** Reads and decrypts a `.extera` body; plain JSON is accepted too. */
   readBackup(content: string): ReadBackupResult | null {
     try {
-      // * Android's reader strips line breaks before the encrypted check —
-      // * a re-saved file's trailing newline must not break the decrypt
       const stripped = content.replace(/\r?\n/g, '');
       const text = invisibleEncryptor.isEncrypted(stripped) ? invisibleEncryptor.decode(stripped) : stripped;
       const parsed = JSON.parse(text);
@@ -402,7 +415,14 @@ export const etgBackup = {
 
       const root = parsed as Record<string, Record<string, unknown>>;
 
-      const known = new Map(SUPPORTED.map((entry) => [entry.key, entry]));
+      const known = new Map<string, SupportedEntry>();
+      for(const entry of SUPPORTED) {
+        known.set(entry.key, entry);
+        if(entry.aliases) {
+          for(const alias of entry.aliases) known.set(alias, entry);
+        }
+      }
+
       const unsupportedSet = new Set<string>();
       let knownCount = 0;
       for(const sectionName of [SECTION_EXTERA, SECTION_PILLS, SECTION_MAIN]) {
@@ -410,11 +430,11 @@ export const etgBackup = {
         if(!section) continue;
 
         for(const key of Object.keys(section)) {
+          if(EXCLUDED_SECURITY_KEYS.has(key)) continue;
+
           const entry = known.get(key);
           if(entry) {
-            // * a supported key counts once it has a value of the right shape
-            // * and maps to a supported target (unmapped -1 double-tap values
-            // * are skipped by applyBackup and reported unsupported)
+            if(entry.skipIfKeyPresent && section[entry.skipIfKeyPresent] !== undefined) continue;
             if(isExpected(entry, section[key])) {
               const mapped = entry.toOurs ?
                 entry.toOurs(entry.kind === 'bool' ? Number(section[key]) : section[key] as number) :
@@ -425,16 +445,14 @@ export const etgBackup = {
                 knownCount++;
               }
             }
-          } else if((PLUGIN_FLAG_KEYS as readonly string[]).includes(key) &&
-            typeof section[key] === 'boolean') {
-            // * the plugin flags are Android entries too (EtgBackup.pluginFlag);
-            // * countKnownKeys counts them, so a flags-only export is a backup
-            knownCount++;
           } else if(KNOWN_UNSUPPORTED_KEYS.includes(key)) {
             unsupportedSet.add(key);
           }
         }
       }
+
+      if(isNonEmptyObject(root[SECTION_AI_CONFIG])) unsupportedSet.add(SECTION_AI_CONFIG);
+      if(isNonEmptyObject(root[SECTION_CUSTOM_PILLS])) unsupportedSet.add(SECTION_CUSTOM_PILLS);
 
       return {root, knownCount, unsupported: [...unsupportedSet]};
     } catch(e) {
@@ -445,12 +463,15 @@ export const etgBackup = {
   /** Applies everything that passed validation; returns the count and the unsupported key names. */
   applyBackup(root: Record<string, Record<string, unknown>>, apply: (key: ExterayondSettingsKey, value: boolean | number | string) => void): ApplyResult {
     let applied = 0;
-    const unsupported: string[] = [];
+    const unsupportedSet = new Set<string>();
+    const isExteraGram = detectExteraGramFlavor(root);
 
     for(const entry of SUPPORTED) {
       const section = sectionOf(root, entry.section);
       if(!section) continue;
-      const value = section[entry.key];
+      const found = lookupEntryValue(section, entry);
+      if(!found) continue;
+      const {foundKey, value} = found;
       if(!isExpected(entry, value)) continue;
 
       if(entry.storeKey === 'HideArchive') {
@@ -466,7 +487,11 @@ export const etgBackup = {
       }
 
       if(entry.storeKey === 'MainMenuLayoutHalf' || entry.storeKey === 'MainMenuHiddenHalf') {
-        applyMainMenuHalf(entry.storeKey === 'MainMenuLayoutHalf' ? 'layout' : 'hidden', JSON.parse(value as string) as number[]);
+        let ids = JSON.parse(value as string) as number[];
+        if(isExteraGram && ids.includes(107)) {
+          ids = remapExteraGramMenuIds(ids);
+        }
+        applyMainMenuHalf(entry.storeKey === 'MainMenuLayoutHalf' ? 'layout' : 'hidden', ids);
         applied++;
         continue;
       }
@@ -487,14 +512,13 @@ export const etgBackup = {
       if(entry.toOurs) {
         const mapped = entry.toOurs(numeric);
         if(mapped === null) {
-          unsupported.push(entry.key);
+          unsupportedSet.add(foundKey);
           continue;
         }
 
         numeric = mapped;
       }
 
-      // * The store kind decides the shape of a remapped numeric value.
       if(typeof OE_DEFAULTS[entry.storeKey] === 'boolean') {
         apply(entry.storeKey, numeric !== 0);
       } else {
@@ -504,32 +528,22 @@ export const etgBackup = {
       applied++;
     }
 
-    // * the plugin flags: applied to the manager, counted like the rest
-    const extera = sectionOf(root, SECTION_EXTERA);
-    if(extera) {
-      for(const key of PLUGIN_FLAG_KEYS) {
-        const value = extera[key];
-        if(typeof value === 'boolean') {
-          applyPluginFlag(key, value);
-          applied++;
-        }
-      }
-    }
     for(const key of KNOWN_UNSUPPORTED_KEYS) {
       if(
         sectionOf(root, SECTION_EXTERA)?.[key] !== undefined ||
         sectionOf(root, SECTION_PILLS)?.[key] !== undefined ||
         sectionOf(root, SECTION_MAIN)?.[key] !== undefined
       ) {
-        unsupported.push(key);
+        unsupportedSet.add(key);
       }
     }
 
-    return {applied, unsupported};
+    if(isNonEmptyObject(root[SECTION_AI_CONFIG])) unsupportedSet.add(SECTION_AI_CONFIG);
+    if(isNonEmptyObject(root[SECTION_CUSTOM_PILLS])) unsupportedSet.add(SECTION_CUSTOM_PILLS);
+
+    return {applied, unsupported: [...unsupportedSet]};
   }
 };
-
-// * ── the store-connected facade the hub uses ───────────────────────────────
 
 export const buildExteraBackup = (encrypt: boolean): string =>
   etgBackup.buildBackup(encrypt, exterayondSettings as typeof OE_DEFAULTS & Record<string, boolean | number | string>);
@@ -537,13 +551,6 @@ export const buildExteraBackup = (encrypt: boolean): string =>
 export const applyExteraBackup = (root: Record<string, Record<string, unknown>>): ApplyResult =>
   etgBackup.applyBackup(root, (key, value) => setExterayondSetting(key, value as never));
 
-/**
- * The import report the hub shows (packet 080): Android's "applied N"
- * bulletin, extended — when the file carried Android-only keys — with their
- * names, per the module contract ("recognized by name and reported as
- * unsupported"). One toast either way, so the applied count never gets
- * replaced by a second toast.
- */
 export const backupImportReport = (result: ApplyResult): {
   langPackKey: 'Exterayond.Backup.Applied' | 'Exterayond.Backup.Unsupported',
   langPackArguments: FormatterArguments

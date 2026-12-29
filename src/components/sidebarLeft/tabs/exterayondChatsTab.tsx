@@ -174,8 +174,12 @@ const ExterayondChats = () => {
         <ToggleRow settingKey="OEChatsReplyBackground" title="Exterayond.ReplyBackground" />
       </Section>
       <Section name="Exterayond.Chats.StickersAndInput">
+        <ToggleRow settingKey="OEChatsInlineResults" title="Exterayond.InlineResults" subtitle="Exterayond.InlineResults.Info" />
         <ToggleRow settingKey="OEChatsInlineMathResult" title="Exterayond.InlineMath" subtitle="Exterayond.InlineMath.Info" />
         <ToggleRow settingKey="OEChatsInlineCurrency" title="Exterayond.InlineCurrency" subtitle="Exterayond.InlineCurrency.Info" />
+        <ToggleRow settingKey="OEChatsInlineUnitConversion" title="Exterayond.InlineUnits" subtitle="Exterayond.InlineUnits.Info" />
+        <ToggleRow settingKey="OEChatsInlineTimeZones" title="Exterayond.InlineTimeZones" subtitle="Exterayond.InlineTimeZones.Info" />
+        <ToggleRow settingKey="OEChatsInlineDigitGrouping" title="Exterayond.InlineDigitGrouping" subtitle="Exterayond.InlineDigitGrouping.Info" />
         <ToggleRow settingKey="OEChatsSendPremiumEmojiAsSticker" title="Exterayond.PremiumEmojiFallback" subtitle="Exterayond.PremiumEmojiFallback.Info" />
         <ToggleRow settingKey="OEChatsClickToggleRecordMode" title="Exterayond.ClickToggleRecordMode" subtitle="Exterayond.ClickToggleRecordMode.Info" />
         <ToggleRow settingKey="OEMediaVoiceNoiseSuppression" title="Exterayond.VoiceNoiseSuppression" subtitle="Exterayond.VoiceNoiseSuppression.Info" />

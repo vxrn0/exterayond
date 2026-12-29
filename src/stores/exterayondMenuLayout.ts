@@ -280,6 +280,28 @@ export const isMenuIdArray = (value: string, allowDivider: boolean): boolean => 
   return true;
 };
 
+/**
+ * Resolves the exteraGram v13.2.2 `MainMenuItem` ID 107 collision:
+ * exteraGram uses 107 for Wallet, while exteraless/exterayond use 107 for
+ * Ghost Mode and 109 for Wallet.
+ */
+export const remapExteraGramMenuIds = (ids: number[]): number[] => {
+  const hasWallet = ids.includes(MAIN_MENU_ITEMS.WALLET);
+  const out: number[] = [];
+  for(const id of ids) {
+    if(id === MAIN_MENU_ITEMS.GHOST_MODE) {
+      if(!hasWallet && !out.includes(MAIN_MENU_ITEMS.WALLET)) {
+        out.push(MAIN_MENU_ITEMS.WALLET);
+      }
+      continue;
+    }
+    if(id === MAIN_MENU_ITEMS.DIVIDER || !out.includes(id)) {
+      out.push(id);
+    }
+  }
+  return out;
+};
+
 /** The `.extera` bridge: an exteraGram half replaces its own half of the key. */
 export const applyMainMenuHalf = (half: 'layout' | 'hidden', ids: number[]) => {
   const current = parseMainMenuLayout(exterayondSettings.OEAppearanceMainMenuLayout);

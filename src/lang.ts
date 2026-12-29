@@ -7974,6 +7974,15 @@ const lang = {
   'Exterayond.PillStack.Currency.CNY': 'CNY (¥)',
   'Exterayond.PillStack.Currency.CHF': 'CHF',
 
+  'Exterayond.InlineResults': 'Inline Results (=)',
+  'Exterayond.InlineResults.Info': 'Master switch for inline calculations and conversions ending with =',
+  'Exterayond.InlineUnits': 'Inline Unit Conversion',
+  'Exterayond.InlineUnits.Info': 'Convert length, mass, temperature, volume, speed, and data units',
+  'Exterayond.InlineTimeZones': 'Inline Time Zones',
+  'Exterayond.InlineTimeZones.Info': 'Check city times and convert times between time zones',
+  'Exterayond.InlineDigitGrouping': 'Inline Digit Grouping',
+  'Exterayond.InlineDigitGrouping.Info': 'Separate thousands with spaces in inline results',
+
   'Apply': 'Apply'
 };
 
