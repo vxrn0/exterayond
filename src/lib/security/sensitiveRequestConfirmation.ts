@@ -152,6 +152,6 @@ export async function confirmSensitiveRequestIfNeeded(
       }
     });
   } catch(e) {
-    throw makeError('SENSITIVE_REQUEST_CANCELLED');
+    throw makeError('SENSITIVE_REQUEST_CANCELLED' as ErrorType);
   }
 }

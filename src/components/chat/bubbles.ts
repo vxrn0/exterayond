@@ -2629,12 +2629,13 @@ export default class ChatBubbles {
       }
 
       case DOUBLE_TAP_ACTIONS.COPY: {
-        if(!message.message) {
+        if(message._ !== 'message' || !message.message) {
           return;
         }
 
+        const text = message.message;
         void import('@helpers/clipboard').then(({copyTextToClipboard}) => {
-          copyTextToClipboard(message.message);
+          copyTextToClipboard(text);
           toastNew({langPackKey: 'TextCopied'});
         });
         return;
