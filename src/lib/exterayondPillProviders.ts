@@ -34,6 +34,22 @@ export interface ExchangeRatesResult {
   timestamp: number;
 }
 
+export const PILL_TARGET_CURRENCIES = ['USD', 'EUR', 'GBP', 'RUB', 'KZT', 'UAH', 'TRY', 'JPY', 'CNY', 'CHF'] as const;
+export type PillTargetCurrency = typeof PILL_TARGET_CURRENCIES[number];
+
+const CURRENCY_SYMBOLS: Record<string, string> = {
+  USD: '$',
+  EUR: '€',
+  GBP: '£',
+  RUB: '₽',
+  KZT: '₸',
+  UAH: '₴',
+  TRY: '₺',
+  JPY: '¥',
+  CNY: '¥',
+  CHF: 'CHF '
+};
+
 /** Static offline/default reference prices (USD per 1 unit of currency). */
 export const FALLBACK_USD_PRICES: Record<string, number> = {
   USD: 1,
@@ -51,7 +67,8 @@ export const FALLBACK_USD_PRICES: Record<string, number> = {
   BTC: 95000,
   ETH: 3400,
   TON: 5.5,
-  GRAM: 5.5
+  GRAM: 0.003,
+  GOLD: 2650
 };
 
 const DC_PING_CACHE_MS = 30 * 1000;
@@ -232,7 +249,7 @@ export const fetchExchangeRates = async(force = false): Promise<ExchangeRatesRes
       'https://api.frankfurter.app/latest?from=USD&to=EUR,GBP,JPY,CNY,CHF,CAD,AUD,TRY'
     ),
     fetchJsonWithTimeout<Record<string, {usd?: number}>>(
-      'https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,ethereum,the-open-network&vs_currencies=usd'
+      'https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,ethereum,the-open-network,gram-2,pax-gold&vs_currencies=usd'
     )
   ]);
 
@@ -249,6 +266,8 @@ export const fetchExchangeRates = async(force = false): Promise<ExchangeRatesRes
     const btc = cryptoRes.value.bitcoin?.usd;
     const eth = cryptoRes.value.ethereum?.usd;
     const ton = cryptoRes.value['the-open-network']?.usd;
+    const gram = cryptoRes.value['gram-2']?.usd;
+    const gold = cryptoRes.value['pax-gold']?.usd;
     if(typeof btc === 'number' && Number.isFinite(btc) && btc > 0) {
       usdPerUnit.BTC = btc;
       anyLive = true;
@@ -259,7 +278,14 @@ export const fetchExchangeRates = async(force = false): Promise<ExchangeRatesRes
     }
     if(typeof ton === 'number' && Number.isFinite(ton) && ton > 0) {
       usdPerUnit.TON = ton;
-      usdPerUnit.GRAM = ton;
+      anyLive = true;
+    }
+    if(typeof gram === 'number' && Number.isFinite(gram) && gram > 0) {
+      usdPerUnit.GRAM = gram;
+      anyLive = true;
+    }
+    if(typeof gold === 'number' && Number.isFinite(gold) && gold > 0) {
+      usdPerUnit.GOLD = gold;
       anyLive = true;
     }
   }
@@ -272,28 +298,47 @@ export const fetchExchangeRates = async(force = false): Promise<ExchangeRatesRes
   return cachedRates ?? buildRatesResult({...FALLBACK_USD_PRICES}, false);
 };
 
+const TARGET_KEY_MAP = {
+  usd: 'OEPillUsdTargetCurrency',
+  eur: 'OEPillEurTargetCurrency',
+  btc: 'OEPillBtcTargetCurrency',
+  eth: 'OEPillEthTargetCurrency',
+  gram: 'OEPillGramTargetCurrency',
+  gold: 'OEPillGoldTargetCurrency'
+} as const;
+
+const DEFAULT_TARGETS = {
+  usd: 'EUR',
+  eur: 'USD',
+  btc: 'USD',
+  eth: 'USD',
+  gram: 'USD',
+  gold: 'USD'
+} as const;
+
 /** Formats a currency pill label concisely for the compact pill strip. */
-export const formatPillCurrencyValue = (kind: 'usd' | 'eur' | 'btc' | 'eth' | 'gram', rates: ExchangeRatesResult): string => {
-  switch(kind) {
-    case 'usd': {
-      const eurPerUsd = rates.perUsd.EUR;
-      return eurPerUsd ? `€${eurPerUsd.toFixed(2)}` : '$1';
-    }
-    case 'eur': {
-      const usdPerEur = rates.usdPerUnit.EUR;
-      return usdPerEur ? `$${usdPerEur.toFixed(2)}` : '€1';
-    }
-    case 'btc': {
-      const price = rates.usdPerUnit.BTC;
-      return price ? `$${(price / 1000).toFixed(1)}k` : '—';
-    }
-    case 'eth': {
-      const price = rates.usdPerUnit.ETH;
-      return price ? `$${Math.round(price)}` : '—';
-    }
-    case 'gram': {
-      const price = rates.usdPerUnit.GRAM;
-      return price ? `$${price.toFixed(2)}` : '—';
-    }
+export const formatPillCurrencyValue = (
+  kind: 'usd' | 'eur' | 'btc' | 'eth' | 'gram' | 'gold',
+  rates: ExchangeRatesResult,
+  targetCurrency?: string
+): string => {
+  const baseCode = kind.toUpperCase();
+  const rawTarget = (targetCurrency || exterayondSettings[TARGET_KEY_MAP[kind]] || DEFAULT_TARGETS[kind]).toUpperCase();
+  const target = rates.usdPerUnit[rawTarget] ? rawTarget : DEFAULT_TARGETS[kind];
+  const baseUsd = rates.usdPerUnit[baseCode];
+  const targetUsd = rates.usdPerUnit[target];
+  if(!baseUsd || !targetUsd) return '—';
+
+  const value = baseUsd / targetUsd;
+  const symbol = CURRENCY_SYMBOLS[target] ?? `${target} `;
+  if(value >= 10000) {
+    return `${symbol}${(value / 1000).toFixed(1)}k`;
   }
+  if(value >= 100) {
+    return `${symbol}${Math.round(value)}`;
+  }
+  if(value >= 1) {
+    return `${symbol}${value.toFixed(2)}`;
+  }
+  return `${symbol}${value.toFixed(4)}`;
 };

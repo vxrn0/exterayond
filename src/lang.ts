@@ -7955,6 +7955,25 @@ const lang = {
   'Exterayond.Security.SensitiveRequest.Title': 'Confirm Sensitive Action',
   'Exterayond.Security.SensitiveRequest.Desc': 'A request asked to perform "%1$s" (%2$s). Only confirm if you trust this action.',
 
+  'Exterayond.PillStack.GoldName': 'Gold',
+  'Exterayond.PillStack.TargetCurrencies': 'Target Currencies',
+  'Exterayond.PillStack.Target.Usd': 'USD Target',
+  'Exterayond.PillStack.Target.Eur': 'EUR Target',
+  'Exterayond.PillStack.Target.Btc': 'BTC Target',
+  'Exterayond.PillStack.Target.Eth': 'ETH Target',
+  'Exterayond.PillStack.Target.Gram': 'GRAM Target',
+  'Exterayond.PillStack.Target.Gold': 'Gold Target',
+  'Exterayond.PillStack.Currency.USD': 'USD ($)',
+  'Exterayond.PillStack.Currency.EUR': 'EUR (€)',
+  'Exterayond.PillStack.Currency.GBP': 'GBP (£)',
+  'Exterayond.PillStack.Currency.RUB': 'RUB (₽)',
+  'Exterayond.PillStack.Currency.KZT': 'KZT (₸)',
+  'Exterayond.PillStack.Currency.UAH': 'UAH (₴)',
+  'Exterayond.PillStack.Currency.TRY': 'TRY (₺)',
+  'Exterayond.PillStack.Currency.JPY': 'JPY (¥)',
+  'Exterayond.PillStack.Currency.CNY': 'CNY (¥)',
+  'Exterayond.PillStack.Currency.CHF': 'CHF',
+
   'Apply': 'Apply'
 };
 

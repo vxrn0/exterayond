@@ -42,7 +42,7 @@ export const PILL_IDS = {
 export const PILL_DEFAULT_ACTIVE = '5,6';
 
 /** The pills a web registration can really render today. */
-export type WebPillKind = 'cache' | 'ghost' | 'lastSeen' | 'dcPing' | 'weather' | 'usd' | 'eur' | 'btc' | 'eth' | 'gram';
+export type WebPillKind = 'cache' | 'ghost' | 'lastSeen' | 'dcPing' | 'weather' | 'usd' | 'eur' | 'btc' | 'eth' | 'gram' | 'gold';
 
 export type WebPillRegistration = {
   id: number,
@@ -71,7 +71,8 @@ export const WEB_PILL_REGISTRY: readonly WebPillRegistration[] = [
   {id: PILL_IDS.EUR, kind: 'eur', nameKey: 'Exterayond.PillStack.EurName'},
   {id: PILL_IDS.BTC, kind: 'btc', nameKey: 'Exterayond.PillStack.BtcName'},
   {id: PILL_IDS.ETH, kind: 'eth', nameKey: 'Exterayond.PillStack.EthName'},
-  {id: PILL_IDS.GRAM, kind: 'gram', nameKey: 'Exterayond.PillStack.GramName'}
+  {id: PILL_IDS.GRAM, kind: 'gram', nameKey: 'Exterayond.PillStack.GramName'},
+  {id: PILL_IDS.GOLD, kind: 'gold', nameKey: 'Exterayond.PillStack.GoldName'}
 ];
 
 export const getRegisteredPill = (id: number): WebPillRegistration | undefined =>
@@ -158,6 +159,38 @@ export const setPillActive = (id: number, active: boolean) => {
   const nextHidden = layout.hidden.filter((known) => known !== id);
   (active ? nextActive : nextHidden).push(id);
   persistPillLayout(nextActive, nextHidden);
+};
+
+/** Moves a registered active pill one slot up or down while preserving dormant unregistered IDs. */
+export const movePill = (id: number, direction: 'up' | 'down') => {
+  const layout = resolvePillLayout();
+  const active = [...layout.active];
+  const displayed = active
+    .map((pillId, fullIndex) => ({pillId, fullIndex}))
+    .filter(({pillId}) => isRegisteredPill(pillId));
+  const entryIndex = displayed.findIndex(({pillId}) => pillId === id);
+  const targetIndex = direction === 'up' ? entryIndex - 1 : entryIndex + 1;
+  if(entryIndex < 0 || targetIndex < 0 || targetIndex >= displayed.length) return;
+
+  const fromFull = displayed[entryIndex].fullIndex;
+  const toFull = displayed[targetIndex].fullIndex;
+  active.splice(fromFull, 1);
+  active.splice(toFull, 0, id);
+  persistPillLayout(active, layout.hidden);
+};
+
+/** Reorders an active pill onto the slot of another active pill while preserving dormant IDs. */
+export const reorderActivePill = (fromId: number, toId: number) => {
+  if(fromId === toId) return;
+  const layout = resolvePillLayout();
+  const active = [...layout.active];
+  const fromIdx = active.indexOf(fromId);
+  const toIdx = active.indexOf(toId);
+  if(fromIdx < 0 || toIdx < 0) return;
+
+  active.splice(fromIdx, 1);
+  active.splice(toIdx, 0, fromId);
+  persistPillLayout(active, layout.hidden);
 };
 
 /** Android `PillStackConfig.resetLayout`: the default active list, nothing hidden. */

@@ -309,7 +309,7 @@ const weatherPillRenderer: PillRendererFn = (button, valueEl, nameKey) => {
 };
 
 /** Currency / Crypto rate pill factory (PILLS-11): opt-in live or static fallback. */
-const makeCurrencyPillRenderer = (currency: 'usd' | 'eur' | 'btc' | 'eth' | 'gram'): PillRendererFn => (button, valueEl, nameKey) => {
+const makeCurrencyPillRenderer = (currency: 'usd' | 'eur' | 'btc' | 'eth' | 'gram' | 'gold'): PillRendererFn => (button, valueEl, nameKey) => {
   let disposed = false;
   let inflight = false;
   let timer: ReturnType<typeof setInterval> | undefined = undefined;
@@ -354,7 +354,8 @@ const PILL_RENDERERS: Record<WebPillKind, PillRendererFn> = {
   eur: makeCurrencyPillRenderer('eur'),
   btc: makeCurrencyPillRenderer('btc'),
   eth: makeCurrencyPillRenderer('eth'),
-  gram: makeCurrencyPillRenderer('gram')
+  gram: makeCurrencyPillRenderer('gram'),
+  gold: makeCurrencyPillRenderer('gold')
 };
 
 const createPillIcon = (kind: WebPillKind): HTMLElement => {
@@ -378,6 +379,8 @@ const createPillIcon = (kind: WebPillKind): HTMLElement => {
       return Icon('ton', 'oe-pill-icon');
     case 'gram':
       return Icon('gram', 'oe-pill-icon');
+    case 'gold':
+      return Icon('star_filled', 'oe-pill-icon');
     default:
       return Icon('data_filled', 'oe-pill-icon');
   }
@@ -531,7 +534,13 @@ export const attachPillStackStrip = (
       key === 'OEPillHiddenPills' ||
       key === 'OEPillWeatherCity' ||
       key === 'OEPillWeatherUnit' ||
-      key === 'OEPillExternalDataEnabled'
+      key === 'OEPillExternalDataEnabled' ||
+      key === 'OEPillUsdTargetCurrency' ||
+      key === 'OEPillEurTargetCurrency' ||
+      key === 'OEPillBtcTargetCurrency' ||
+      key === 'OEPillEthTargetCurrency' ||
+      key === 'OEPillGramTargetCurrency' ||
+      key === 'OEPillGoldTargetCurrency'
     ) {
       if(rebuildQueued) return;
       rebuildQueued = true;
