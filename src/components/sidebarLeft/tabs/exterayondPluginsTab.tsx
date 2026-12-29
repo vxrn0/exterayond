@@ -14,6 +14,7 @@ import noop from '@helpers/noop';
 import {
   ENGINE_JS,
   ENGINE_PYTHON,
+  extractPluginArchive,
   pluginsManager,
   PluginRecord
 } from '@plugins/manager';
@@ -498,7 +499,17 @@ const ExterayondPlugins = () => {
       for(const file of Array.from(input.files ?? [])) {
         const reader = new FileReader();
         reader.onload = () => {
-          const result = pluginsManager.install(file.name, String(reader.result ?? ''));
+          const buffer = reader.result as ArrayBuffer | null;
+          if(!buffer) {
+            toastNew({langPackKey: 'Exterayond.Plugins.InstallFailed', langPackArguments: ['empty file']});
+            return;
+          }
+          const extracted = extractPluginArchive(file.name, new Uint8Array(buffer));
+          if(!extracted.ok) {
+            toastNew({langPackKey: 'Exterayond.Plugins.InstallFailed', langPackArguments: [extracted.error ?? '']});
+            return;
+          }
+          const result = pluginsManager.install(extracted.fileName!, extracted.source!);
           if(!result.ok) {
             toastNew({langPackKey: 'Exterayond.Plugins.InstallFailed', langPackArguments: [result.error ?? '']});
             return;
@@ -508,7 +519,7 @@ const ExterayondPlugins = () => {
           reloadPlugin(result.record!);
           bumpRecordsVersion();
         };
-        reader.readAsText(file);
+        reader.readAsArrayBuffer(file);
       }
     };
 

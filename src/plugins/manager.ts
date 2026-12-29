@@ -12,6 +12,7 @@ import {
   resetDenialLog,
   trustLevel
 } from './permissions';
+import {strFromU8, unzipSync} from 'fflate';
 import {logger} from '@lib/logger';
 
 const log = logger('plugins');
@@ -231,3 +232,109 @@ export const pluginsManager = {
 /** The permission set shown at install time: what the plugin declares, cleaned. */
 export const declaredPermissionsOf = (record: PluginRecord): string[] =>
   record.permissions_declared ? record.permissions : [PERMISSION_UI];
+
+const MAX_ARCHIVE_ENTRIES = 256;
+const MAX_ARCHIVE_UNCOMPRESSED_BYTES = 10 * 1024 * 1024;
+const PREFERRED_JS_ENTRIES = ['index.js', 'main.js', 'plugin.js'];
+
+const isZipBytes = (bytes: Uint8Array): boolean =>
+  bytes.length >= 4 &&
+  bytes[0] === 0x50 &&
+  bytes[1] === 0x4b &&
+  (bytes[2] === 0x03 || bytes[2] === 0x05 || bytes[2] === 0x07) &&
+  (bytes[3] === 0x04 || bytes[3] === 0x06 || bytes[3] === 0x08);
+
+const synthesizeManifestHeader = (manifest: Record<string, unknown>): string => {
+  const lines: string[] = [];
+  const mapping: ReadonlyArray<readonly [string, string]> = [
+    ['id', '__id__'],
+    ['name', '__name__'],
+    ['version', '__version__'],
+    ['author', '__author__'],
+    ['description', '__description__']
+  ];
+  for(const [jsonKey, dunderKey] of mapping) {
+    if(typeof manifest[jsonKey] === 'string' && manifest[jsonKey]) {
+      lines.push(`${dunderKey} = ${JSON.stringify(manifest[jsonKey])}`);
+    }
+  }
+  if(Array.isArray(manifest.permissions)) {
+    const perms = manifest.permissions.filter((p): p is string => typeof p === 'string');
+    if(perms.length) lines.push(`__permissions__ = ${JSON.stringify(perms)}`);
+  }
+  return lines.length ? `${lines.join('\n')}\n` : '';
+};
+
+/**
+ * Extracts a plugin source from a plain text file or a `.elyx` / `.eaf` / `.zip`
+ * archive using `fflate`. Archives containing only Python/DEX/native binaries
+ * with no JavaScript entry point are reported honestly as unsupported.
+ */
+export const extractPluginArchive = (
+  fileName: string,
+  bytes: Uint8Array
+): {ok: boolean, fileName?: string, source?: string, error?: string} => {
+  if(!isZipBytes(bytes)) {
+    return {ok: true, fileName, source: strFromU8(bytes)};
+  }
+
+  let entries: Record<string, Uint8Array>;
+  try {
+    entries = unzipSync(bytes);
+  } catch(e) {
+    return {ok: false, error: 'Failed to unpack plugin archive'};
+  }
+
+  const names = Object.keys(entries).filter((name) => !name.endsWith('/') && !name.startsWith('__MACOSX/'));
+  if(names.length > MAX_ARCHIVE_ENTRIES) {
+    return {ok: false, error: 'Archive contains too many files'};
+  }
+
+  let totalBytes = 0;
+  for(const name of names) {
+    totalBytes += entries[name].byteLength;
+    if(totalBytes > MAX_ARCHIVE_UNCOMPRESSED_BYTES) {
+      return {ok: false, error: 'Archive exceeds 10 MB uncompressed limit'};
+    }
+  }
+
+  const jsNames = names.filter((name) => name.toLowerCase().endsWith('.js'));
+  if(jsNames.length) {
+    let chosen = jsNames[0];
+    for(const preferred of PREFERRED_JS_ENTRIES) {
+      const exact = jsNames.find((name) => name.toLowerCase().split('/').pop() === preferred);
+      if(exact) {
+        chosen = exact;
+        break;
+      }
+    }
+
+    let source = strFromU8(entries[chosen]);
+    const manifestName = names.find((name) => name.toLowerCase().split('/').pop() === 'manifest.json');
+    if(manifestName && !/^__id__\s*=/m.test(source)) {
+      try {
+        const parsed = JSON.parse(strFromU8(entries[manifestName]));
+        if(parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          source = synthesizeManifestHeader(parsed as Record<string, unknown>) + source;
+        }
+      } catch(e) {
+        // Ignore malformed manifest.json and let readPluginMetadata validate the JS file.
+      }
+    }
+
+    return {ok: true, fileName: chosen.split('/').pop() || chosen, source};
+  }
+
+  const hasAndroidOnlyPayload = names.some((name) => {
+    const lower = name.toLowerCase();
+    return lower.endsWith('.py') || lower.endsWith('.plugin') || lower.endsWith('.dex') || lower.endsWith('.so');
+  });
+  if(hasAndroidOnlyPayload) {
+    return {
+      ok: false,
+      error: 'Archive contains only Android Python/DEX payload with no JavaScript entry point (unsupported in browser).'
+    };
+  }
+
+  return {ok: false, error: 'Archive contains no supported plugin entry point.'};
+};
