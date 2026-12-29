@@ -1,4 +1,4 @@
-import {createSignal, onCleanup} from 'solid-js';
+import {createSignal, onCleanup, Show} from 'solid-js';
 import Row from '@components/rowTsx';
 import Section from '@components/section';
 import RangeSettingSelector from '@components/rangeSettingSelector';
@@ -27,7 +27,7 @@ import {
   setAllMd3Styles,
   useExterayondSettings
 } from '@stores/exterayondSettings';
-import {applyCurrentPalette} from '@stores/exterayondThemePalette';
+import {applyCurrentPalette, getCurrentMonetPreview, getEffectiveColorEngine} from '@stores/exterayondThemePalette';
 
 /**
  * The Appearance category of the exteraless Preferences hub. Every control is
@@ -269,35 +269,131 @@ const ExterayondAppearance = () => {
     return '' + value;
   };
 
+  const colorEngineIndex = () => {
+    const mode = getEffectiveColorEngine(
+      exterayondSettings.OEAppearanceThemePalette,
+      exterayondSettings.OEAppearancePaletteMode
+    );
+    return mode === 'monet' ? 2 : mode === 'material-dark' ? 1 : 0;
+  };
+
+  const setColorEngine = (next: number) => {
+    const pendingHex = pendingAccentApi?.getPendingHex();
+    if(next === 0) {
+      setExterayondSetting('OEAppearanceThemePalette', false);
+      setExterayondSetting('OEAppearancePaletteMode', 0);
+    } else if(next === 1) {
+      setExterayondSetting('OEAppearancePaletteMode', 0);
+      setExterayondSetting('OEAppearanceThemePalette', true);
+    } else {
+      setExterayondSetting('OEAppearanceThemePalette', true);
+      setExterayondSetting('OEAppearancePaletteMode', 1);
+    }
+    if(pendingHex && next > 0) {
+      applyCurrentPalette(pendingHex);
+      pendingAccentApi?.commit();
+    }
+  };
+
+  const [themeVersion, bumpThemeVersion] = createSignal(0);
+  subscribeOn(rootScope)('theme_changed', () => bumpThemeVersion((v) => v + 1));
+
+  const previewInfo = () => {
+    themeVersion();
+    exterayondSettings.OEAppearanceThemePalette;
+    exterayondSettings.OEAppearancePaletteMode;
+    exterayondSettings.OEAppearanceMonetStyle;
+    exterayondSettings.OEAppearanceColorSeedSource;
+    exterayondSettings.OEAppearanceCustomSeedHex;
+    return getCurrentMonetPreview();
+  };
+
   return (
     <>
-      <Section name="Exterayond.ThemePalette" caption="Exterayond.ThemePalette.Info">
-        <Row>
-          <Row.CheckboxFieldToggle>
-            <CheckboxFieldTsx
-              toggle
-              checked={exterayondSettings.OEAppearanceThemePalette}
-              onChange={(value) => {
-                const pendingHex = pendingAccentApi?.getPendingHex();
-                setExterayondSetting('OEAppearanceThemePalette', value);
-                if(pendingHex) {
-                  applyCurrentPalette(pendingHex);
-                  pendingAccentApi?.commit();
-                }
-              }}
-            />
-          </Row.CheckboxFieldToggle>
-          <Row.Title>{i18n('Exterayond.ThemePalette')}</Row.Title>
-        </Row>
+      <Section name="Exterayond.ColorEngine" caption="Exterayond.ColorEngine.Info">
         <ExterayondSelectRow
-          title="Exterayond.PaletteMode"
-          value={exterayondSettings.OEAppearancePaletteMode}
+          title="Exterayond.ColorEngine"
+          value={colorEngineIndex()}
           options={[
-            {value: 0, label: 'Exterayond.PaletteMode.Classic'},
-            {value: 1, label: 'Exterayond.PaletteMode.Monet'}
+            {value: 0, label: 'Exterayond.ColorEngine.Stock'},
+            {value: 1, label: 'Exterayond.ColorEngine.MaterialDark'},
+            {value: 2, label: 'Exterayond.ColorEngine.Monet'}
           ]}
-          onChange={(value) => setExterayondSetting('OEAppearancePaletteMode', value)}
+          onChange={setColorEngine}
         />
+        <Show when={colorEngineIndex() === 2}>
+          <ExterayondSelectRow
+            title="Exterayond.ColorEngine.Style"
+            value={exterayondSettings.OEAppearanceMonetStyle}
+            options={[
+              {value: 0, label: 'Exterayond.ColorEngine.Style.Telemone'},
+              {value: 1, label: 'Exterayond.ColorEngine.Style.Classic'}
+            ]}
+            onChange={(value) => setExterayondSetting('OEAppearanceMonetStyle', value)}
+          />
+          <ExterayondSelectRow
+            title="Exterayond.ColorEngine.SeedSource"
+            value={exterayondSettings.OEAppearanceColorSeedSource}
+            options={[
+              {value: 0, label: 'Exterayond.ColorEngine.Seed.Accent'},
+              {value: 1, label: 'Exterayond.ColorEngine.Seed.Wallpaper'},
+              {value: 2, label: 'Exterayond.ColorEngine.Seed.Custom'}
+            ]}
+            onChange={(value) => setExterayondSetting('OEAppearanceColorSeedSource', value)}
+          />
+          <Show when={exterayondSettings.OEAppearanceColorSeedSource === 2}>
+            <div class="oe-custom-seed-row">
+              <span>{i18n('Exterayond.ColorEngine.CustomSeed')}</span>
+              <span class="oe-custom-seed-controls">
+                <span class="oe-custom-seed-hex" dir="ltr">
+                  {exterayondSettings.OEAppearanceCustomSeedHex || previewInfo().seedHex}
+                </span>
+                <input
+                  type="color"
+                  class="exteraless-ayu-color-input"
+                  value={exterayondSettings.OEAppearanceCustomSeedHex || previewInfo().seedHex}
+                  onInput={(e) => setExterayondSetting('OEAppearanceCustomSeedHex', e.currentTarget.value)}
+                />
+              </span>
+            </div>
+          </Show>
+        </Show>
+        <Show when={colorEngineIndex() > 0}>
+          <div class="oe-palette-preview-strip">
+            <span class="oe-palette-swatch">
+              <span class="oe-palette-swatch-dot" style={{'background-color': previewInfo().palette.surfaceContainerLowest}} />
+              {i18n('Exterayond.ColorEngine.Swatch.Surface')}
+            </span>
+            <span class="oe-palette-swatch">
+              <span class="oe-palette-swatch-dot" style={{'background-color': previewInfo().palette.surfaceContainerHigh}} />
+              {i18n('Exterayond.ColorEngine.Swatch.Container')}
+            </span>
+            <span class="oe-palette-swatch">
+              <span class="oe-palette-swatch-dot" style={{'background-color': previewInfo().palette.primary}} />
+              {i18n('Exterayond.ColorEngine.Swatch.Primary')}
+            </span>
+            <span class="oe-palette-swatch">
+              <span class="oe-palette-swatch-dot" style={{'background-color': previewInfo().palette.outBubbleBg}} />
+              {i18n('Exterayond.ColorEngine.Swatch.Bubble')}
+            </span>
+            <span class="oe-palette-swatch">
+              <span class="oe-palette-swatch-dot" style={{'background-color': previewInfo().palette.link}} />
+              {i18n('Exterayond.ColorEngine.Swatch.Link')}
+            </span>
+            <span class="oe-palette-contrast-badge" dir="ltr">
+              {previewInfo().linkContrast >= 7 ? 'AAA' : 'AA'} {previewInfo().linkContrast.toFixed(1)}:1
+            </span>
+          </div>
+          <Row clickable={() => {
+            setExterayondSetting('OEAppearanceThemePalette', false);
+            setExterayondSetting('OEAppearancePaletteMode', 0);
+            setExterayondSetting('OEAppearanceColorSeedSource', 0);
+            setExterayondSetting('OEAppearanceCustomSeedHex', '');
+            applyCurrentPalette();
+          }}>
+            <Row.Title>{i18n('Exterayond.ColorEngine.Reset')}</Row.Title>
+          </Row>
+        </Show>
       </Section>
       <AccentColorSection registerPendingAccent={(api) => { pendingAccentApi = api; }} />
       <Section name="Exterayond.Md3" caption="Exterayond.Md3.Info">

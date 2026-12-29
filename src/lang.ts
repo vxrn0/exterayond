@@ -7983,6 +7983,26 @@ const lang = {
   'Exterayond.InlineDigitGrouping': 'Inline Digit Grouping',
   'Exterayond.InlineDigitGrouping.Info': 'Separate thousands with spaces in inline results',
 
+  'Exterayond.ColorEngine': 'Color Engine',
+  'Exterayond.ColorEngine.Info': 'Choose Stock Web K, Material Dark surfaces, or perceptual OKLCH Material You (Monet) theming.',
+  'Exterayond.ColorEngine.Stock': 'Stock',
+  'Exterayond.ColorEngine.MaterialDark': 'Material Dark',
+  'Exterayond.ColorEngine.Monet': 'Material You (Monet)',
+  'Exterayond.ColorEngine.Style': 'Palette Style',
+  'Exterayond.ColorEngine.Style.Telemone': 'Telemone (Vivid)',
+  'Exterayond.ColorEngine.Style.Classic': 'Classic (Neutral)',
+  'Exterayond.ColorEngine.SeedSource': 'Seed Color Source',
+  'Exterayond.ColorEngine.Seed.Accent': 'Accent Color',
+  'Exterayond.ColorEngine.Seed.Wallpaper': 'Chat Wallpaper',
+  'Exterayond.ColorEngine.Seed.Custom': 'Custom Color',
+  'Exterayond.ColorEngine.CustomSeed': 'Custom Seed Color',
+  'Exterayond.ColorEngine.Swatch.Surface': 'Surface',
+  'Exterayond.ColorEngine.Swatch.Container': 'Container',
+  'Exterayond.ColorEngine.Swatch.Primary': 'Primary',
+  'Exterayond.ColorEngine.Swatch.Bubble': 'Bubble',
+  'Exterayond.ColorEngine.Swatch.Link': 'Link',
+  'Exterayond.ColorEngine.Reset': 'Reset Color Engine to Stock',
+
   'Apply': 'Apply'
 };
 

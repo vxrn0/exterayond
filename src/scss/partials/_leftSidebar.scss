@@ -2126,4 +2126,97 @@ html.oe-hide-new-chat-button #new-menu {
   }
 }
 
+.oe-custom-seed-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  padding-inline: 1rem;
+  padding-block: .5rem;
+}
 
+.oe-custom-seed-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+}
+
+.oe-custom-seed-hex {
+  font-family: var(--font-monospace);
+  font-size: .8125rem;
+  color: var(--secondary-text-color);
+}
+
+.oe-palette-preview-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+  padding-inline: 1rem;
+  padding-block: .5rem .75rem;
+}
+
+.oe-palette-swatch {
+  display: inline-flex;
+  align-items: center;
+  gap: .375rem;
+  font-size: .75rem;
+  color: var(--secondary-text-color);
+}
+
+.oe-palette-swatch-dot {
+  width: 1rem;
+  height: 1rem;
+  border-radius: 50%;
+  border: 1px solid var(--border-color);
+  flex-shrink: 0;
+}
+
+.oe-palette-contrast-badge {
+  margin-inline-start: auto;
+  font-size: .75rem;
+  font-weight: 500;
+  padding-inline: .5rem;
+  padding-block: .125rem;
+  border-radius: 999px;
+  background-color: var(--light-filled-primary-color);
+  color: var(--primary-color);
+}
+
+// * `THEME-01`: Material You (Monet) token mappings, strictly gated to `:root.oe-monet-active`
+:root.oe-monet-active {
+  .menu-horizontal-div-item.active {
+    color: var(--oe-m3-on-secondary-container);
+  }
+
+  .menu-horizontal-div-item.active::after,
+  .dialog-subtitle-badge.is-visible:not(.is-muted) {
+    background-color: var(--oe-m3-primary);
+    color: var(--oe-m3-on-primary);
+  }
+
+  .btn-circle.btn-corner,
+  .btn-primary.btn-color-primary {
+    background-color: var(--oe-m3-primary);
+    color: var(--oe-m3-on-primary);
+  }
+
+  .sidebar-left-section {
+    border-color: var(--oe-m3-outline-variant);
+  }
+
+  .chatlist-chat.active {
+    background-color: var(--oe-m3-secondary-container);
+    color: var(--oe-m3-on-secondary-container);
+  }
+
+  .oe-pill-stack .oe-pill.is-active {
+    background-color: var(--oe-m3-primary-container);
+    color: var(--oe-m3-on-primary-container);
+  }
+
+  .checkbox-field-toggle input:checked ~ .checkbox-box {
+    background-color: var(--oe-m3-primary);
+    border-color: var(--oe-m3-primary);
+  }
+}
