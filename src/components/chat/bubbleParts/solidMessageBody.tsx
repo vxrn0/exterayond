@@ -16,6 +16,7 @@ import {flattenRichMessageContent, richMessageToPage} from '@lib/richMessage';
 import {WrapRichTextOptions} from '@lib/richTextProcessor/wrapRichText';
 import wrapTextWithEntities from '@lib/richTextProcessor/wrapTextWithEntities';
 import rootScope from '@lib/rootScope';
+import {bindManagersToSession} from '@lib/accounts/bindManagersToAccount';
 import SolidJSHotReloadGuardProvider from '@lib/solidjs/hotReloadGuardProvider';
 import {getMessageTranslationSourceToken, processMessageForTranslation} from '@stores/peerLanguage';
 import {exterayondSettings} from '@stores/exterayondSettings';
@@ -220,6 +221,7 @@ function SolidMessageBody(props: {
     const generation = requestGeneration;
 
     void (async() => {
+      const managers = bindManagersToSession(rootScope.managers);
       try {
         if(summarizing && exterayondSettings.OEAiEnabled && exterayondSettings.OEAiReplaceSummary) {
           const controller = new AbortController();
@@ -247,18 +249,18 @@ function SolidMessageBody(props: {
 
         const translateRich = !!snapshot.richMessage && !summarizing;
         const acknowledged = await (summarizing ?
-          modifyAckedPromise(rootScope.managers.acknowledged.appTranslationsManager.summarizeText({
+          modifyAckedPromise(managers.acknowledged.appTranslationsManager.summarizeText({
             peerId: snapshot.message.peerId,
             mid: snapshot.message.mid,
             lang: translation.enabled() ? language : undefined
           })) :
           translateRich ?
-            modifyAckedPromise(rootScope.managers.acknowledged.appTranslationsManager.translateRichMessage({
+            modifyAckedPromise(managers.acknowledged.appTranslationsManager.translateRichMessage({
               peerId: snapshot.message.peerId,
               mid: snapshot.message.mid,
               lang: language as TranslatableLanguageISO
             })) :
-            modifyAckedPromise(rootScope.managers.acknowledged.appTranslationsManager.translateText({
+            modifyAckedPromise(managers.acknowledged.appTranslationsManager.translateText({
               peerId: snapshot.message.peerId,
               mid: snapshot.message.mid,
               lang: language as TranslatableLanguageISO
