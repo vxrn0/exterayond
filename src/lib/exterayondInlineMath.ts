@@ -61,12 +61,24 @@ const FUNCTIONS: Record<string, {min: number; max: number; apply: (args: number[
   tan: {min: 1, max: 1, apply: (a) => Math.tan(a[0])}
 };
 
+const applyDigitGrouping = (formatted: string): string => {
+  if(formatted.includes('e') || formatted.includes('E')) return formatted;
+  const neg = formatted.startsWith('-');
+  const body = neg ? formatted.slice(1) : formatted;
+  const dotIdx = body.indexOf('.');
+  const intPart = dotIdx >= 0 ? body.slice(0, dotIdx) : body;
+  const fracPart = dotIdx >= 0 ? body.slice(dotIdx) : '';
+  const grouped = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+  return `${neg ? '-' : ''}${grouped}${fracPart}`;
+};
+
 /** Formats finite numeric results cleanly without floating-point representation noise. */
-export function formatMathResult(value: number): string | null {
+export function formatMathResult(value: number, digitGrouping = false): string | null {
   if(!Number.isFinite(value)) return null;
   const normalized = Object.is(value, -0) || Math.abs(value) < 1e-12 ? 0 : Number(value.toPrecision(12));
   if(!Number.isFinite(normalized)) return null;
-  return String(normalized);
+  const raw = String(normalized);
+  return digitGrouping ? applyDigitGrouping(raw) : raw;
 }
 
 /** Rejects common calendar date patterns like `2026-12-12`, `12/05/26`, `12.05.2026`. */
@@ -330,14 +342,14 @@ class MathParser {
  * Evaluates a single arithmetic expression without `eval()`. Returns `null` on
  * syntax errors, non-finite results, or inputs exceeding `MAX_EXPRESSION_LENGTH`.
  */
-export function evaluateMathExpression(input: string): MathEvalResult | null {
+export function evaluateMathExpression(input: string, digitGrouping = false): MathEvalResult | null {
   const trimmed = input.trim();
   if(!trimmed || trimmed.length > MAX_EXPRESSION_LENGTH) return null;
 
   const parsed = new MathParser(trimmed).parse();
   if(!parsed) return null;
 
-  const formatted = formatMathResult(parsed.value);
+  const formatted = formatMathResult(parsed.value, digitGrouping);
   if(formatted === null) return null;
 
   return {
@@ -399,11 +411,242 @@ export function getInlineCurrencySuggestion(text: string, caret: number = text.l
   };
 }
 
+type UnitCategory = 'length' | 'mass' | 'temp' | 'volume' | 'speed' | 'data';
+
+const LINEAR_UNITS: Record<string, {cat: Exclude<UnitCategory, 'temp'>, factor: number, label: string}> = {
+  mm: {cat: 'length', factor: 0.001, label: 'mm'},
+  cm: {cat: 'length', factor: 0.01, label: 'cm'},
+  m: {cat: 'length', factor: 1, label: 'm'},
+  km: {cat: 'length', factor: 1000, label: 'km'},
+  in: {cat: 'length', factor: 0.0254, label: 'in'},
+  ft: {cat: 'length', factor: 0.3048, label: 'ft'},
+  yd: {cat: 'length', factor: 0.9144, label: 'yd'},
+  mi: {cat: 'length', factor: 1609.344, label: 'mi'},
+  mg: {cat: 'mass', factor: 0.000001, label: 'mg'},
+  g: {cat: 'mass', factor: 0.001, label: 'g'},
+  kg: {cat: 'mass', factor: 1, label: 'kg'},
+  oz: {cat: 'mass', factor: 0.028349523125, label: 'oz'},
+  lb: {cat: 'mass', factor: 0.45359237, label: 'lb'},
+  lbs: {cat: 'mass', factor: 0.45359237, label: 'lb'},
+  ml: {cat: 'volume', factor: 0.001, label: 'ml'},
+  l: {cat: 'volume', factor: 1, label: 'L'},
+  gal: {cat: 'volume', factor: 3.785411784, label: 'gal'},
+  ms: {cat: 'speed', factor: 1, label: 'm/s'},
+  'm/s': {cat: 'speed', factor: 1, label: 'm/s'},
+  kmh: {cat: 'speed', factor: 1 / 3.6, label: 'km/h'},
+  'km/h': {cat: 'speed', factor: 1 / 3.6, label: 'km/h'},
+  mph: {cat: 'speed', factor: 0.44704, label: 'mph'},
+  b: {cat: 'data', factor: 1, label: 'B'},
+  kb: {cat: 'data', factor: 1024, label: 'KB'},
+  mb: {cat: 'data', factor: 1024 ** 2, label: 'MB'},
+  gb: {cat: 'data', factor: 1024 ** 3, label: 'GB'},
+  tb: {cat: 'data', factor: 1024 ** 4, label: 'TB'}
+};
+
+const TEMP_LABELS: Record<string, string> = {c: '°C', f: '°F', k: 'K'};
+
+const convertTemp = (value: number, from: string, to: string): number => {
+  const c = from === 'c' ? value : from === 'f' ? (value - 32) * (5 / 9) : value - 273.15;
+  return to === 'c' ? c : to === 'f' ? c * (9 / 5) + 32 : c + 273.15;
+};
+
+const UNIT_EXPR_RE = /(-?\d+(?:[.,]\d+)?)\s*°?([a-zA-Z/]{1,4})\s+(?:to|in|->|→)\s+°?([a-zA-Z/]{1,4})$/i;
+
+/**
+ * Evaluates inline unit conversions like `10 km to mi=`, `100 f to c=`, `5 gb in mb=`.
+ */
+export function getInlineUnitSuggestion(
+  text: string,
+  caret: number = text.length,
+  digitGrouping = false
+): InlineMathSuggestion | null {
+  const clampedCaret = Math.max(0, Math.min(caret, text.length));
+  let equalsIdx = clampedCaret - 1;
+  while(equalsIdx >= 0 && (text[equalsIdx] === ' ' || text[equalsIdx] === '\t')) {
+    equalsIdx--;
+  }
+  if(equalsIdx < 0 || text[equalsIdx] !== '=') return null;
+
+  const lineStart = text.lastIndexOf('\n', equalsIdx) + 1;
+  const line = text.slice(lineStart, equalsIdx).trimEnd();
+  const match = line.match(UNIT_EXPR_RE);
+  if(!match) return null;
+
+  const amount = Number(match[1].replace(',', '.'));
+  const fromKey = match[2].toLowerCase();
+  const toKey = match[3].toLowerCase();
+  if(!Number.isFinite(amount) || fromKey === toKey) return null;
+
+  let result: number | null = null;
+  let label = '';
+  if(fromKey in TEMP_LABELS && toKey in TEMP_LABELS) {
+    result = convertTemp(amount, fromKey, toKey);
+    label = TEMP_LABELS[toKey];
+  } else {
+    const fromDef = LINEAR_UNITS[fromKey];
+    const toDef = LINEAR_UNITS[toKey];
+    if(!fromDef || !toDef || fromDef.cat !== toDef.cat) return null;
+    result = (amount * fromDef.factor) / toDef.factor;
+    label = toDef.label;
+  }
+
+  const formattedNum = formatMathResult(result, digitGrouping);
+  if(formattedNum === null) return null;
+  const formatted = `${formattedNum} ${label}`;
+  const hasTrailingSpace = equalsIdx < clampedCaret - 1;
+  return {
+    caret: clampedCaret,
+    insertText: hasTrailingSpace ? formatted : ` ${formatted}`,
+    value: formatted
+  };
+}
+
+const TIME_ZONE_ALIASES: Record<string, string> = {
+  utc: 'UTC',
+  gmt: 'UTC',
+  est: 'America/New_York',
+  edt: 'America/New_York',
+  cst: 'America/Chicago',
+  mst: 'America/Denver',
+  pst: 'America/Los_Angeles',
+  pdt: 'America/Los_Angeles',
+  cet: 'Europe/Berlin',
+  cest: 'Europe/Berlin',
+  msk: 'Europe/Moscow',
+  ist: 'Asia/Kolkata',
+  jst: 'Asia/Tokyo',
+  kst: 'Asia/Seoul',
+  aest: 'Australia/Sydney',
+  london: 'Europe/London',
+  'new york': 'America/New_York',
+  nyc: 'America/New_York',
+  la: 'America/Los_Angeles',
+  'los angeles': 'America/Los_Angeles',
+  chicago: 'America/Chicago',
+  toronto: 'America/Toronto',
+  berlin: 'Europe/Berlin',
+  paris: 'Europe/Paris',
+  madrid: 'Europe/Madrid',
+  rome: 'Europe/Rome',
+  warsaw: 'Europe/Warsaw',
+  kyiv: 'Europe/Kyiv',
+  moscow: 'Europe/Moscow',
+  istanbul: 'Europe/Istanbul',
+  dubai: 'Asia/Dubai',
+  almaty: 'Asia/Almaty',
+  astana: 'Asia/Almaty',
+  tashkent: 'Asia/Tashkent',
+  delhi: 'Asia/Kolkata',
+  mumbai: 'Asia/Kolkata',
+  bangkok: 'Asia/Bangkok',
+  singapore: 'Asia/Singapore',
+  beijing: 'Asia/Shanghai',
+  shanghai: 'Asia/Shanghai',
+  tokyo: 'Asia/Tokyo',
+  seoul: 'Asia/Seoul',
+  sydney: 'Australia/Sydney'
+};
+
+const formatTimeInZone = (date: Date, timeZone: string): string | null => {
+  try {
+    return new Intl.DateTimeFormat('en-GB', {
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+      timeZone
+    }).format(date);
+  } catch(e) {
+    return null;
+  }
+};
+
+const TZ_OFFSET_MINUTES_RE = /GMT([+-])(\d{1,2})(?::(\d{2}))?/;
+
+const getZoneOffsetMinutes = (date: Date, timeZone: string): number | null => {
+  try {
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone,
+      timeZoneName: 'shortOffset'
+    }).formatToParts(date);
+    const tzName = parts.find((p) => p.type === 'timeZoneName')?.value || '';
+    if(tzName === 'GMT' || tzName === 'UTC') return 0;
+    const m = tzName.match(TZ_OFFSET_MINUTES_RE);
+    if(!m) return null;
+    const sign = m[1] === '-' ? -1 : 1;
+    return sign * (Number(m[2]) * 60 + Number(m[3] || 0));
+  } catch(e) {
+    return null;
+  }
+};
+
+const TZ_QUERY_RE = /^(?:time\s+in\s+([a-zA-Z\s]+)|([a-zA-Z\s]+?)\s+time)$/i;
+const TZ_CONVERT_RE = /(\d{1,2}):(\d{2})\s+([a-zA-Z]+)\s+(?:to|in|->|→)\s+([a-zA-Z]+)$/i;
+
+/**
+ * Evaluates inline time-zone queries (`time in Tokyo=`, `London time=`, `14:00 UTC to EST=`).
+ */
+export function getInlineTimeZoneSuggestion(text: string, caret: number = text.length): InlineMathSuggestion | null {
+  const clampedCaret = Math.max(0, Math.min(caret, text.length));
+  let equalsIdx = clampedCaret - 1;
+  while(equalsIdx >= 0 && (text[equalsIdx] === ' ' || text[equalsIdx] === '\t')) {
+    equalsIdx--;
+  }
+  if(equalsIdx < 0 || text[equalsIdx] !== '=') return null;
+
+  const lineStart = text.lastIndexOf('\n', equalsIdx) + 1;
+  const line = text.slice(lineStart, equalsIdx).trim();
+  const hasTrailingSpace = equalsIdx < clampedCaret - 1;
+
+  const convertMatch = line.match(TZ_CONVERT_RE);
+  if(convertMatch) {
+    const hours = Number(convertMatch[1]);
+    const mins = Number(convertMatch[2]);
+    const fromAlias = convertMatch[3].toLowerCase();
+    const toAlias = convertMatch[4].toLowerCase();
+    const fromZone = TIME_ZONE_ALIASES[fromAlias];
+    const toZone = TIME_ZONE_ALIASES[toAlias];
+    if(!fromZone || !toZone || hours > 23 || mins > 59) return null;
+    const now = new Date();
+    const fromOff = getZoneOffsetMinutes(now, fromZone);
+    if(fromOff === null) return null;
+    const utcMs = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), hours, mins) - fromOff * 60000;
+    const formattedTime = formatTimeInZone(new Date(utcMs), toZone);
+    if(!formattedTime) return null;
+    const value = `${formattedTime} ${convertMatch[4].toUpperCase()}`;
+    return {
+      caret: clampedCaret,
+      insertText: hasTrailingSpace ? value : ` ${value}`,
+      value
+    };
+  }
+
+  const queryMatch = line.match(TZ_QUERY_RE);
+  if(queryMatch) {
+    const key = (queryMatch[1] || queryMatch[2] || '').trim().toLowerCase();
+    const zone = TIME_ZONE_ALIASES[key];
+    if(!zone) return null;
+    const formattedTime = formatTimeInZone(new Date(), zone);
+    if(!formattedTime) return null;
+    const value = `${formattedTime} (${key.toUpperCase()})`;
+    return {
+      caret: clampedCaret,
+      insertText: hasTrailingSpace ? value : ` ${value}`,
+      value
+    };
+  }
+
+  return null;
+}
+
 /**
  * Inspects composer text up to `caret` and returns an inline suggestion when the
  * text right before the caret ends with `=` preceded by a valid expression.
  */
-export function getInlineMathSuggestion(text: string, caret: number = text.length): InlineMathSuggestion | null {
+export function getInlineMathSuggestion(
+  text: string,
+  caret: number = text.length,
+  digitGrouping = false
+): InlineMathSuggestion | null {
   const clampedCaret = Math.max(0, Math.min(caret, text.length));
   let equalsIdx = clampedCaret - 1;
   while(equalsIdx >= 0 && (text[equalsIdx] === ' ' || text[equalsIdx] === '\t')) {
@@ -424,7 +667,7 @@ export function getInlineMathSuggestion(text: string, caret: number = text.lengt
     const candidate = line.slice(offset).trim();
     if(!candidate || looksLikeDate(candidate)) continue;
 
-    const evaluated = evaluateMathExpression(candidate);
+    const evaluated = evaluateMathExpression(candidate, digitGrouping);
     if(evaluated?.hasOperation) {
       const hasTrailingSpace = equalsIdx < clampedCaret - 1;
       return {

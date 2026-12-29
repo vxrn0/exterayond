@@ -648,9 +648,9 @@ export const OE_DEFAULTS = {
   OEHidePremiumEffectsEmojiAnimations: false,
   OEHidePremiumEffectsWallpapers: false,
   /**
-   * `LOOK-13`: section divider style (0 = stock cards, 1 = hairlines, 2 = hidden).
+   * `LOOK-13`: section divider style aligned to Android enum (0 = hidden, 1 = hairlines, 2 = segments/stock cards).
    */
-  OEAppearanceDividerStyle: 0,
+  OEAppearanceDividerStyle: 2,
   /**
    * `OTHER-04`: Local Premium UI preview only (never fakes server-side paid features).
    */
@@ -698,11 +698,24 @@ export const OE_DEFAULTS = {
   OEPillWeatherCity: '',
   OEPillWeatherUnit: 0,
   OEPillExternalDataEnabled: false,
+  OEPillGramTargetCurrency: 'USD',
+  OEPillBtcTargetCurrency: 'USD',
+  OEPillUsdTargetCurrency: 'EUR',
+  OEPillEthTargetCurrency: 'USD',
+  OEPillEurTargetCurrency: 'USD',
+  OEPillGoldTargetCurrency: 'USD',
+  /**
+   * Inline results master & sub-flags (split from legacy `inlineMathResult`).
+   */
+  OEChatsInlineResults: true,
   /**
    * Inline currency calculation (`CHAT-18`): evaluates `<amount> <FROM> to <TO>=`
    * using cached live rates (if opted in) or clearly marked static fallback rates.
    */
   OEChatsInlineCurrency: false,
+  OEChatsInlineUnitConversion: true,
+  OEChatsInlineTimeZones: true,
+  OEChatsInlineDigitGrouping: false,
   /**
    * Send locked Premium emoji as sticker fallback (`CHAT-07`).
    */
@@ -721,7 +734,7 @@ export const OE_DEFAULTS = {
    * `OEMapPreviewProvider`: 0 Telegram, 1 Yandex Static Maps, 2 Off.
    */
   OEMapPreviewProvider: 0,
-  OEMapFixCoordinateDrift: false
+  OEMapFixCoordinateDrift: true
 } as const;
 
 export type ExterayondSettingsKey = keyof typeof OE_DEFAULTS;
@@ -763,8 +776,8 @@ const NUMERIC_RANGES: {[K in NumericKey]: readonly [min: number, max: number]} =
   OEPlayerMiniShape: [0, 2],
   OEPlayerMiniProgress: [0, 3],
   OEPlayerMiniColors: [0, 1],
-  DoubleTapAction: [0, 12],
-  DoubleTapActionOut: [0, 12],
+  DoubleTapAction: [0, 13],
+  DoubleTapActionOut: [0, 13],
   /** The pill ids are 1..15 (`PillType`); -1 is Android's "none" sentinel. */
   OEPillLastActiveId: [-1, 15],
   /** Android `SharedConfig.bubbleRadius` (EtgBackup mainconfig KIND_INT 0..17). */
@@ -783,7 +796,7 @@ const NUMERIC_RANGES: {[K in NumericKey]: readonly [min: number, max: number]} =
   OEDesktopPipHeight: [400, 1200],
   /** Desktop / Web-exclusive (`DW-06`): Split View primary pane width ratio (%). */
   OEDesktopSplitViewRatio: [30, 70],
-  /** `LOOK-13`: section divider style (0 = stock, 1 = hairlines, 2 = hidden). */
+  /** `LOOK-13`: section divider style (0 = hidden, 1 = hairlines, 2 = segments/stock cards). */
   OEAppearanceDividerStyle: [0, 2],
   /** Seasonal canvas effects (`LOOK-06` & `W-7`). */
   OELookSeasonalEffect: [0, 2],
@@ -847,6 +860,8 @@ const parsePersisted = (raw: string): Partial<ExterayondSettings> => {
   return out as Partial<ExterayondSettings>;
 };
 
+const DIVIDER_ENUM_MIGRATION_KEY = 'exterayond-divider-enum-v2';
+
 const readPersisted = (): Partial<ExterayondSettings> => {
   let raw: string;
   try {
@@ -860,6 +875,23 @@ const readPersisted = (): Partial<ExterayondSettings> => {
         globalThis.localStorage?.setItem(STORAGE_KEY, raw);
         globalThis.localStorage?.removeItem(LEGACY_STORAGE_KEY);
       }
+    }
+    if(raw && globalThis.localStorage?.getItem(DIVIDER_ENUM_MIGRATION_KEY) !== '1') {
+      const parsed = JSON.parse(raw);
+      if(parsed && typeof parsed === 'object') {
+        if(parsed.OEAppearanceDividerStyle === 0) {
+          parsed.OEAppearanceDividerStyle = 2;
+          raw = JSON.stringify(parsed);
+          globalThis.localStorage?.setItem(STORAGE_KEY, raw);
+        } else if(parsed.OEAppearanceDividerStyle === 2) {
+          parsed.OEAppearanceDividerStyle = 0;
+          raw = JSON.stringify(parsed);
+          globalThis.localStorage?.setItem(STORAGE_KEY, raw);
+        }
+      }
+      globalThis.localStorage?.setItem(DIVIDER_ENUM_MIGRATION_KEY, '1');
+    } else if(!raw && globalThis.localStorage) {
+      globalThis.localStorage.setItem(DIVIDER_ENUM_MIGRATION_KEY, '1');
     }
   } catch(e) {
     return {};
@@ -1350,7 +1382,8 @@ export const DOUBLE_TAP_ACTIONS = {
   TRANSLATE_LLM: 9,
   DELETE: 10,
   FORWARD: 11,
-  DOWNLOAD: 12
+  DOWNLOAD: 12,
+  COPY: 13
 } as const;
 
 /**
@@ -1362,6 +1395,7 @@ export const DOUBLE_TAP_INCOMING_OPTIONS: readonly number[] = [
   DOUBLE_TAP_ACTIONS.NONE,
   DOUBLE_TAP_ACTIONS.SEND_REACTIONS,
   DOUBLE_TAP_ACTIONS.SHOW_REACTIONS,
+  DOUBLE_TAP_ACTIONS.COPY,
   DOUBLE_TAP_ACTIONS.TRANSLATE,
   DOUBLE_TAP_ACTIONS.REPLY,
   DOUBLE_TAP_ACTIONS.FORWARD,
@@ -1403,6 +1437,8 @@ export const doubleTapActionLangKey = (action: number): LangPackKey => {
       return 'Delete';
     case DOUBLE_TAP_ACTIONS.FORWARD:
       return 'Forward';
+    case DOUBLE_TAP_ACTIONS.COPY:
+      return 'Copy';
     default:
       return 'Disable';
   }
@@ -1946,8 +1982,8 @@ if(typeof document !== 'undefined') {
       classList.toggle('oe-hide-fx-statuses', exterayondSettings.OEHidePremiumEffectsStatuses);
       classList.toggle('oe-hide-fx-emoji-animations', exterayondSettings.OEHidePremiumEffectsEmojiAnimations);
       classList.toggle('oe-hide-fx-wallpapers', exterayondSettings.OEHidePremiumEffectsWallpapers);
+      classList.toggle('oe-dividers-hidden', exterayondSettings.OEAppearanceDividerStyle === 0);
       classList.toggle('oe-dividers-hairlines', exterayondSettings.OEAppearanceDividerStyle === 1);
-      classList.toggle('oe-dividers-hidden', exterayondSettings.OEAppearanceDividerStyle === 2);
       classList.toggle('oe-local-premium', exterayondSettings.OEOtherLocalPremium);
       classList.toggle('oe-ios-chat-header', exterayondSettings.OEAppearanceIosChatHeader);
       classList.toggle('oe-ios-nav-bar', exterayondSettings.OEAppearanceIosNavBar);

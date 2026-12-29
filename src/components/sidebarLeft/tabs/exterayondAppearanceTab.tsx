@@ -745,9 +745,9 @@ const ExterayondAppearance = () => {
           title="Exterayond.DividerStyle"
           value={exterayondSettings.OEAppearanceDividerStyle}
           options={[
-            {value: 0, label: 'Exterayond.DividerStyle.Stock'},
+            {value: 2, label: 'Exterayond.DividerStyle.Stock'},
             {value: 1, label: 'Exterayond.DividerStyle.Hairlines'},
-            {value: 2, label: 'Exterayond.DividerStyle.Hidden'}
+            {value: 0, label: 'Exterayond.DividerStyle.Hidden'}
           ]}
           onChange={(value) => setExterayondSetting('OEAppearanceDividerStyle', value)}
         />

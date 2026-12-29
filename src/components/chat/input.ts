@@ -94,7 +94,7 @@ import AutocompleteHelperController from '@components/chat/autocompleteHelperCon
 import AutocompleteHelper from '@components/chat/autocompleteHelper';
 import MentionsHelper from '@components/chat/mentionsHelper';
 import {exterayondSettings} from '@stores/exterayondSettings';
-import {getInlineCurrencySuggestion, getInlineMathSuggestion, InlineMathSuggestion} from '@lib/exterayondInlineMath';
+import {getInlineCurrencySuggestion, getInlineMathSuggestion, getInlineTimeZoneSuggestion, getInlineUnitSuggestion, InlineMathSuggestion} from '@lib/exterayondInlineMath';
 import {resolveLockedCustomEmojiDocs} from '@lib/exterayondPremiumEmojiFallback';
 import confirmationPopup from '@components/confirmationPopup';
 import {applyPagePreviewRules} from '@lib/linkCleaner/pagePreviewRules';
@@ -4593,11 +4593,22 @@ export default class ChatInput {
 
   private updateInlineMathSuggestion(text: string, caret: number) {
     if(!this.inlineMathBtn) return;
+    if(!exterayondSettings.OEChatsInlineResults) {
+      this.inlineMathSuggestion = null;
+      this.inlineMathBtn.classList.add('hide');
+      this.inlineMathBtn.textContent = '';
+      return;
+    }
     const effectiveCaret = caret >= 0 ? caret : text.length;
+    const digitGrouping = exterayondSettings.OEChatsInlineDigitGrouping;
     const suggestion = (exterayondSettings.OEChatsInlineCurrency ?
       getInlineCurrencySuggestion(text, effectiveCaret) :
+      null) ?? (exterayondSettings.OEChatsInlineUnitConversion ?
+      getInlineUnitSuggestion(text, effectiveCaret, digitGrouping) :
+      null) ?? (exterayondSettings.OEChatsInlineTimeZones ?
+      getInlineTimeZoneSuggestion(text, effectiveCaret) :
       null) ?? (exterayondSettings.OEChatsInlineMathResult ?
-      getInlineMathSuggestion(text, effectiveCaret) :
+      getInlineMathSuggestion(text, effectiveCaret, digitGrouping) :
       null);
     this.inlineMathSuggestion = suggestion;
     if(!suggestion) {

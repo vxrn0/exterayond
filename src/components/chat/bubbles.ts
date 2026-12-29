@@ -2627,6 +2627,18 @@ export default class ChatBubbles {
         void appDownloadManager.downloadToDisc({media, queueId: this.lazyLoadQueue.queueId});
         return;
       }
+
+      case DOUBLE_TAP_ACTIONS.COPY: {
+        if(!message.message) {
+          return;
+        }
+
+        void import('@helpers/clipboard').then(({copyTextToClipboard}) => {
+          copyTextToClipboard(message.message);
+          toastNew({langPackKey: 'TextCopied'});
+        });
+        return;
+      }
     }
   }
 
