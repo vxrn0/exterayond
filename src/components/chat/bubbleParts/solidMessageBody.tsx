@@ -18,6 +18,7 @@ import wrapTextWithEntities from '@lib/richTextProcessor/wrapTextWithEntities';
 import rootScope from '@lib/rootScope';
 import SolidJSHotReloadGuardProvider from '@lib/solidjs/hotReloadGuardProvider';
 import {getMessageTranslationSourceToken, processMessageForTranslation} from '@stores/peerLanguage';
+import {exterayondSettings} from '@stores/exterayondSettings';
 import {Accessor, createEffect, createMemo, createSignal, JSX, onCleanup, Show, untrack} from 'solid-js';
 import {render} from 'solid-js/web';
 import styles from './solidMessageBody.module.scss';
@@ -141,6 +142,7 @@ function SolidMessageBody(props: {
   let requestGeneration = 0;
   let activeRequestKey: string;
   let activeDetectionKey: string;
+  let activeSummaryAbort: AbortController | undefined;
 
   const sourceText = createMemo(() => {
     const snapshot = props.snapshot();
@@ -159,6 +161,8 @@ function SolidMessageBody(props: {
   };
 
   const clearTranslation = () => {
+    activeSummaryAbort?.abort();
+    activeSummaryAbort = undefined;
     activeRequestKey = undefined;
     const generation = ++requestGeneration;
     setPendingTranslation(undefined);
@@ -167,6 +171,11 @@ function SolidMessageBody(props: {
     if(untrack(display)) commit(generation, () => setDisplay(undefined));
     setLoading(false);
   };
+
+  onCleanup(() => {
+    activeSummaryAbort?.abort();
+    activeSummaryAbort = undefined;
+  });
 
   createEffect(() => {
     const snapshot = props.snapshot();
@@ -212,6 +221,30 @@ function SolidMessageBody(props: {
 
     void (async() => {
       try {
+        if(summarizing && exterayondSettings.OEAiEnabled && exterayondSettings.OEAiReplaceSummary) {
+          const controller = new AbortController();
+          activeSummaryAbort = controller;
+          setLoading(true);
+          const {summarizeMessages} = await import('@lib/exterayondAi');
+          if(generation !== requestGeneration) return;
+          const summaryText = await summarizeMessages([source.text], undefined, controller.signal);
+          if(generation !== requestGeneration) return;
+          activeSummaryAbort = undefined;
+          setPendingTranslation({
+            generation,
+            requestKey,
+            sourceRevision: snapshot.sourceRevision,
+            display: {
+              kind: 'text',
+              sourceRevision: snapshot.sourceRevision,
+              value: wrapTextWithEntities({_: 'textWithEntities', text: summaryText, entities: []}),
+              summary: true
+            }
+          });
+          setLoading(false);
+          return;
+        }
+
         const translateRich = !!snapshot.richMessage && !summarizing;
         const acknowledged = await (summarizing ?
           modifyAckedPromise(rootScope.managers.acknowledged.appTranslationsManager.summarizeText({

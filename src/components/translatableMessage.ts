@@ -11,6 +11,7 @@ import {processMessageForTranslation} from '@stores/peerLanguage';
 import createMiddleware from '@helpers/solid/createMiddleware';
 import wrapTextWithEntities from '@lib/richTextProcessor/wrapTextWithEntities';
 import isLocalMessage from '@appManagers/utils/messages/isLocalMessage';
+import {exterayondSettings} from '@stores/exterayondSettings';
 
 const USE_OBSERVER = false;
 
@@ -70,6 +71,14 @@ export function TranslatableMessageTsx(props: {
   };
 
   const summarizeText = (lang?: string) => {
+    if(exterayondSettings.OEAiEnabled && exterayondSettings.OEAiReplaceSummary) {
+      const source = originalText?.text || props.message?.message || '';
+      const result = import('@lib/exterayondAi')
+        .then(({summarizeMessages}) => summarizeMessages([source]))
+        .then((text): TextWithEntities => ({_: 'textWithEntities', text, entities: []}));
+      return {cached: false, result};
+    }
+
     return modifyAckedPromise(rootScope.managers.acknowledged.appTranslationsManager.summarizeText({
       peerId: props.peerId,
       mid: props.message.mid,

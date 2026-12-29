@@ -1,5 +1,5 @@
 import {createSignal, For, onCleanup, onMount, Show} from 'solid-js';
-import PopupElement, {createPopup} from '@components/popups/indexTsx';
+import PopupElement, {createPopup, useSnitchedPopupContext} from '@components/popups/indexTsx';
 import I18n, {i18n, type LangPackKey} from '@lib/langPack';
 import {toast, toastNew} from '@components/toast';
 import {copyTextToClipboard} from '@helpers/clipboard';
@@ -35,6 +35,7 @@ export interface AiAssistantPopupOptions {
   autoRun?: boolean;
   hideInsert?: boolean;
   title?: string;
+  onApply?: (text: string) => void;
 }
 
 function getComposerText(): string {
@@ -79,6 +80,7 @@ export default function showExterayondAiAssistantPopup(options: AiAssistantPopup
     const [output, setOutput] = createSignal('');
     const [error, setError] = createSignal('');
     const [running, setRunning] = createSignal(false);
+    const {SnitchPopupContext, popupContext} = useSnitchedPopupContext();
     let abortController: AbortController | undefined;
 
     onCleanup(() => {
@@ -156,6 +158,12 @@ export default function showExterayondAiAssistantPopup(options: AiAssistantPopup
     const handleInsert = () => {
       const text = output().trim();
       if(!text) return;
+      if(options.onApply) {
+        options.onApply(text);
+        toastNew({langPackKey: 'Exterayond.Ai.Inserted'});
+        popupContext()?.hide();
+        return;
+      }
       const input = hotReloadGuard.appImManager?.chat?.input;
       if(!input) {
         toastNew({langPackKey: 'Exterayond.Ai.NoActiveChat'});
@@ -184,6 +192,7 @@ export default function showExterayondAiAssistantPopup(options: AiAssistantPopup
 
     return (
       <PopupElement class={styles.popup}>
+        <SnitchPopupContext />
         <PopupElement.Header>
           <PopupElement.CloseButton />
           <PopupElement.Title>

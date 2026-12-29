@@ -232,6 +232,43 @@ export default class MarkupTooltip {
     rootScope.addEventListener('language_apply', updateLabels);
     attachClickEvent(this.aiButton, (event) => {
       cancelEvent(event);
+      if(exterayondSettings.OEAiEnabled && exterayondSettings.OEAiReplaceEditor) {
+        const input = this.input;
+        const savedSel = this.savedEditorSelection;
+        const hasSelection = !!savedSel && savedSel.type !== 'cell' && savedSel.from !== savedSel.to;
+        const selectedText = (input?.ownerDocument?.getSelection()?.toString() || '').trim();
+        const initialText = selectedText || (input?.innerText || input?.textContent || '').trim();
+        this.hide();
+        void import('@components/popups/exterayondAiAssistant').then(({default: showExterayondAiAssistantPopup}) => {
+          showExterayondAiAssistantPopup({
+            initialMode: 'rewrite',
+            initialText,
+            onApply: (text) => {
+              if(!input?.isConnected) return;
+              const liveEditor = getChatInputEditor(input);
+              if(liveEditor && hasSelection && savedSel) {
+                liveEditor.separateHistory();
+                try {
+                  liveEditor.replaceDocumentRange(savedSel.from, savedSel.to, text, []);
+                } finally {
+                  liveEditor.separateHistory();
+                }
+              } else if(liveEditor) {
+                liveEditor.separateHistory();
+                try {
+                  liveEditor.replaceAllText(text, []);
+                } finally {
+                  liveEditor.separateHistory();
+                }
+              } else {
+                input.textContent = text;
+                input.dispatchEvent(new Event('input', {bubbles: true}));
+              }
+            }
+          });
+        });
+        return;
+      }
       const wrapper = findUpClassName(this.input, 'new-message-wrapper');
       const editorButton = wrapper?.querySelector<HTMLElement>(
         '.chat-input-ai-editor-button'

@@ -20,6 +20,7 @@ import type {AiEditorSendOptions} from '@components/popups/aiEditorPopup/aiEdito
 import {flattenRichMessageSummary} from '@lib/richMessage';
 import shouldOpenCreateWithAi from '@components/chat/inputState/shouldOpenCreateWithAi';
 import getAiEditorRequest from '@components/richMessageInput/aiRequest';
+import {exterayondSettings} from '@stores/exterayondSettings';
 
 export const defaultShouldShowFromHeight = 72;
 
@@ -143,6 +144,37 @@ const createAiEditorButton = ({
           editor?.separateHistory();
         }
       };
+
+      if(exterayondSettings.OEAiEnabled && exterayondSettings.OEAiReplaceEditor) {
+        const {text: popupText} = getAiEditorRequest(
+          inputField.input,
+          editor,
+          hasEditorSelection
+        );
+        const {default: showExterayondAiAssistantPopup} = await import(
+          '@components/popups/exterayondAiAssistant'
+        );
+        if(!isCurrent()) return;
+        showExterayondAiAssistantPopup({
+          initialMode: 'rewrite',
+          initialText: popupText.text,
+          onApply: (text) => {
+            applyAsSeparateHistoryEvent(() => {
+              if(hasEditorSelection) {
+                return editor.replaceDocumentRange(
+                  editorSelection.from,
+                  editorSelection.to,
+                  text,
+                  []
+                );
+              }
+              if(editor) return editor.replaceAllText(text, []);
+              onApply?.({text, entities: []});
+            });
+          }
+        });
+        return;
+      }
 
       if(shouldCreateRichMessage) {
         const {openCreateWithAiPopup} = await import(
