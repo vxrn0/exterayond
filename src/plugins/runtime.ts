@@ -28,6 +28,7 @@ import {
   type MessageRenderHook,
   type OutgoingMessageHook
 } from './hooks';
+import {runInPluginExecution} from '@lib/security/sensitiveRequestConfirmation';
 
 const log = logger('plugins');
 
@@ -77,10 +78,10 @@ const buildFacade = (instance: PluginInstance) => {
         instance.settingsModels = Array.isArray(models) ? models : [];
       },
       onPluginLoad(callback: () => void): void {
-        if(gate('ui')) setTimeout(callback, 0);
+        if(gate('ui')) setTimeout(() => runInPluginExecution(callback), 0);
       },
       onPluginUnload(callback: () => void): void {
-        if(gate('ui')) instance.unloadCallbacks.add(callback);
+        if(gate('ui')) instance.unloadCallbacks.add(() => runInPluginExecution(callback));
       }
     },
 
@@ -88,7 +89,7 @@ const buildFacade = (instance: PluginInstance) => {
       if(!gate('messages.read')) return;
       let set = instance.eventHandlers.get(event);
       if(!set) instance.eventHandlers.set(event, set = new Set());
-      set.add(callback);
+      set.add(() => runInPluginExecution(callback));
     },
 
     menu: {
@@ -97,7 +98,8 @@ const buildFacade = (instance: PluginInstance) => {
         if(!gate('ui') || !item || typeof item.text !== 'string' || typeof item.onClick !== 'function') {
           return;
         }
-        instance.menuItems.push(item);
+        const origOnClick = item.onClick;
+        instance.menuItems.push({...item, onClick: () => runInPluginExecution(origOnClick)});
         notifyMenuChange();
       },
       clear(): void {
@@ -118,9 +120,9 @@ const buildFacade = (instance: PluginInstance) => {
             descriptionRaw: String(text ?? ''),
             button: {langKey: 'OK'}
           }).then(() => {
-            options?.onConfirm?.();
+            if(options?.onConfirm) runInPluginExecution(options.onConfirm);
           }).catch(() => {
-            options?.onCancel?.();
+            if(options?.onCancel) runInPluginExecution(options.onCancel);
           });
         });
       },
@@ -140,19 +142,28 @@ const buildFacade = (instance: PluginInstance) => {
     hooks: {
       onMessageRender(callback: MessageRenderHook): (() => void) | undefined {
         if(!gate('messages.read') || typeof callback !== 'function') return undefined;
-        return pluginHooks.onMessageRender(id, callback);
+        return pluginHooks.onMessageRender(id, (ctx) => runInPluginExecution(() => callback(ctx)));
       },
       onDialogRowRender(callback: DialogRowRenderHook): (() => void) | undefined {
         if(!gate('messages.read') || typeof callback !== 'function') return undefined;
-        return pluginHooks.onDialogRowRender(id, callback);
+        return pluginHooks.onDialogRowRender(id, (ctx) => runInPluginExecution(() => callback(ctx)));
       },
       onOutgoingMessage(callback: OutgoingMessageHook): (() => void) | undefined {
         if(!gate('messages.send') || typeof callback !== 'function') return undefined;
-        return pluginHooks.onOutgoingMessage(id, callback);
+        return pluginHooks.onOutgoingMessage(id, (ctx) => runInPluginExecution(() => callback(ctx)));
       },
       onContextMenu(callback: ContextMenuHook): (() => void) | undefined {
         if(!gate('ui') || typeof callback !== 'function') return undefined;
-        return pluginHooks.onContextMenu(id, callback);
+        return pluginHooks.onContextMenu(id, (ctx) => runInPluginExecution(() => {
+          const result = callback(ctx);
+          if(!result) return result;
+          const wrapItem = (item: MenuItemData) => (
+            item && typeof item.onClick === 'function' ?
+              {...item, onClick: () => runInPluginExecution(item.onClick)} :
+              item
+          );
+          return Array.isArray(result) ? result.map(wrapItem) : wrapItem(result);
+        }));
       }
     },
 
@@ -251,7 +262,7 @@ export const pluginsRuntime = {
       // * the assignments declarations so strict mode keeps them legal
       const code = `"use strict";\n${payload.replace(/^(__(\w+)__\s*=)/gm, 'var $1')}`;
       const factory = new Function('elyx', code);
-      factory(buildFacade(instance));
+      runInPluginExecution(() => factory(buildFacade(instance)));
       instances.set(id, instance);
       pluginsManager.clearStrikes(id);
       notifyMenuChange();

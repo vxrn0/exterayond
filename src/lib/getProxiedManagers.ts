@@ -9,6 +9,7 @@ import makeError from '@helpers/makeError';
 import noop from '@helpers/noop';
 import {registerAccountBinder} from '@lib/accounts/bindManagersToAccount';
 import {hotListen} from '@helpers/hotModule';
+import {confirmSensitiveRequestIfNeeded, matchSensitiveRequest} from '@lib/security/sensitiveRequestConfirmation';
 
 // let stats: {
 //   [manager: string]: {
@@ -148,12 +149,16 @@ function createProxy(
           return Promise.reject(makeDroppedError());
         }
 
-        let promise = apiManagerProxy.invoke('manager', {
+        const invoke = () => apiManagerProxy.invoke('manager', {
           name,
           method: p as string,
           args,
           accountNumber: session ? session.accountNumber : account as ActiveAccountNumber
         }, ack as any);
+
+        let promise: Promise<any> = matchSensitiveRequest(name, p as string, args) ?
+          confirmSensitiveRequestIfNeeded(name, p as string, args).then(invoke) :
+          invoke();
 
         if(DEBUG) {
           if(DEBUG_MANAGER_REQUESTS[name]?.has(p as any)) {

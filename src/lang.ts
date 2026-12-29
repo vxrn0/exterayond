@@ -7952,6 +7952,9 @@ const lang = {
   'Experimental.Restart.ThisTab': 'The changes apply after this tab reloads.',
   'UnsavedChangesDescription.Experimental': 'Some settings you have changed apply only after a restart. Restart now?',
 
+  'Exterayond.Security.SensitiveRequest.Title': 'Confirm Sensitive Action',
+  'Exterayond.Security.SensitiveRequest.Desc': 'A request asked to perform "%1$s" (%2$s). Only confirm if you trust this action.',
+
   'Apply': 'Apply'
 };
 
