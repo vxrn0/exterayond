@@ -2,7 +2,7 @@
 
 Single source of truth for **exterayond** Release 1.0 progress, audited against **exteraless Release 1 (`v13.3.1`, `996db78`)** and **exteraGram (`v13.2.2`, `b4d852f4`)** source code (updated 2026-12-29, base commit `56d37834f`, live at `https://exterayond.pages.dev`).
 
-> **Scope update (2026-12-29):** **Channel Feed (`FEED`)** and **Custom Translator (`TRANS`)** are **re-enabled** in the active backlog by user decision. **Speech-to-Text (`STT-01..06`)** stays **excluded** (users rely on built-in OS/keyboard dictation such as Gboard).
+> **Scope update (2026-12-30):** **Material You & Built-in Icon Packs (`ICONS-07..12`)** was promoted to a top-priority user-directed track. Earlier (2026-12-29): **Channel Feed (`FEED`)** and **Custom Translator (`TRANS`)** are **re-enabled** in the active backlog by user decision. **Speech-to-Text (`STT-01..06`)** stays **excluded** (users rely on built-in OS/keyboard dictation such as Gboard).
 
 ## Overview & Honest Parity
 
@@ -92,7 +92,13 @@ Fix these before tagging Release 1.0:
 
 ## 3. Active Feature Backlog
 
-### 3.1. Re-enabled by User Decision (2026-12-29)
+### 3.1. User-Prioritized & Re-enabled Tracks
+- [ ] **Material You & Built-in Icon Packs (`ICONS-07..12`):**
+  - **Built-in icon sets (zero manual ZIP hunting):** ship one-click selectable base packs (`OEAppearanceBaseIconPack`) matching `BaseIconPacks` (`0 = Default / Stock`, `1 = Solar Icon Set`, `2 = Remix Icon`) **plus `3 = Material Symbols Rounded` (Material You / MD3 native icon set)**, lazy-loaded cleanly so `Default = stock`.
+  - **Dynamic Material You / Monet tinting (`src/lib/exterayondIconPacks.ts`):** switch monochrome SVG rendering from `background-image` + `color: transparent` to CSS `mask-image` + `background-color: currentColor` (preserving `background-image` only for multicolor PNG/WebP/colored SVG assets) so icons dynamically inherit light/dark theme colors, Monet palettes, active accents, disabled opacity, and danger red.
+  - **Full Web K & Android `.icons` coverage:** expand `ANDROID_TO_WEB_ICON_MAP` in `src/lib/exterayondIconPacks.ts` from 76 entries to full `BaseIconPacks` / Android drawable parity (~500+ keys → `src/icons.ts`), fix dynamic icon updates that omit `data-oe-icon` (e.g., `src/components/sendingStatusIcon.ts:390`), and ensure all Web K `.tgico` / sidebar / chat / header / player / folder icons respond cleanly.
+  - **Visual Pack Preview & Live Icon Picker (`src/components/sidebarLeft/tabs/exterayondIconPacksTab.tsx`):** add preview strips (`IconPackPreviewView`) on every pack card showing key Material You / chat / nav icons, plus interactive on-screen icon picker mode (`IconPickerController` + `ReplaceIconBottomSheet` web analog) to click any UI icon and replace/reset it directly.
+  - **`.extera` backup sync (`src/lib/exteraBackup/etgBackup.ts`):** wire bidirectional mapping for `iconPack` (`exteraGram`) and `iconReplacements` (`exteraless` / `NaConfig`).
 - [ ] **Channel Feed (`FEED-01..06`, `THEME-03`, `v13.3.1` Feed Categories):** unified broadcast channels feed tab, feed categories/filtering, unread counter (`showFeedUnreadCounter`), and wire `OEChatsWideFeedPosts` / `widePostsInFeed`.
 - [ ] **Custom Translator (`TRANS-01..18` + `TranslateBeforeSend`):** multi-provider translation (Google / Yandex / Microsoft / DeepL / AI / native TG), auto-translate rules, language exclusions, and composer translate-before-send wrapper.
 
@@ -127,7 +133,7 @@ Fix these before tagging Release 1.0:
 ## 4. Shipped & Live (Verified in `main`)
 
 - **Desktop / Web-Exclusive (`DW-01..13`):** unconditional ad removal (`DW-01`), floating/attached left sidebar (`DW-02`), wallpaper-free HSV accent picker & Material palette (`DW-03`), deploy SHA version stamp & update check (`DW-04`), Command Palette `Ctrl+K` (`DW-05`), wide-desktop Split View (`DW-06`), `Alt+1..4` + Privacy Tab Title + dynamic unread favicon (`DW-07`), validated `user.css` editor with `?safecss=1` (`DW-08`), compact density & configurable chat column width (`DW-09`), client-side MD/JSON/HTML chat & AyuMoments export (`DW-10`), Document PiP persistence & Music Player mini-popout (`DW-11`), Boss-Key local privacy lock `Ctrl+Shift+L` (`DW-12`), Firefox/Gecko WebRTC calls enablement + Call Diagnostics (`DW-13`).
-- **Core Settings & Hubs:** General & Maps (`GEN-02..07, 12, 14`, `MAP-01..04` incl. Push Diagnostics), Appearance & MD3 (`LOOK-01..03, 05..08, 10..15, 24..27`, `THEME-02`, `V-1..V-4`, `W-6..W-7`), Folders (`FOLD-10..13`), Chats & Menus (`CHAT-01..07, 10..11, 14, 16..17, 19..28, 30..40`, `MENU-06` 13/13, `MENU-07` 6/6, `MENU-08` 5/5, `W-1..W-5`), Hide & Effects (`HIDE-01..18, 20..22`), Media (`MEDIA-01, 08, 10, 13..17`), Ghost Mode (`GHOST-01..08, 10..12`), AyuMoments Phase 1 (`AYU-02..05, 07..14, 17..21`), Icon Packs (`ICONS-01..06`), Custom Emoji Fonts (`EMOJI-02..04` IndexedDB + catalog + upload), Standalone AI Assistant (`AI` client + SSE streaming + local-only key), Other (`OTHER-03..06`), and Plugins interactive settings UI.
+- **Core Settings & Hubs:** General & Maps (`GEN-02..07, 12, 14`, `MAP-01..04` incl. Push Diagnostics), Appearance & MD3 (`LOOK-01..03, 05..08, 10..15, 24..27`, `THEME-02`, `V-1..V-4`, `W-6..W-7`), Folders (`FOLD-10..13`), Chats & Menus (`CHAT-01..07, 10..11, 14, 16..17, 19..28, 30..40`, `MENU-06` 13/13, `MENU-07` 6/6, `MENU-08` 5/5, `W-1..W-5`), Hide & Effects (`HIDE-01..18, 20..22`), Media (`MEDIA-01, 08, 10, 13..17`), Ghost Mode (`GHOST-01..08, 10..12`), AyuMoments Phase 1 (`AYU-02..05, 07..14, 17..21`), Icon Packs `.icons` container & basic editor (`ICONS-01..06`; built-in Material You/Solar/Remix packs & dynamic tinting tracked in Section 3.1), Custom Emoji Fonts (`EMOJI-02..04` IndexedDB + catalog + upload), Standalone AI Assistant (`AI` client + SSE streaming + local-only key), Other (`OTHER-03..06`), and Plugins interactive settings UI.
 
 ---
 
