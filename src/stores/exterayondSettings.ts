@@ -686,6 +686,12 @@ export const OE_DEFAULTS = {
    * Theme palette derivation mode (`THEME-01`): 0 Classic Material, 1 Monet / Tonal.
    */
   OEAppearancePaletteMode: 0,
+  /** Monet tonal style (`THEME-01`): 0 Telemone (vivid), 1 Classic (calm). */
+  OEAppearanceMonetStyle: 0,
+  /** Seed color source (`THEME-01`): 0 Accent, 1 Wallpaper, 2 Custom. */
+  OEAppearanceColorSeedSource: 0,
+  /** Custom seed color hex (`#rrggbb`) when seed source is Custom. */
+  OEAppearanceCustomSeedHex: '',
   /**
    * Profile music card (`THEME-02`): shows the enhanced profile music card with
    * inline play/pause toggle and metadata polish.
@@ -803,6 +809,8 @@ const NUMERIC_RANGES: {[K in NumericKey]: readonly [min: number, max: number]} =
   OELookSeasonalScope: [0, 2],
   /** Theme palette mode (`THEME-01`). */
   OEAppearancePaletteMode: [0, 1],
+  OEAppearanceMonetStyle: [0, 1],
+  OEAppearanceColorSeedSource: [0, 2],
   /** Pill stack weather unit (`PILLS-05`): 0 Celsius, 1 Fahrenheit. */
   OEPillWeatherUnit: [0, 1],
   /** Map preview provider (`MAP-02`): 0 Telegram, 1 Yandex, 2 Off. */
