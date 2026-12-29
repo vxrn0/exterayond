@@ -109,7 +109,7 @@ import type {ConfirmedPaymentResult} from '@components/chat/paidMessagesIntercep
 import RepayRequestHandler, {RepayRequest} from '@appManagers/utils/repayRequestHandler';
 import getPhotoInput from '@appManagers/utils/photos/getPhotoInput';
 import {increment, MonoforumDialog} from '@lib/storages/monoforumDialogs';
-import {getExterayondGhostFlags, ghostBlocksTyping, ghostOfflineAfterSendApplies, ghostReadAfterSendApplies, ghostScheduledSendApplies, ghostSilentByDefault, ghostSuppressesReadReceipts, GHOST_OFFLINE_AFTER_SEND_DELAY, GHOST_SCHEDULED_SEND_DELAY_SECONDS, setExterayondGhostFlags as storeGhostFlags} from '@lib/exterayondGhost';
+import {getExterayondGhostFlags, ghostBlocksTyping, ghostOfflineAfterSendApplies, ghostReadAfterSendApplies, ghostScheduledSendApplies, ghostSilentByDefault, ghostSuppressesReadReceipts, GHOST_OFFLINE_AFTER_SEND_DELAY, GHOST_SCHEDULED_SEND_DELAY_SECONDS, isGhostScheduledGuardActive, markGhostScheduledGuard, setExterayondGhostFlags as storeGhostFlags} from '@lib/exterayondGhost';
 import type {ExterayondGhostFlags, ExterayondGhostSendMethod} from '@lib/exterayondGhost';
 import {
   clearAyuDatabase as clearAyuDbStorage,
@@ -7496,8 +7496,10 @@ export class AppMessagesManager extends AppManager {
     const flags = getExterayondGhostFlags();
 
     // * GHOST-07 fires when the request goes out (Android intercepts the
-    // * outgoing request, it does not wait for the response)
-    if(ghostReadAfterSendApplies(method, flags)) {
+    // * outgoing request, it does not wait for the response). Suppress it while
+    // * a ghost-scheduled send is guarded for this peer so no read side-effect
+    // * leaks before the scheduled message delivers.
+    if(ghostReadAfterSendApplies(method, flags) && !isGhostScheduledGuardActive(peerId)) {
       this.exteraGhostReadAfterSend(peerId);
     }
 
@@ -7531,11 +7533,9 @@ export class AppMessagesManager extends AppManager {
    * re-routed through the scheduled-send primitive — `schedule_date =
    * serverTime + 12` — and the server holds and delivers the message ~12
    * seconds later without the sender-online side effect Android's
-   * `GhostScheduledSendNotice` documents. Android's payload exclusions
-   * (retry, story, invoice, game, quick replies, welcome) either have no web
-   * surface at these send functions or return earlier; paid media (stars) is
-   * the one that exists. Android's peer checks: self is excluded, a user
-   * peer must exist and not be a bot, chats pass.
+   * `GhostScheduledSendNotice` documents. Matches `exteraless v13.3.1`:
+   * Saved Messages and bots are allowed, and `ScheduledGuard` tracks the
+   * in-flight send to suppress immediate read-after-send.
    */
   private exteraGhostScheduledDate(peerId: PeerId, options: {scheduleDate?: number, stars?: number}, excluded?: boolean): number | undefined {
     // * Android: `scheduleDate == 0` only — an explicitly scheduled (or
@@ -7548,10 +7548,7 @@ export class AppMessagesManager extends AppManager {
       return undefined;
     }
 
-    if(peerId === this.appPeersManager.peerId || this.appPeersManager.isBot(peerId)) {
-      return undefined;
-    }
-
+    markGhostScheduledGuard(peerId);
     return this.timeManager.getServerTime() + GHOST_SCHEDULED_SEND_DELAY_SECONDS;
   }
 

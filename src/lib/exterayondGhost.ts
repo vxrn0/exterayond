@@ -243,10 +243,8 @@ export const ghostSilentByDefault = (explicit: boolean | undefined, flags: Exter
  * GHOST-09: Android `SendMessagesHelper.shouldSendAsGhostScheduled`'s config
  * condition and the payload exclusions that have a web surface. The trick
  * needs ghost-scheduled send on AND online packets suppressed — with online
- * packets flowing there is nothing to hide. The other Android exclusions
- * (`retryMessageObject`, `sendingStory`, `invoice`, `game`, quick replies)
- * have no web surface at these send functions or return earlier; the peer
- * checks (self, bots) live in the manager.
+ * packets flowing there is nothing to hide. Matches `exteraless v13.3.1`:
+ * Saved Messages and bots are allowed.
  */
 export const ghostScheduledSendApplies = (flags: ExterayondGhostFlags, payloadExcluded: boolean): boolean =>
   flags.ghostScheduledSend && !flags.sendOnlinePackets && !payloadExcluded;
@@ -254,8 +252,32 @@ export const ghostScheduledSendApplies = (flags: ExterayondGhostFlags, payloadEx
 /** Android `SendMessagesHelper`: `scheduleDate = getCurrentTime() + 12`. */
 export const GHOST_SCHEDULED_SEND_DELAY_SECONDS = 12;
 
+/** Extra buffer beyond the scheduled delay before expiring a ScheduledGuard entry. */
+const GHOST_SCHEDULED_GUARD_BUFFER_MS = 5000;
+
 /** Android `AyuGhostUtils.OFFLINE_DELAY_MS`. */
 export const GHOST_OFFLINE_AFTER_SEND_DELAY = 1000;
+
+const ghostScheduledGuardMap = new Map<PeerId, number>();
+
+/** Records that a ghost-scheduled send is in flight for `peerId` so immediate read-after-send is suppressed. */
+export const markGhostScheduledGuard = (peerId: PeerId): void => {
+  ghostScheduledGuardMap.set(peerId, Date.now() + GHOST_SCHEDULED_SEND_DELAY_SECONDS * 1000 + GHOST_SCHEDULED_GUARD_BUFFER_MS);
+};
+
+export const isGhostScheduledGuardActive = (peerId: PeerId): boolean => {
+  const expiresAt = ghostScheduledGuardMap.get(peerId);
+  if(expiresAt === undefined) return false;
+  if(Date.now() >= expiresAt) {
+    ghostScheduledGuardMap.delete(peerId);
+    return false;
+  }
+  return true;
+};
+
+export const clearGhostScheduledGuard = (peerId: PeerId): void => {
+  ghostScheduledGuardMap.delete(peerId);
+};
 
 /**
  * The worker-side state. The tab-side store is the single writer (through
