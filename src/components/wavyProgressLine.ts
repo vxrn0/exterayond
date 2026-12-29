@@ -136,7 +136,7 @@ export default class WavyProgressLine extends MediaProgressLine {
     for(let x = 0; ; x += STEP) {
       const last = x >= width;
       const px = last ? width : x;
-      const y = WAVE_HEIGHT / 2 + this.amplitude * Math.sin(TAU * px / WAVELENGTH - this.phase);
+      const y = WAVE_HEIGHT / 2 + this.amplitude * Math.sin(TAU * px / WAVELENGTH + this.phase);
       points.push(`${points.length ? 'L' : 'M'}${round(px)} ${round(y)}`);
       if(last) {
         break;

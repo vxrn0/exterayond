@@ -267,7 +267,7 @@ export default function createChatAudio(
         {/* * PLAYER-24 (`OEPlayerMiniProgress`): the web plate's only progress
           * surface is the bottom line — "none" removes it, the ring and the
           * border draw along shapes the web does not have and keep the line */}
-        <Show when={miniProgressLineVisible()}>
+        <Show when={!isMusic() || !exterayondSettings.OEAppearanceMd3MiniPlayer || miniProgressLineVisible()}>
           <div class="pinned-audio-progress-wrapper" dir="ltr">
             {progressLine.container}
           </div>
