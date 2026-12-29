@@ -21,30 +21,30 @@ Single source of truth for **exterayond** Release 1.0 progress, audited against 
 
 Fix these before tagging Release 1.0:
 
-- [ ] **Mini-player voice progress regression (`audio.tsx`):** with default `OEPlayerMiniProgress = 0` (Ring), `miniProgressLineVisible()` returns `false` and the SVG ring only renders for `isMusic() && OEAppearanceMd3MiniPlayer`, so voice messages and non-MD3 mini-player lose their progress bar completely. Always render `progressLine` when `!isMusic() || !OEAppearanceMd3MiniPlayer`.
-- [ ] **`WavyProgressLine` wave direction (`wavyProgressLine.ts:139`):** change `- this.phase` to `+ this.phase` to match `exteraless v13.3.1` `WavySeekBar.java:207`.
-- [ ] **Dead AI replacement toggles (`OEAiReplaceEditor`, `OEAiReplaceSummary`):** currently stored and toggled in `exterayondAiSettings.tsx` with **0 consumers**. Wire them into `richMessageInput/ai.tsx`, `markupTooltip.ts`, `solidMessageBody.tsx`, and `translatableMessage.ts` (replacing native AI actions when toggled on).
-- [ ] **Dead plugin hook emitters & `.elyx`/`.eaf` ZIP loader:**
-  - Wire `emitMessageRender`, `emitDialogRowRender`, and `emitOutgoingMessage` (currently **0 call sites** in `src/`).
-  - Pass `{peerId, mid}` context to `emitContextMenu` in `src/components/chat/contextMenu.ts:2258` (currently called with no args).
-  - Emit plugin lifecycle events `STOP` / `PAUSE` / `RESUME` in addition to `START`.
-  - Unpack `.elyx` / `.eaf` ZIP archives via `fflate` in `exterayondPluginsTab.tsx` (currently calls `readAsText(file)` and fails on binary archives); clearly report if an archive only contains Python/DEX with no JS entry.
-- [ ] **`SensitiveRequestConfirmation` (`security/`):** intercept sensitive TL requests triggered by plugins or risky UI flows (Stars, Gifts, Payments, Wallet transfers, `exportSecretPhrase`, `deleteAccount`, `resetAuthorization`, `editCreator`, `deleteChannel`, username changes) and require an explicit `confirmationPopup`.
-- [ ] **`.extera` (`EtgBackup`) contract & security fixes (`src/lib/exteraBackup/etgBackup.ts`):**
-  - **Security:** STOP exporting and applying `pluginsSafeMode` and `pluginsDevMode` (explicitly excluded by `exteraGram v13.2.2` `PreferencesUtils.java:77-82`). Remove `pluginsDisableArtOpts` from `KNOWN_UNSUPPORTED_KEYS` or mark as excluded.
-  - **Renames:** accept `widePostsInChannels` (alias legacy `wideChannelPosts`) and `widePostsInFeed` (alias legacy `wideFeedPosts`); support `tabCounterMode` (keep legacy `tabCounter` alias) and `transitionAnimation`.
-  - **New `v13.3.1` / `v13.2.2` keys:** add `inlineResults`, `inlineCurrencyRates`, `inlineUnitConversion`, `inlineTimeZones`, `inlineDigitGrouping`; remap `inlineMathResult` to calculator sub-flag (not master).
-  - **Promote implemented keys out of `KNOWN_UNSUPPORTED_KEYS`:** `dividerStyle` (with `0↔2` remap), `iosChatHeader`, `iosNavigationBarStyle`, `profileMusicCard`.
-  - **`DOUBLE_TAP_REMAP`:** fix `FORWARD` (`4 -> 11`) instead of `-1` (and evaluate `COPY` `3`).
-  - **Sections:** recognize `aiConfig` (camelCase!) and `custompills` (report as unsupported until implemented, instead of silently dropping).
-  - **ID collision:** handle `MainMenuItem` ID `107` collision (see Section 2).
-- [ ] **Pill Stack completion (`PILLS-02`, `PILLS-11`):**
-  - Add reorder UI (↑/↓ buttons and/or drag-and-drop) in `exterayondPillStackTab.tsx` (currently click only moves to end).
-  - Add `GOLD` (`12`) pill, fix `GRAM` price (currently hardcoded `TON = 5.5` in `exterayondPillProviders.ts`), and add target-currency selection (unlocking `*TargetCurrency` keys in `etgBackup.ts`).
-- [ ] **Appearance Color & Monet engine overhaul (`THEME-01`):** fix broken coupling where `OEAppearancePaletteMode = 1` (Monet) does nothing when `OEAppearanceThemePalette = false`, replace crude HSL surface tinting (`src/stores/exterayondThemePalette.ts`) with perceptual HCT/OKLCH Material 3 tonal palettes for both Light & Dark themes, add `enforceLinkContrast (>= 4.5)`, and untangle the priority conflict with `AccentColorSection` / chat background color (full scope in Section 3.1).
-- [ ] **Ghost Mode `ghostScheduledSend` (`appMessagesManager.ts:7551`):** allow scheduled send in Saved Messages and bots + add `ScheduledGuard` behavior matching `exteraless v13.3.1`.
-- [ ] **`OEMapFixCoordinateDrift` default:** flip default from `false` to `true` to match `exteraless v13.3.1` `NekoConfig.java:296`.
-- [ ] **Do not count no-op keys as applied:** stop `OEChatsWideFeedPosts` (until `FEED` lands) and `OEChatsHideCameraTile` from silently reporting as applied in `.extera` import counts.
+- [x] **Mini-player voice progress regression (`audio.tsx`):** fixed — `progressLine` now always renders when `!isMusic() || !OEAppearanceMd3MiniPlayer || miniProgressLineVisible()`.
+- [x] **`WavyProgressLine` wave direction (`wavyProgressLine.ts:139`):** fixed — changed `- this.phase` to `+ this.phase` to match `exteraless v13.3.1` `WavySeekBar.java:207`.
+- [x] **Dead AI replacement toggles (`OEAiReplaceEditor`, `OEAiReplaceSummary`):** wired into `exterayondAiAssistant.tsx` (`onApply`), `richMessageInput/ai.tsx`, `markupTooltip.ts`, `solidMessageBody.tsx` (with `AbortController`), and `translatableMessage.ts`.
+- [x] **Dead plugin hook emitters & `.elyx`/`.eaf` ZIP loader:**
+  - Wired `emitMessageRender` (`bubbles.ts`), `emitDialogRowRender` (`appDialogsManager.ts`), and `emitOutgoingMessage` (`chat/input.ts`).
+  - Passed `{peerId, mid}` context to `menuItemsFor` in `src/components/chat/contextMenu.ts:2258`.
+  - Emitted plugin lifecycle events `STOP` / `PAUSE` / `RESUME` alongside `START` (`bootstrapIm.ts`).
+  - Unpacked `.elyx` / `.eaf` ZIP archives via `fflate` in `extractPluginArchive` (`manager.ts` + `exterayondPluginsTab.tsx`) with zip-bomb guards, `manifest.json` header synthesis, and clear error on Android-only Python/DEX archives.
+- [x] **`SensitiveRequestConfirmation` (`security/`):** added `src/lib/security/sensitiveRequestConfirmation.ts`, intercepted sensitive TL/manager calls in `getProxiedManagers.ts`, and tracked plugin execution depth in `plugins/runtime.ts`.
+- [x] **`.extera` (`EtgBackup`) contract & security fixes (`src/lib/exteraBackup/etgBackup.ts`):**
+  - **Security:** stopped exporting and applying `pluginsSafeMode`, `pluginsDevMode`, and `pluginsDisableArtOpts` (excluded via `EXCLUDED_SECURITY_KEYS`).
+  - **Renames:** accepts `widePostsInChannels` (alias `wideChannelPosts`), `tabCounterMode` (int `0..2` with legacy `tabCounter` bool fallback), and recognizes `transitionAnimation`.
+  - **New `v13.3.1` / `v13.2.2` keys:** added `inlineResults`, `inlineCurrencyRates`, `inlineUnitConversion`, `inlineTimeZones`, `inlineDigitGrouping`; remapped `inlineMathResult` to calculator sub-flag with real unit/timezone/digit-grouping evaluators.
+  - **Promoted out of `KNOWN_UNSUPPORTED_KEYS`:** `dividerStyle` (aligned `0=Hidden, 1=Hairlines, 2=Segments/Stock` + one-time localStorage migration), `iosChatHeader`, `iosNavigationBarStyle`, `profileMusicCard`, and all 6 `*TargetCurrency` keys.
+  - **`DOUBLE_TAP_REMAP`:** fixed `FORWARD` (`4 <-> 11`) and `COPY` (`3 <-> 13`), wired `DOUBLE_TAP_ACTIONS.COPY` in `bubbles.ts`.
+  - **Sections:** recognizes `aiConfig` (camelCase) and `custompills` (lowercase) and reports them as unsupported when non-empty.
+  - **ID collision:** detects `exteraGram` flavor and remaps `MainMenuItem` ID `107 -> 109` via `remapExteraGramMenuIds`.
+- [x] **Pill Stack completion (`PILLS-02`, `PILLS-11`):**
+  - Added ↑/↓ reorder buttons and drag-and-drop in `exterayondPillStackTab.tsx` (`movePill` / `reorderActivePill`).
+  - Added `GOLD` (`12`) pill (`pax-gold`), fixed `GRAM` price (`gram-2`, fallback `0.003` separate from `TON = 5.5`), and added target-currency selection (`OEPill*TargetCurrency`).
+- [x] **Appearance Color & Monet engine overhaul (`THEME-01`):** decoupled `OEAppearancePaletteMode = 1` from `OEAppearanceThemePalette`, replaced HSL hacks with perceptual OKLCH Material 3 tonal engine (`src/lib/exterayondOklchPalette.ts`) for Light & Dark themes with WCAG `enforceLinkContrast (>= 4.5)`, expanded Web K + `--oe-m3-*` CSS tokens + `.night` mirror overrides, and shipped unified Color Engine UI with live swatches and reset.
+- [x] **Ghost Mode `ghostScheduledSend` (`appMessagesManager.ts`):** allowed scheduled send in Saved Messages and bots + added `ScheduledGuard` (`markGhostScheduledGuard` / `isGhostScheduledGuardActive`) to suppress immediate read-after-send.
+- [x] **`OEMapFixCoordinateDrift` default:** flipped default from `false` to `true` to match `exteraless v13.3.1` `NekoConfig.java:296`.
+- [x] **Do not count no-op keys as applied:** demoted `hideCameraTile`, `wideFeedPosts`, and `widePostsInFeed` out of `SUPPORTED` into `KNOWN_UNSUPPORTED_KEYS` (until `FEED` lands).
 
 ---
 
@@ -52,18 +52,18 @@ Fix these before tagging Release 1.0:
 
 ### 2.1. Breaking Structural Conflicts
 
-| Conflict Area | `exteraless v13.3.1` | `exteraGram v13.2.2` | `exterayond` (`56d37834f`) | Impact / Resolution |
+| Conflict Area | `exteraless v13.3.1` | `exteraGram v13.2.2` | `exterayond` (current) | Impact / Resolution |
 | --- | --- | --- | --- | --- |
-| **`MainMenuItem` ID `107`** | `GHOST_MODE = 107`, `WALLET = 109` | **`WALLET = 107`** (no `GHOST_MODE`) | `GHOST_MODE = 107`, `WALLET = 109` | Importing `mainMenuLayout` from `exteraGram v13.2.2` silently swaps Wallet with Ghost Mode. Detect schema flavor or warn on ID `107`. |
-| **`dividerStyle` enum & default** | `0=HIDDEN, 1=LINE` *(default)*, `2=SEGMENTS` | `0=HIDDEN, 1=LINE` *(default)*, `2=SEGMENTS` | `0=cards` *(default)*, `1=hairlines, 2=hidden` | **`0 ↔ 2` inverted** and wrong default. Migrate localStorage + align enum to Android + move to `SUPPORTED` in `etgBackup.ts`. |
-| **`inlineMathResult` semantics** | Master = `inlineResults`; `inlineMathResult` = calculator sub-flag | Master = `inlineResults`; `inlineMathResult` = calculator sub-flag | `inlineMathResult` = master switch | Disabling only calculator on mobile turns off the entire inline suite in `exterayond`. Split keys and remap cleanly. |
-| **`inlineTimeZones` / `inlineDigitGrouping` upstream clash** | `true` / `false` | **`false` / `true`** | Sub-flags missing | Upstream forks disagree on defaults — pick explicit web defaults and preserve imported values faithfully. |
-| **`pluginsSafeMode` / `pluginsDevMode` security** | Check before sync | **Excluded from `.extera`** (`PreferencesUtils.java:78-82`) | **Exported & applied** from untrusted `.extera` | Security risk: untrusted backup can disable Safe Mode or enable Dev Mode. Remove from backup apply/export. |
-| **`.extera` section casing** | `exteraconfig`, `pillstackconfig`, `mainconfig` | Adds **`aiConfig`** *(camelCase!)* and **`custompills`** *(lowercase!)* | Only original 3 sections | Silently drops AI roles and custom pills on import. |
-| **Renamed config keys** | Keeps legacy aliases | `widePostsInChannels` / `widePostsInFeed`, `tabCounterMode`, `transitionAnimation` | Old `wideChannelPosts`, `wideFeedPosts`, `tabCounter`, `springAnimations` | Values dropped bidirectionally when exchanging `.extera` with `exteraGram v13.2.2`. |
-| **`DOUBLE_TAP_REMAP`** | `COPY=3`, `FORWARD=4` | `COPY=3`, `FORWARD=4` | Both remapped to `-1` (`etgBackup.ts:127-136`) | `DOUBLE_TAP_ACTIONS.FORWARD (11)` already exists in `exterayond` but gets lost on import. |
-| **Android-only `exteraGram` keys absent in `exteraless`** | Missing | Has `headerBlurStyle`, `newFabStyle`, `newProfileActionsStyle`, `stickerCornerRoundness`, `hideNavigationBarLabels`, `showForwardsCount` | Missing | Track separately as optional P2 items; never fake in backup. |
-| **`exteraless`-only keys absent in `exteraGram`** | Has `iosChatHeader`, `iosNavigationBarStyle`, `profileMusicCard`, `eth`/`eur`/`goldTargetCurrency` | Absent | Partially present (stuck in `KNOWN_UNSUPPORTED_KEYS`) | Safe to promote in `etgBackup.ts` with `exteraless` compatibility. |
+| **`MainMenuItem` ID `107`** | `GHOST_MODE = 107`, `WALLET = 109` | **`WALLET = 107`** (no `GHOST_MODE`) | `GHOST_MODE = 107`, `WALLET = 109` | **Resolved:** `detectExteraGramFlavor` + `remapExteraGramMenuIds` remaps `107 -> 109` on exteraGram imports. |
+| **`dividerStyle` enum & default** | `0=HIDDEN, 1=LINE` *(default)*, `2=SEGMENTS` | `0=HIDDEN, 1=LINE` *(default)*, `2=SEGMENTS` | `0=hidden, 1=hairlines, 2=stock cards` *(default)* | **Resolved:** enum aligned `0 ↔ 2`, one-time `exterayond-divider-enum-v2` migration, promoted to `SUPPORTED`. |
+| **`inlineMathResult` semantics** | Master = `inlineResults`; `inlineMathResult` = calculator sub-flag | Master = `inlineResults`; `inlineMathResult` = calculator sub-flag | Split: `OEChatsInlineResults` master + 5 sub-flags | **Resolved:** real evaluators for math, currency, units, time zones, and digit grouping. |
+| **`inlineTimeZones` / `inlineDigitGrouping` upstream clash** | `true` / `false` | **`false` / `true`** | `true` / `false` *(exteraless defaults)* | **Resolved:** explicit defaults chosen; imported values preserved faithfully. |
+| **`pluginsSafeMode` / `pluginsDevMode` security** | Check before sync | **Excluded from `.extera`** (`PreferencesUtils.java:78-82`) | **Excluded (`EXCLUDED_SECURITY_KEYS`)** | **Resolved:** never exported, applied, or counted. |
+| **`.extera` section casing** | `exteraconfig`, `pillstackconfig`, `mainconfig` | Adds **`aiConfig`** *(camelCase!)* and **`custompills`** *(lowercase!)* | Recognized & reported unsupported | **Resolved:** non-empty `aiConfig`/`custompills` reported in `unsupported`. |
+| **Renamed config keys** | Keeps legacy aliases | `widePostsInChannels` / `widePostsInFeed`, `tabCounterMode`, `transitionAnimation` | Aliases wired (`widePostsInFeed` awaits `FEED`) | **Mostly resolved:** `widePostsInChannels` & `tabCounterMode` bidirectional; `transitionAnimation` recognized. |
+| **`DOUBLE_TAP_REMAP`** | `COPY=3`, `FORWARD=4` | `COPY=3`, `FORWARD=4` | `COPY (3 <-> 13)`, `FORWARD (4 <-> 11)` | **Resolved:** both directions mapped cleanly. |
+| **Android-only `exteraGram` keys absent in `exteraless`** | Missing | Has `headerBlurStyle`, `newFabStyle`, `newProfileActionsStyle`, `stickerCornerRoundness`, `hideNavigationBarLabels`, `showForwardsCount` | Recognized as unsupported | Track separately as optional P2 items; never fake in backup. |
+| **`exteraless`-only keys absent in `exteraGram`** | Has `iosChatHeader`, `iosNavigationBarStyle`, `profileMusicCard`, `eth`/`eur`/`goldTargetCurrency` | Absent | All promoted to `SUPPORTED` | **Resolved:** full `exteraless` round-trip compatibility. |
 
 ### 2.2. Default & Behavioral Mismatches
 
@@ -80,7 +80,7 @@ Fix these before tagging Release 1.0:
 | `stickerSize` | `12.0` | — | `14` |
 | `bottomButton` / `OEChatsBottomButton` | `2` | — | `1` |
 | `widePostsInFeed` | `true` | — | `false` *(no-op until `FEED` lands)* |
-| `OEMapFixCoordinateDrift` | — | `true` | `false` |
+| `OEMapFixCoordinateDrift` | — | `true` | `true` *(aligned)* |
 | `MD3_STYLE_COUNT` | — | `9` (`+ QrScanner`) | `7` (`+ web-only Md3Dialogs`) |
 | `OEAppearanceSectionRadius` / `bubbleRadius` | `20` / `17` dp | `20` / `17` dp | `20` / `17` unset CSS vars (stock fallback), jumping sharply at `19`/`21` and `16` |
 | `NekoConfig.ignoreContentRestrictions` | — | `true` | Follows server `sensitive_enabled` |
@@ -99,10 +99,10 @@ Fix these before tagging Release 1.0:
   - **Full Web K & Android `.icons` coverage:** expand `ANDROID_TO_WEB_ICON_MAP` in `src/lib/exterayondIconPacks.ts` from 76 entries to full `BaseIconPacks` / Android drawable parity (~500+ keys → `src/icons.ts`), fix dynamic icon updates that omit `data-oe-icon` (e.g., `src/components/sendingStatusIcon.ts:390`), and ensure all Web K `.tgico` / sidebar / chat / header / player / folder icons respond cleanly.
   - **Visual Pack Preview & Live Icon Picker (`src/components/sidebarLeft/tabs/exterayondIconPacksTab.tsx`):** add preview strips (`IconPackPreviewView`) on every pack card showing key Material You / chat / nav icons, plus interactive on-screen icon picker mode (`IconPickerController` + `ReplaceIconBottomSheet` web analog) to click any UI icon and replace/reset it directly.
   - **`.extera` backup sync (`src/lib/exteraBackup/etgBackup.ts`):** wire bidirectional mapping for `iconPack` (`exteraGram`) and `iconReplacements` (`exteraless` / `NaConfig`).
-- [ ] **Appearance Color & Material You Theme Engine Overhaul (`THEME-01`):**
-  - **Perceptual HCT / OKLCH M3 tonal engine (`src/stores/exterayondThemePalette.ts`):** replace the 7-variable `rgbaToHsla` hack (`deriveMonetTone` / `tintPaletteSurface`) with proper Material 3 tonal roles (`surfaceContainerLowest..Highest`, `primary`, `onPrimary`, `primaryContainer`, `onPrimaryContainer`, `secondaryContainer`, `outline`, `outlineVariant`) for both Light and Dark themes, plus WCAG `enforceLinkContrast (>= 4.5)` matching `MonetHelper.java` and `Telemone` vs `Classic` style options.
-  - **Full Web K visual token coverage:** wire derived M3 tokens into outgoing message bubbles, links, active tabs/pills/chips, switches/sliders, FAB/primary buttons, unread badges, hover/selection states, and `.night` mirror overlays without leaking into stock mode when disabled.
-  - **Clean, unified Appearance color UX (`src/components/sidebarLeft/tabs/exterayondAppearanceTab.tsx`):** replace the confusing pair of coupled controls (`ThemePalette` toggle + `PaletteMode` dropdown fighting with `AccentColorSection` and solid chat background color) with a single clear Color Engine selector (`Stock` / `Material Dark` / `Material You (Monet)`), an explicit seed source choice (`Accent` / `Wallpaper` / `Custom`), live contrast-checked preview swatches, and clean reset back to stock Web K.
+- [x] **Appearance Color & Material You Theme Engine Overhaul (`THEME-01`):**
+  - Perceptual OKLCH M3 tonal engine (`src/lib/exterayondOklchPalette.ts`) for Light & Dark themes with WCAG `enforceLinkContrast (>= 4.5)` and `Telemone` / `Classic` styles.
+  - Full Web K + `--oe-m3-*` token coverage, `.night` mirror overrides, `:root.oe-monet-active` styling, and zero-leak inline restore on Stock.
+  - Unified Appearance Color Engine UI (`Stock` / `Material Dark` / `Material You (Monet)`), Seed Source (`Accent` / `Wallpaper` / `Custom`), live contrast-checked swatch strip, and clean Reset to Stock row.
 - [ ] **Channel Feed (`FEED-01..06`, `THEME-03`, `v13.3.1` Feed Categories):** unified broadcast channels feed tab, feed categories/filtering, unread counter (`showFeedUnreadCounter`), and wire `OEChatsWideFeedPosts` / `widePostsInFeed`.
 - [ ] **Custom Translator (`TRANS-01..18` + `TranslateBeforeSend`):** multi-provider translation (Google / Yandex / Microsoft / DeepL / AI / native TG), auto-translate rules, language exclusions, and composer translate-before-send wrapper.
 
