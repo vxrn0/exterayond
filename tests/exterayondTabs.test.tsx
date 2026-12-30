@@ -728,6 +728,7 @@ describe('the exteraless Chats tab', () => {
     const selectTitles = [...document.querySelectorAll<HTMLElement>('.exterayond-select-row')]
     .map((row) => selectRowTitle(row));
     expect(selectTitles).toEqual([
+      'Exterayond.InlineAngleUnit',
       'Exterayond.BottomButton',
       'Exterayond.OpenLinkPolicy',
       'Exterayond.HashtagSearch.Chats',
@@ -735,7 +736,9 @@ describe('the exteraless Chats tab', () => {
       'Exterayond.DoubleTapIncoming',
       'Exterayond.DoubleTapOutgoing',
       'Exterayond.StickerShape',
-      'Exterayond.StickerTime'
+      'Exterayond.StickerTime',
+      'Exterayond.Chats.SwipeLeft',
+      'Exterayond.Chats.SwipeRight'
     ]);
 
     const sliders = [...document.querySelectorAll<HTMLElement>('.range-setting-selector')]
