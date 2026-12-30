@@ -8057,6 +8057,7 @@ const lang = {
   'Exterayond.ColorEngine.Style.Telemone': 'Telemone (Vivid)',
   'Exterayond.ColorEngine.Style.Classic': 'Classic (Neutral)',
   'Exterayond.ColorEngine.SeedSource': 'Seed Color Source',
+  'Exterayond.ColorEngine.Seed.Auto': 'Auto',
   'Exterayond.ColorEngine.Seed.Accent': 'Accent Color',
   'Exterayond.ColorEngine.Seed.Wallpaper': 'Chat Wallpaper',
   'Exterayond.ColorEngine.Seed.Custom': 'Custom Color',

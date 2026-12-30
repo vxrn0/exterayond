@@ -335,13 +335,14 @@ const ExterayondAppearance = () => {
             title="Exterayond.ColorEngine.SeedSource"
             value={exterayondSettings.OEAppearanceColorSeedSource}
             options={[
-              {value: 0, label: 'Exterayond.ColorEngine.Seed.Accent'},
-              {value: 1, label: 'Exterayond.ColorEngine.Seed.Wallpaper'},
-              {value: 2, label: 'Exterayond.ColorEngine.Seed.Custom'}
+              {value: 0, label: 'Exterayond.ColorEngine.Seed.Auto'},
+              {value: 1, label: 'Exterayond.ColorEngine.Seed.Accent'},
+              {value: 2, label: 'Exterayond.ColorEngine.Seed.Wallpaper'},
+              {value: 3, label: 'Exterayond.ColorEngine.Seed.Custom'}
             ]}
             onChange={(value) => setExterayondSetting('OEAppearanceColorSeedSource', value)}
           />
-          <Show when={exterayondSettings.OEAppearanceColorSeedSource === 2}>
+          <Show when={exterayondSettings.OEAppearanceColorSeedSource === 3}>
             <div class="oe-custom-seed-row">
               <span>{i18n('Exterayond.ColorEngine.CustomSeed')}</span>
               <span class="oe-custom-seed-controls">

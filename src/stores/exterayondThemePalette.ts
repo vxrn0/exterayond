@@ -1,4 +1,4 @@
-import {hexToRgb} from '@helpers/color';
+import {hexToRgb, hslaToRgba, rgbaToHsla} from '@helpers/color';
 import themeController from '@helpers/themeController';
 import customProperties from '@helpers/dom/customProperties';
 import {hotListen} from '@helpers/hotModule';
@@ -76,16 +76,21 @@ export const getEffectiveColorEngine = (
 };
 
 export const tintPaletteSurface = (surfaceHex: string, tintHex: string): string => {
-  const palette = deriveMaterial3Palette(tintHex, true, 'classic');
-  const map: Record<string, string> = {
-    '#141414': palette.surfaceContainer,
-    '#0d0d0d': palette.surfaceContainerLowest,
-    '#1c1c1e': palette.surfaceContainerHigh,
-    '#151517': palette.surfaceContainerLow,
-    '#232326': palette.outlineVariant,
-    '#5a5d63': palette.outline
-  };
-  return map[surfaceHex.toLowerCase()] ?? surfaceHex;
+  const [tr, tg, tb] = hexToRgb(tintHex);
+  // * an achromatic source (a gray or black pick) carries no hue: the surface
+  // * keeps its own instead of inheriting hue 0
+  if(tr === tg && tg === tb) return surfaceHex;
+
+  const source = rgbaToHsla(tr, tg, tb);
+  const surface = rgbaToHsla(...hexToRgb(surfaceHex));
+  if(source.s > 0) {
+    const h = ((source.h % 360) + 360) % 360;
+    const s = Math.min(surface.s + source.s * 0.4, 24);
+    const [r, g, b] = hslaToRgba(h, s, surface.l, 1);
+    return '#' + [r, g, b].map((c) => c.toString(16).padStart(2, '0')).join('');
+  }
+
+  return surfaceHex;
 };
 
 export const resolveThemePaletteSurfaces = (
@@ -122,7 +127,7 @@ export const resolveThemePaletteSurfaces = (
   }
 
   if(!isDark) return undefined;
-  if(!tintHex) return {...THEME_PALETTE_SURFACES};
+  if(!tintHex) return THEME_PALETTE_SURFACES;
 
   const out: Record<string, string> = {};
   for(const key of THEME_PALETTE_SURFACE_KEYS) {
@@ -239,14 +244,18 @@ export const resolvePaletteTintSource = (
     '#' + ((wallPaper.settings.background_color >>> 0) & 0xffffff).toString(16).padStart(6, '0') :
     undefined;
 
-  // Explicit seed source selector (THEME-01)
-  if(seedSource === 2 && isHexColor(customSeedHex.trim())) {
+  // Explicit seed source selector (THEME-01):
+  //   0 = Auto (wallBgHex > explicitAccent > wallpaperDerivedHex > accentHex)
+  //   1 = Accent
+  //   2 = Wallpaper
+  //   3 = Custom
+  if(seedSource === 3 && isHexColor(customSeedHex.trim())) {
     return customSeedHex.trim().toLowerCase();
   }
-  if(seedSource === 1) {
+  if(seedSource === 2) {
     return wallBgHex ?? wallpaperDerivedHex ?? accentHex;
   }
-  if(seedSource === 0 && accentHex) {
+  if(seedSource === 1 && accentHex) {
     return accentHex;
   }
 

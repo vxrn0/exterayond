@@ -846,7 +846,7 @@ const NUMERIC_RANGES: {[K in NumericKey]: readonly [min: number, max: number]} =
   /** Theme palette mode (`THEME-01`). */
   OEAppearancePaletteMode: [0, 1],
   OEAppearanceMonetStyle: [0, 1],
-  OEAppearanceColorSeedSource: [0, 2],
+  OEAppearanceColorSeedSource: [0, 3],
   /** Built-in base icon set (`ICONS-07`): 0 stock, 1 Solar, 2 Remix, 3 Material Symbols. */
   OEAppearanceBaseIconPack: [0, 3],
   /** Custom Translator provider (`TRANS-01..18`): 0 TG, 1 Google, 2 Yandex, 3 MyMemory, 4 DeepL, 5 AI. */
