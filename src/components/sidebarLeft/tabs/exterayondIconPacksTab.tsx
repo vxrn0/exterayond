@@ -11,7 +11,7 @@ import {ROW_CHECKBOX_FIELD_TOGGLE_CLASS} from '@components/rowFieldClasses';
 import Icons from '@/icons';
 import I18n, {i18n} from '@lib/langPack';
 import rootScope from '@lib/rootScope';
-import {bindManagersToSession} from '@lib/appManagers/managers';
+import {bindManagersToSession} from '@lib/accounts/bindManagersToAccount';
 import {
   ExterayondIconPack,
   createCustomIconPack,
@@ -529,12 +529,12 @@ const ExterayondIconPacks = () => {
                     onClick={() => selectBasePack(meta.id)}
                   >
                     <span class="oe-icon-pack-base-card-header">
-                      <span class="oe-icon-pack-base-card-title">{meta.label}</span>
+                      <span class="oe-icon-pack-base-card-title">{i18n(meta.nameKey)}</span>
                       <Show when={isSelected()}>
                         <IconTsx icon="check" class="oe-icon-pack-base-card-check" data-oe-icon-stock="1" />
                       </Show>
                     </span>
-                    <span class="oe-icon-pack-base-card-desc">{meta.description}</span>
+                    <span class="oe-icon-pack-base-card-desc">{i18n(meta.subtitleKey)}</span>
                     <IconPackPreviewStrip icons={previewIcons()} getAssetUrl={getUrl} />
                   </button>
                 );
