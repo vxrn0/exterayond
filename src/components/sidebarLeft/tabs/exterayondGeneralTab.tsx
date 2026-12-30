@@ -6,7 +6,8 @@ import {i18n} from '@lib/langPack';
 import {useExterayondSettings} from '@stores/exterayondSettings';
 import {isArchiveHidden, setArchiveHidden} from '@stores/exterayondPreferences';
 import {InputFieldTsx} from '@components/inputFieldTsx';
-import {Show} from 'solid-js';
+import {createSignal, For, onMount, Show} from 'solid-js';
+import {getSignedInAccountEntries, type SignedInAccountEntry} from '@lib/exterayondBotRouter';
 import {
   clearBossLockPin,
   hasBossLockPin,
@@ -25,6 +26,11 @@ import I18n from '@lib/langPack';
  */
 const General = () => {
   const [exterayondSettings, setExterayondSetting] = useExterayondSettings();
+  const [botAccounts, setBotAccounts] = createSignal<SignedInAccountEntry[]>([]);
+
+  onMount(() => {
+    void getSignedInAccountEntries().then(setBotAccounts);
+  });
 
   const openBossPinDialog = () => {
     createPopup(() => {
@@ -241,6 +247,43 @@ const General = () => {
           <Row.Title>{i18n('Exterayond.Desktop.AccountShortcuts')}</Row.Title>
           <Row.Subtitle>{i18n('Exterayond.Desktop.AccountShortcuts.Info')}</Row.Subtitle>
         </Row>
+        <Row>
+          <Row.CheckboxFieldToggle>
+            <CheckboxFieldTsx
+              toggle
+              checked={exterayondSettings.OEGeneralBotPrivacyEnabled}
+              onChange={(value) => setExterayondSetting('OEGeneralBotPrivacyEnabled', value)}
+            />
+          </Row.CheckboxFieldToggle>
+          <Row.Title>{i18n('Exterayond.BotRouter.Enable')}</Row.Title>
+          <Row.Subtitle>{i18n('Exterayond.BotRouter.Enable.Info')}</Row.Subtitle>
+        </Row>
+        <Show when={exterayondSettings.OEGeneralBotPrivacyEnabled}>
+          <Row>
+            <Row.CheckboxFieldToggle>
+              <CheckboxFieldTsx
+                toggle
+                checked={exterayondSettings.OEGeneralBotPrivacyAlwaysAsk}
+                onChange={(value) => setExterayondSetting('OEGeneralBotPrivacyAlwaysAsk', value)}
+              />
+            </Row.CheckboxFieldToggle>
+            <Row.Title>{i18n('Exterayond.BotRouter.AlwaysAsk')}</Row.Title>
+            <Row.Subtitle>{i18n('Exterayond.BotRouter.AlwaysAsk.Info')}</Row.Subtitle>
+          </Row>
+          <Row>
+            <Row.Title>{i18n('Exterayond.BotRouter.PreferredAccount')}</Row.Title>
+            <select
+              class="exterayond-select"
+              value={exterayondSettings.OEGeneralBotPrivacyUserId}
+              onChange={(e) => setExterayondSetting('OEGeneralBotPrivacyUserId', e.currentTarget.value)}
+            >
+              <option value="">{i18n('Exterayond.BotRouter.AccountNone')}</option>
+              <For each={botAccounts()}>
+                {(entry) => <option value={String(entry.userId)}>{entry.label}</option>}
+              </For>
+            </select>
+          </Row>
+        </Show>
         <Row>
           <Row.CheckboxFieldToggle>
             <CheckboxFieldTsx

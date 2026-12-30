@@ -43,6 +43,7 @@ import crossfadeContent, {STATUS_CROSSFADE_DURATION} from '@helpers/dom/crossfad
 import whichChild from '@helpers/dom/whichChild';
 import singleInstance from '@lib/singleInstance';
 import {hideToast, toast, toastNew} from '@components/toast';
+import {maybeRouteBotToPreferredAccount} from '@lib/exterayondBotRouter';
 import debounce from '@helpers/schedulers/debounce';
 import pause from '@helpers/schedulers/pause';
 import MEDIA_MIME_TYPES_SUPPORTED from '@environment/mediaMimeTypesSupport';
@@ -4058,12 +4059,25 @@ export class AppImManager extends EventListenerBase<{
   }
 
   public async setInnerPeer(options: ChatSetInnerPeerOptions) {
+    const managers = bindManagersToSession(this.managers);
     let {peerId} = options;
     if(peerId === NULL_PEER_ID || !peerId) {
       return;
     }
 
     peerId = options.peerId = await this.getPeerMigratedTo(peerId) || peerId;
+
+    if(peerId.isUser()) {
+      const shouldContinue = await maybeRouteBotToPreferredAccount(
+        peerId,
+        managers,
+        () => { void this.setInnerPeer(options); },
+        options.startParam
+      );
+      if(!shouldContinue) {
+        return;
+      }
+    }
 
     if(!options.type) {
       if(options.threadId) {

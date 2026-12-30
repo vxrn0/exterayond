@@ -782,7 +782,14 @@ export const OE_DEFAULTS = {
    * `OEMapPreviewProvider`: 0 Telegram, 1 Yandex Static Maps, 2 Off.
    */
   OEMapPreviewProvider: 0,
-  OEMapFixCoordinateDrift: true
+  OEMapFixCoordinateDrift: true,
+  /**
+   * Multi-account Bot Privacy Routing (`v13.3.1`):
+   * routes opening bot chats to a preferred signed-in account or asks first.
+   */
+  OEGeneralBotPrivacyEnabled: false,
+  OEGeneralBotPrivacyAlwaysAsk: true,
+  OEGeneralBotPrivacyUserId: ''
 } as const;
 
 export type ExterayondSettingsKey = keyof typeof OE_DEFAULTS;
