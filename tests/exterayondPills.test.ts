@@ -75,7 +75,19 @@ describe('pill stack layout (PillStackConfig contract)', () => {
     setExterayondSetting('OEPillActivePills', '5,6');
     expect(getVisiblePillIds()).toEqual([PILL_IDS.CACHE]);
     expect(exterayondSettings.OEPillActivePills).toBe('5,6');
-    expect(WEB_PILL_REGISTRY.map((pill) => pill.id)).toEqual([PILL_IDS.CACHE, PILL_IDS.GHOST, PILL_IDS.LAST_SEEN]);
+    expect(WEB_PILL_REGISTRY.map((pill) => pill.id)).toEqual([
+      PILL_IDS.CACHE,
+      PILL_IDS.GHOST,
+      PILL_IDS.LAST_SEEN,
+      PILL_IDS.DC_PING,
+      PILL_IDS.WEATHER,
+      PILL_IDS.USD,
+      PILL_IDS.EUR,
+      PILL_IDS.BTC,
+      PILL_IDS.ETH,
+      PILL_IDS.GRAM,
+      PILL_IDS.GOLD
+    ]);
   });
 
   it('setPillActive moves a pill between the lists like Android setPillActive', () => {
@@ -101,9 +113,21 @@ describe('pill stack layout (PillStackConfig contract)', () => {
     // * an id listed as both hidden and active reads active (Android loadConfig),
     // * and registered pills in neither list appear in hidden (sanitizePills)
     setExterayondSetting('OEPillHiddenPills', '5');
-    expect(getHubPillGroups()).toEqual({active: [PILL_IDS.CACHE], hidden: [PILL_IDS.GHOST, PILL_IDS.LAST_SEEN]});
+    const rest = [
+      PILL_IDS.GHOST,
+      PILL_IDS.LAST_SEEN,
+      PILL_IDS.DC_PING,
+      PILL_IDS.WEATHER,
+      PILL_IDS.USD,
+      PILL_IDS.EUR,
+      PILL_IDS.BTC,
+      PILL_IDS.ETH,
+      PILL_IDS.GRAM,
+      PILL_IDS.GOLD
+    ];
+    expect(getHubPillGroups()).toEqual({active: [PILL_IDS.CACHE], hidden: rest});
     setPillActive(PILL_IDS.CACHE, false);
-    expect(getHubPillGroups()).toEqual({active: [], hidden: [PILL_IDS.CACHE, PILL_IDS.GHOST, PILL_IDS.LAST_SEEN]});
+    expect(getHubPillGroups()).toEqual({active: [], hidden: [PILL_IDS.CACHE, ...rest]});
   });
 });
 
