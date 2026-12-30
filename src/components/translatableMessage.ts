@@ -58,6 +58,17 @@ export function TranslatableMessageTsx(props: {
   }
 
   const translate = (lang: string, onlyCache?: boolean) => {
+    if(exterayondSettings.OETransProvider !== 0) {
+      if(onlyCache) {
+        return {cached: false, result: Promise.resolve(undefined as TextWithEntities)};
+      }
+      const source = originalText?.text || props.message?.message || props.textWithEntities?.text || '';
+      const result = import('@lib/exterayondTranslator')
+      .then(({translateWithCustomProvider}) => translateWithCustomProvider(source, lang))
+      .then((text): TextWithEntities => ({_: 'textWithEntities', text, entities: []}));
+      return {cached: false, result};
+    }
+
     return modifyAckedPromise(rootScope.managers.acknowledged.appTranslationsManager.translateText({
       ...(props.message ? {
         peerId: props.message.peerId,

@@ -65,13 +65,32 @@ export const Result = (props: {
         };
       }
 
-      return {
-        type: 'text',
-        value: await managers.appTranslationsManager.translateText({
-          ...(props.message ? {peerId: props.message.peerId, mid: props.message.mid} : {text: props.textWithEntities}),
-          lang
-        })
-      };
+      const {exterayondSettings} = await import('@stores/exterayondSettings');
+      if(exterayondSettings.OETransProvider !== 0) {
+        const sourceText = props.originalTextWithEntities?.text || props.textWithEntities?.text || props.message?.message || '';
+        const {translateWithCustomProvider} = await import('@lib/exterayondTranslator');
+        const translatedText = await translateWithCustomProvider(sourceText, lang);
+        const finalText = exterayondSettings.OETransKeepOriginal && sourceText && translatedText !== sourceText ?
+          `${translatedText}\n\n${sourceText}` :
+          translatedText;
+        return {
+          type: 'text',
+          value: {_: 'textWithEntities', text: finalText, entities: []}
+        };
+      }
+
+      const value = await managers.appTranslationsManager.translateText({
+        ...(props.message ? {peerId: props.message.peerId, mid: props.message.mid} : {text: props.textWithEntities}),
+        lang
+      });
+      const sourceText = props.originalTextWithEntities?.text || props.textWithEntities?.text || props.message?.message || '';
+      if(exterayondSettings.OETransKeepOriginal && sourceText && value?.text && value.text !== sourceText) {
+        return {
+          type: 'text',
+          value: {_: 'textWithEntities', text: `${value.text}\n\n${sourceText}`, entities: []}
+        };
+      }
+      return {type: 'text', value};
     }
   );
 

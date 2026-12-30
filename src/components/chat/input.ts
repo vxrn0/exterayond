@@ -6247,6 +6247,25 @@ export default class ChatInput {
         else this.messageInputField.value = hookResult.text;
       }
     }
+    if(!this.isInputEmpty() && exterayondSettings.OETransBeforeSendEnabled) {
+      const {value: rawText} = this.getValueAndEntities(this.messageInput);
+      try {
+        const {translateBeforeSend} = await import('@lib/exterayondTranslator');
+        const translated = await translateBeforeSend(rawText);
+        if(!isCurrent()) return;
+        if(translated && translated !== rawText) {
+          if(this.messageInputEditor) this.messageInputEditor.replaceAllText(translated, []);
+          else this.messageInputField.value = translated;
+        }
+      } catch(err) {
+        if(!isCurrent()) return;
+        toastNew({
+          langPackKey: 'Exterayond.Translator.BeforeSendFailed',
+          langPackArguments: [err instanceof Error ? err.message : String(err)]
+        });
+        return;
+      }
+    }
     let left = false;
     const result = await ChatInput.sendMessageWithForward({
       inputField: this.messageInputField,

@@ -248,6 +248,30 @@ function SolidMessageBody(props: {
         }
 
         const translateRich = !!snapshot.richMessage && !summarizing;
+        if(!summarizing && !translateRich && exterayondSettings.OETransProvider !== 0) {
+          const controller = new AbortController();
+          activeSummaryAbort = controller;
+          setLoading(true);
+          const {translateWithCustomProvider} = await import('@lib/exterayondTranslator');
+          if(generation !== requestGeneration) return;
+          const translatedText = await translateWithCustomProvider(source.text, language, {signal: controller.signal});
+          if(generation !== requestGeneration) return;
+          activeSummaryAbort = undefined;
+          setPendingTranslation({
+            generation,
+            requestKey,
+            sourceRevision: snapshot.sourceRevision,
+            display: {
+              kind: 'text',
+              sourceRevision: snapshot.sourceRevision,
+              value: wrapTextWithEntities({_: 'textWithEntities', text: translatedText, entities: []}),
+              summary: false
+            }
+          });
+          setLoading(false);
+          return;
+        }
+
         const acknowledged = await (summarizing ?
           modifyAckedPromise(managers.acknowledged.appTranslationsManager.summarizeText({
             peerId: snapshot.message.peerId,
