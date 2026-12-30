@@ -45,6 +45,7 @@ import {getWidgetTheme, watchChatTheme} from '@lib/widgetSandbox/theme';
 import liteMode from '@helpers/liteMode';
 import {measureContentSafeArea, NO_CONTENT_SAFE_AREA} from '@lib/widgetSandbox/safeArea';
 import themeController from '@helpers/themeController';
+import {exterayondSettings} from '@stores/exterayondSettings';
 import type {ContentSafeArea, WidgetHost} from 'widget-sandbox/host/widget-host';
 import styles from '@components/widgetSandbox/widgetBlock.module.scss';
 
@@ -731,9 +732,10 @@ export default function WidgetBlock(props: {
     start();
   };
 
-  /** Keeps its place until it comes near the screen, then starts. */
-  const wait = () => {
+  /** Keeps its place until it comes near the screen (or clicked if autoplay is disabled), then starts. */
+  const wait = (manualOnly = false) => {
     setState('waiting');
+    if(manualOnly) return;
     onEntered(() => {
       if(disposed || untrack(state) !== 'waiting') return;
       stopWaiting = whenNear(element, (props.scrollable ?? props.chat?.bubbles?.scrollable)?.container, startWaiting);
@@ -741,10 +743,15 @@ export default function WidgetBlock(props: {
   };
   let stopWatchingSight: () => void;
 
+  const manualWidgetStart = () => untrack(() => exterayondSettings.OEChatsDontAutoplayWidgets);
+
   if(supported && crashCount() >= MAX_CRASHES) {
     // the bubble was built again (the chat reopened, a caption edited): the same HTML stays stopped
     setState('crashed');
     markComplete();
+  } else if(supported && manualWidgetStart()) {
+    markComplete();
+    wait(true);
   } else if(supported) {
     if(untrack(() => props.lazy)) {
       // nothing of the bubble waits for it: it goes in with the place the widget is known to take
@@ -940,6 +947,17 @@ export default function WidgetBlock(props: {
         <div class={styles.Placeholder}>
           <Show when={state() === 'starting'}>
             <PreloaderTsx class={styles.Preloader} />
+          </Show>
+          <Show when={supported && state() === 'waiting' && manualWidgetStart()}>
+            <IconTsx icon="apps" class={styles.PlaceholderIcon} />
+            <div class={styles.PlaceholderTitle}>{i18n('Widget.Title')}</div>
+            <A11yButton
+              ripple
+              class={classNames(...getPageButtonClasses('primary'), 'rp-overflow', styles.Button)}
+              onClick={startWaiting}
+            >
+              {i18n('Exterayond.Widgets.TapToLoad')}
+            </A11yButton>
           </Show>
           <Show when={!supported || state() === 'crashed' || state() === 'failed'}>
             <IconTsx icon="apps" class={styles.PlaceholderIcon} />
