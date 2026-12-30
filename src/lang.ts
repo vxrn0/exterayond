@@ -8103,6 +8103,13 @@ const lang = {
   'Exterayond.CustomPills.Imported': 'Custom pills imported',
   'Exterayond.CustomPills.ImportFailed': 'Could not import custom pills JSON',
 
+  'Exterayond.ReverseImage.Title': 'Reverse Image Search',
+  'Exterayond.Subtitles.Load': 'Load Subtitles (.srt/.vtt)',
+  'Exterayond.Subtitles.Clear': 'Clear Subtitles',
+  'Exterayond.Subtitles.Loaded': 'Loaded subtitles: %s',
+  'Exterayond.Subtitles.LoadFailed': 'Could not load subtitles file',
+  'Exterayond.Subtitles.Cleared': 'Subtitles cleared',
+
   'Apply': 'Apply'
 };
 

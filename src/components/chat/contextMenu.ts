@@ -140,6 +140,7 @@ import canDeletePollAnswer from '@appManagers/utils/polls/canDeletePollAnswer';
 import {serverNow} from '@helpers/tsNow';
 import blockUserWithConfirmation from '@components/blockUser';
 import {isWalletAvailable, isWalletReleased} from '@lib/wallet/release';
+import {REVERSE_IMAGE_ENGINES, openReverseImageSearch} from '@lib/exterayondReverseImageSearch';
 
 let rateTranscriptionTitleId = 0;
 
@@ -1571,7 +1572,16 @@ export default class ChatContextMenu {
         !this.noForwards &&
         this.message._ === 'message' &&
         canCopyMediaToClipboard(getMediaFromMessage(this.message, true) as CopyableMedia)
-    }, {
+    }, createSubmenuTrigger({
+      options: {
+        icon: 'search',
+        text: 'Exterayond.ReverseImage.Title',
+        verify: () => !this.noForwards &&
+          this.message?._ === 'message' &&
+          getMediaFromMessage(this.message, true)?._ === 'photo'
+      },
+      createSubmenu: this.createReverseImageSubmenu
+    }) as ChatContextMenuButton, {
       // * AYU-02: local edit history captured by AyuMoments for this message
       icon: 'edit',
       text: 'Exterayond.Ayu.EditHistory',
@@ -2997,6 +3007,22 @@ export default class ChatContextMenu {
     const peerId = this.messagePeerId;
     const {default: showExterayondMessageDetailsPopup} = await import('@components/popups/exterayondMessageDetails');
     showExterayondMessageDetailsPopup({peerId, message});
+  };
+
+  private createReverseImageSubmenu = () => {
+    const publicUrl = this.message?._ === 'message' &&
+      this.message.media?._ === 'messageMediaWebPage' &&
+      this.message.media.webpage._ === 'webPage' &&
+      /^https?:\/\/.+\.(?:png|jpe?g|webp|gif)(?:\?.*)?$/i.test(this.message.media.webpage.url) ?
+      this.message.media.webpage.url :
+      undefined;
+    return ButtonMenu({
+      buttons: REVERSE_IMAGE_ENGINES.map((engine) => ({
+        icon: 'search',
+        regularText: engine.name,
+        onClick: () => openReverseImageSearch(engine.id, publicUrl)
+      }))
+    });
   };
 
   private onExportAsImageClick = async() => {
