@@ -2414,7 +2414,7 @@ export default class ChatBubbles {
     if(action === 3) {
       const text = (message as Message.message).message;
       if(text) {
-        void copyTextToClipboard(text);
+        void import('@helpers/clipboard').then(({copyTextToClipboard}) => copyTextToClipboard(text));
         toastNew({langPackKey: 'TextCopied'});
       }
       return;

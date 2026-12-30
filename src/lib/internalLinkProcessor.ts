@@ -2235,7 +2235,7 @@ export class InternalLinkProcessor {
         const {container} = wrapAdaptiveCustomEmoji({
           docId: emojiDocId,
           size: 32,
-          wrapOptions: {middleware}
+          wrapOptions: {middleware: middleware.get()}
         });
         description.append(container);
       } catch{

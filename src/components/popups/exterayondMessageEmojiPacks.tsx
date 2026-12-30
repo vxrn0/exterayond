@@ -1,5 +1,5 @@
-import {For, Show, createSignal, onMount} from 'solid-js';
-import PopupElement, {createPopup} from '@components/popups/indexTsx';
+import {For, Show, createSignal, onMount, useContext} from 'solid-js';
+import PopupElement, {PopupContext, createPopup} from '@components/popups/indexTsx';
 import showStickersPopup from '@components/popups/stickers';
 import {bindManagersToSession} from '@lib/accounts/bindManagersToAccount';
 import {i18n} from '@lib/langPack';
@@ -7,12 +7,14 @@ import rootScope from '@lib/rootScope';
 import type {InputStickerSet, Message} from '@layer';
 import styles from './exterayondMessageEmojiPacks.module.scss';
 
+type NonEmptyStickerSetInput = Exclude<InputStickerSet, InputStickerSet.inputStickerSetEmpty>;
+
 export interface MessageEmojiPackItem {
   id: string;
   title: string;
   shortName: string;
   count: number;
-  stickerSetInput?: InputStickerSet;
+  stickerSetInput?: NonEmptyStickerSetInput;
 }
 
 export interface ExterayondMessageEmojiPacksProps {
@@ -50,7 +52,8 @@ const stickerSetKey = (input: InputStickerSet): string => {
  * native sticker/emoji set viewer when selected (`MessageEmojiPacks`).
  */
 export default function showExterayondMessageEmojiPacksPopup(props: ExterayondMessageEmojiPacksProps) {
-  createPopup(({hide}) => {
+  createPopup(() => {
+    const context = useContext(PopupContext);
     const [loading, setLoading] = createSignal(!props.previewPacks);
     const [packs, setPacks] = createSignal<MessageEmojiPackItem[]>(props.previewPacks ?? []);
     const [error, setError] = createSignal(false);
@@ -66,12 +69,13 @@ export default function showExterayondMessageEmojiPacksPopup(props: ExterayondMe
       void (async() => {
         try {
           const docs = await managers.appEmojiManager.getCustomEmojiDocuments(props.docIds);
-          const uniqueSets = new Map<string, InputStickerSet>();
+          const uniqueSets = new Map<string, NonEmptyStickerSetInput>();
           for(const doc of docs) {
-            if(!doc?.stickerSetInput) continue;
-            const key = stickerSetKey(doc.stickerSetInput);
+            const input = doc?.stickerSetInput;
+            if(!input) continue;
+            const key = stickerSetKey(input);
             if(!uniqueSets.has(key)) {
-              uniqueSets.set(key, doc.stickerSetInput);
+              uniqueSets.set(key, input);
             }
           }
 
@@ -103,11 +107,8 @@ export default function showExterayondMessageEmojiPacksPopup(props: ExterayondMe
 
     const openPack = (pack: MessageEmojiPackItem) => {
       if(!pack.stickerSetInput) return;
-      hide();
-      showStickersPopup({
-        stickerSetInput: pack.stickerSetInput,
-        isEmojis: true
-      });
+      context.hide();
+      showStickersPopup(pack.stickerSetInput, true);
     };
 
     return (

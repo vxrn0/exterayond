@@ -143,6 +143,7 @@ import blockUserWithConfirmation from '@components/blockUser';
 import {isWalletAvailable, isWalletReleased} from '@lib/wallet/release';
 import {REVERSE_IMAGE_ENGINES, openReverseImageSearch} from '@lib/exterayondReverseImageSearch';
 import {isBookmarked, toggleBookmark} from '@lib/exterayondBookmarks';
+import {bindManagersToSession} from '@lib/accounts/bindManagersToAccount';
 import {extractCustomEmojiIds} from '@components/popups/exterayondMessageEmojiPacks';
 
 let rateTranscriptionTitleId = 0;

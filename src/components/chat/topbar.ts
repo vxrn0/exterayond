@@ -10,6 +10,7 @@ import createChatPinnedMessage, {ChatPinnedMessageController} from '@components/
 import getPinnedMessagesKey from '@appManagers/utils/messages/getPinnedMessagesKey';
 import ListenerSetter from '@helpers/listenerSetter';
 import {exterayondSettings, isExterayondGhostModeActive} from '@stores/exterayondSettings';
+import {bindManagersToSession} from '@lib/accounts/bindManagersToAccount';
 import {createGhostIcon} from '@components/exterayondGhostIcon';
 import showDeleteDialogPopup from '@components/popups/deleteDialog';
 import {showPeerReport} from '@components/popups/reportAd';
@@ -778,7 +779,7 @@ export default class ChatTopbar {
       },
       verify: () => exterayondSettings.ChatMenuItemGoToMessage && this.chat.type === ChatType.Chat
     }, {
-      icon: 'eyecross_outline',
+      icon: 'eyecross',
       text: 'Exterayond.ChatMenu.HideTitle',
       onClick: () => {
         this.chat.container.classList.toggle('oe-hide-chat-title');
