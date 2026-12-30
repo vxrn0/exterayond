@@ -8159,6 +8159,47 @@ const lang = {
   'Exterayond.Bookmarks.ClearDesc': 'Remove every locally saved message bookmark from this browser?',
   'Exterayond.Bookmarks.Cleared': 'All bookmarks cleared',
 
+  'Exterayond.StartupFolder': 'Startup Folder',
+  'Exterayond.StartupFolder.First': 'First Folder (Default)',
+  'Exterayond.StartupFolder.Last': 'Last Opened Folder',
+  'Exterayond.StartupFolder.Specific': 'Specific Folder',
+  'Exterayond.StartupFolder.Folder': 'Folder',
+
+  'Exterayond.LocalFolderIcons': 'Local Premium Folder Icons',
+  'Exterayond.LocalFolderIcons.Info': 'Assign local custom emoji badges to folder tabs without Premium.',
+  'Exterayond.LocalFolderIcons.Edit': 'Edit Folder Icons',
+
+  'Exterayond.Forum.ViewAsSidebar': 'View as Sidebar',
+  'Exterayond.Forum.Topics': 'Topics',
+  'Exterayond.Forum.NoTopics': 'No topics found',
+
+  'Exterayond.KeepAttachButton': 'Keep Attach Button',
+  'Exterayond.KeepAttachButton.Info': 'Keep the attach button visible and clickable while typing.',
+  'Exterayond.HideMoneyButton': 'Hide Gift / Stars Button',
+  'Exterayond.HideMoneyButton.Info': 'Hide the gift and paid-message Stars controls in the composer.',
+  'Exterayond.UnreadCapsule': 'Unread Messages Capsule',
+  'Exterayond.UnreadCapsule.Info': 'Display the unread messages divider as a floating pill capsule.',
+  'Exterayond.DontAutoplayWidgets': 'Don\'t Autoplay Widgets',
+  'Exterayond.DontAutoplayWidgets.Info': 'Require clicking inline bot widgets before they start running.',
+  'Exterayond.Widgets.TapToLoad': 'Run Widget',
+  'Exterayond.DisableMarkdown': 'Disable Automatic Markdown',
+  'Exterayond.DisableMarkdown.Info': 'Send **bold**, __italic__, and `code` literally without parsing.',
+  'Exterayond.TextStyle.Order': 'Reorder Formatting Buttons',
+  'Exterayond.TextStyle.ResetOrder': 'Reset Button Order',
+
+  'Exterayond.HideAccountsSection': 'Hide Accounts Section',
+  'Exterayond.HideAccountsSection.Info': 'Hide signed-in accounts and Add Account from the left sidebar menu.',
+  'Exterayond.TitleText': 'Sidebar Title Text',
+  'Exterayond.TitleText.Stock': 'Telegram (Default)',
+  'Exterayond.TitleText.Name': 'Account Name',
+  'Exterayond.TitleText.Username': 'Username',
+  'Exterayond.TitleText.Exterayond': 'exterayond',
+  'Exterayond.TitleText.Custom': 'Custom',
+  'Exterayond.TitleText.CustomLabel': 'Custom Title',
+  'Exterayond.HideIvSummary': 'Hide Instant View Summary',
+  'Exterayond.HideIvSummary.Info': 'Hide preview description text inside Instant View link cards.',
+  'Exterayond.Md3.QrScanner': 'QR Scanner & Code',
+
   'Apply': 'Apply'
 };
 
