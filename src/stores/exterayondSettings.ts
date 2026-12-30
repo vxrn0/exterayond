@@ -740,6 +740,22 @@ export const OE_DEFAULTS = {
    */
   OELookSeasonalEffect: 0,
   OELookSeasonalScope: 0,
+  /** Event/seasonal override (`0=Default, 1=Snow, 2=Fireworks, 3=Blossom, 4=Autumn`). */
+  OEAppearanceEventType: 0,
+  OEAppearanceShowForwardsCount: false,
+  /** Header blur style: 0 Default, 1 Progressive mask-image blur. */
+  OEAppearanceHeaderBlurStyle: 0,
+  /** Sticker corner roundness override: 0 Default, 1 Slight (6px), 2 Medium (12px), 3 Round (20px). */
+  OEAppearanceStickerCornerRoundness: 0,
+  OEAppearanceNewFabStyle: false,
+  OEAppearanceNewProfileActionsStyle: false,
+  OEAppearanceHideNavBarLabels: false,
+  OEChatsShowSpoilersDirectly: false,
+  OEChatsSendCommentAfterForward: false,
+  OEChatsIgnoreBlocked: false,
+  /** Name order: 0 Default, 1 First Last, 2 Last First. */
+  OEGeneralNameOrder: 0,
+  OEGeneralRememberAllBackMessages: false,
   /**
    * iOS-style translucent chat header & navigation bar (`LOOK-24`, `LOOK-25`).
    */
@@ -880,6 +896,10 @@ const NUMERIC_RANGES: {[K in NumericKey]: readonly [min: number, max: number]} =
   /** Seasonal canvas effects (`LOOK-06` & `W-7`). */
   OELookSeasonalEffect: [0, 2],
   OELookSeasonalScope: [0, 2],
+  OEAppearanceEventType: [0, 4],
+  OEAppearanceHeaderBlurStyle: [0, 1],
+  OEAppearanceStickerCornerRoundness: [0, 3],
+  OEGeneralNameOrder: [0, 2],
   /** Theme palette mode (`THEME-01`). */
   OEAppearancePaletteMode: [0, 1],
   OEAppearanceMonetStyle: [0, 1],
@@ -2079,6 +2099,17 @@ if(typeof document !== 'undefined') {
       }
 
       style.setProperty('--oe-sticker-radius', stickerShapeToCss(exterayondSettings.OEChatsStickerShape));
+      const roundness = exterayondSettings.OEAppearanceStickerCornerRoundness;
+      if(roundness > 0) {
+        const px = roundness === 1 ? '6px' : roundness === 2 ? '12px' : '20px';
+        style.setProperty('--oe-sticker-radius', px);
+      }
+      classList.toggle('oe-show-forwards-count', exterayondSettings.OEAppearanceShowForwardsCount);
+      classList.toggle('oe-header-blur-progressive', exterayondSettings.OEAppearanceHeaderBlurStyle === 1);
+      classList.toggle('oe-new-fab-style', exterayondSettings.OEAppearanceNewFabStyle);
+      classList.toggle('oe-new-profile-actions-style', exterayondSettings.OEAppearanceNewProfileActionsStyle);
+      classList.toggle('oe-hide-nav-bar-labels', exterayondSettings.OEAppearanceHideNavBarLabels);
+      classList.toggle('oe-show-spoilers-directly', exterayondSettings.OEChatsShowSpoilersDirectly);
       classList.toggle(
         'oe-icon-packs-enabled',
         exterayondSettings.OEIconPacksEnabled || exterayondSettings.OEAppearanceBaseIconPack > 0
