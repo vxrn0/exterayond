@@ -8,6 +8,10 @@ export default class VisibilityIntersector {
   private locked = false;
 
   constructor(onVisibilityChange: OnVisibilityChange, options?: IntersectionObserverInit) {
+    if(typeof IntersectionObserver !== 'function') {
+      return;
+    }
+
     this.observer = new IntersectionObserver((entries) => {
       if(this.locked) {
         return;
@@ -75,18 +79,18 @@ export default class VisibilityIntersector {
   }
 
   public disconnect() {
-    this.observer.disconnect();
+    this.observer?.disconnect();
     this.items.clear();
   }
 
   public refresh() {
-    this.observer.disconnect();
+    this.observer?.disconnect();
 
     // window.requestAnimationFrame(() => {
     const targets = [...this.items.keys()];
     for(const target of targets) {
       // this.items.set(target, false);
-      this.observer.observe(target);
+      this.observer?.observe(target);
     }
     // });
   }
@@ -94,21 +98,21 @@ export default class VisibilityIntersector {
   public refreshVisible() {
     const visible = this.getVisible();
     for(const target of visible) {
-      this.observer.unobserve(target);
+      this.observer?.unobserve(target);
     }
 
     for(const target of visible) {
-      this.observer.observe(target);
+      this.observer?.observe(target);
     }
   }
 
   public observe(target: TargetType) {
     this.items.set(target, false);
-    this.observer.observe(target);
+    this.observer?.observe(target);
   }
 
   public unobserve(target: TargetType) {
-    this.observer.unobserve(target);
+    this.observer?.unobserve(target);
     this.items.delete(target);
   }
 
