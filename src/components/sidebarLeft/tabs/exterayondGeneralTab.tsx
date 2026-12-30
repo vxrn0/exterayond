@@ -2,8 +2,13 @@ import Row from '@components/rowTsx';
 import Section from '@components/section';
 import CheckboxFieldTsx from '@components/checkboxFieldTsx';
 import ExterayondSelectRow from '@components/exterayondSelectRow';
+import rootScope from '@lib/rootScope';
 import {i18n} from '@lib/langPack';
-import {useExterayondSettings} from '@stores/exterayondSettings';
+import {
+  isPushMutedForAccount,
+  setPushMutedForAccount,
+  useExterayondSettings
+} from '@stores/exterayondSettings';
 import useFolders from '@stores/folders';
 import {FOLDER_ID_ALL} from '@lib/appManagers/constants';
 import {isArchiveHidden, setArchiveHidden} from '@stores/exterayondPreferences';
@@ -410,10 +415,41 @@ const General = () => {
         </Row>
       </Section>
       <Section name="Exterayond.Calls.Section">
+        <ExterayondSelectRow
+          title="Exterayond.General.NameOrder"
+          value={exterayondSettings.OEGeneralNameOrder}
+          options={[
+            {value: 0, label: 'Exterayond.General.NameOrder.Default'},
+            {value: 1, label: 'Exterayond.General.NameOrder.FirstLast'},
+            {value: 2, label: 'Exterayond.General.NameOrder.LastFirst'}
+          ]}
+          onChange={(value) => setExterayondSetting('OEGeneralNameOrder', value)}
+        />
+        <Row>
+          <Row.CheckboxFieldToggle>
+            <CheckboxFieldTsx
+              toggle
+              checked={exterayondSettings.OEGeneralRememberAllBackMessages}
+              onChange={(value) => setExterayondSetting('OEGeneralRememberAllBackMessages', value)}
+            />
+          </Row.CheckboxFieldToggle>
+          <Row.Title>{i18n('Exterayond.General.RememberAllBackMessages')}</Row.Title>
+        </Row>
         <Row clickable={() => void import('@components/popups/exterayondCallDiagnostics').then(({default: showDiagnostics}) => showDiagnostics())}>
           <Row.Icon icon="phone" />
           <Row.Title>{i18n('Exterayond.Calls.Diagnostics')}</Row.Title>
           <Row.Subtitle>{i18n('Exterayond.Calls.Diagnostics.Info')}</Row.Subtitle>
+        </Row>
+        <Row>
+          <Row.CheckboxFieldToggle>
+            <CheckboxFieldTsx
+              toggle
+              checked={isPushMutedForAccount(rootScope.myId)}
+              onChange={(value) => setPushMutedForAccount(rootScope.myId, value)}
+            />
+          </Row.CheckboxFieldToggle>
+          <Row.Title>{i18n('Exterayond.General.MuteAccountPush')}</Row.Title>
+          <Row.Subtitle>{i18n('Exterayond.General.MuteAccountPush.Info')}</Row.Subtitle>
         </Row>
         <Row clickable={() => void import('@components/popups/exterayondPushDiagnostics').then(({default: showPushDiagnostics}) => showPushDiagnostics())}>
           <Row.Icon icon="bell_filled" />

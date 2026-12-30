@@ -7,6 +7,7 @@ import apiManagerProxy from '@lib/apiManagerProxy';
 import rootScope from '@lib/rootScope';
 import type {ActiveAccountNumber} from '@lib/accounts/types';
 import {getOtherAccountManagers} from '@lib/getProxiedManagers';
+import {exterayondSettings} from '@stores/exterayondSettings';
 
 export type GetPeerTitleOptions = {
   peerId: PeerId,
@@ -59,8 +60,14 @@ export default async function getPeerTitleText(options: GetPeerTitleOptions): Pr
         const username = getPeerActiveUsernames(user)[0] || '';
         if(username) title = '@' + username;
       } else {
-        if(user.first_name) title += user.first_name;
-        if(user.last_name && (!onlyFirstName || !title)) title += ' ' + user.last_name;
+        const lastFirst = exterayondSettings.OEGeneralNameOrder === 2 && !onlyFirstName;
+        if(lastFirst) {
+          if(user.last_name) title += user.last_name;
+          if(user.first_name) title += (title ? ' ' : '') + user.first_name;
+        } else {
+          if(user.first_name) title += user.first_name;
+          if(user.last_name && (!onlyFirstName || !title)) title += ' ' + user.last_name;
+        }
       }
     }
 

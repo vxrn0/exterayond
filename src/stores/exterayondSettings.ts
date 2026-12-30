@@ -243,6 +243,10 @@ export const OE_DEFAULTS = {
    * menu's linked-chat item (the web's own "View Discussion" row).
    */
   ChatMenuItemLinkedChat: true,
+  ChatMenuItemToBeginning: false,
+  ChatMenuItemGoToMessage: false,
+  ChatMenuItemHideTitle: false,
+  ChatMenuItemDeleteOwnMessages: false,
   /**
    * Android NaConfig.MediaViewerMenuItemForward ("Forward", default true):
    * the media viewer menu's Forward item (PhotoViewer:6175). The web gates
@@ -255,6 +259,9 @@ export const OE_DEFAULTS = {
   MediaViewerMenuItemEdit: true,
   MediaViewerMenuItemDelete: true,
   MediaViewerMenuItemRotate: true,
+  MediaViewerMenuItemNoQuoteForward: false,
+  MediaViewerMenuItemScanQRCode: false,
+  MediaViewerMenuItemSetProfilePhoto: true,
   /**
    * Android NaConfig.ActionBarButtonForward ("Forward", default true): the
    * forward button of the selection action bar (ChatActivity:11327), plus
@@ -266,6 +273,18 @@ export const OE_DEFAULTS = {
   ActionBarButtonSendNow: true,
   ActionBarButtonCopy: false,
   ActionBarButtonSave: false,
+  ActionBarButtonEdit: false,
+  ActionBarButtonReply: false,
+  ActionBarButtonSelectBetween: false,
+  ShowCopyAsSticker: false,
+  ShowReplyInPrivate: false,
+  ShowRepeatAsCopy: false,
+  ShowShareMessages: true,
+  ShowAdminActions: true,
+  ShowChangePermissions: true,
+  DefaultDeleteMenuBanUsers: false,
+  DefaultDeleteMenuReportSpam: false,
+  DefaultDeleteMenuDeleteAll: false,
   /**
    * Android NaConfig's text-style menu keys (`TextBold`, `TextItalic`,
    * `TextUnderline`, `TextStrikethrough`, `TextQuote`, `TextSpoiler`,
@@ -435,6 +454,8 @@ export const OE_DEFAULTS = {
   OEChatsHideReactionsChannels: false,
   OEChatsHideReactionsGroups: false,
   OEChatsHideReactionsPrivate: false,
+  /** Comma-separated favorite reaction emojis; empty = stock default. */
+  OEChatsQuickReactions: '',
   OEChatsPauseVoice: false,
   OEChatsPauseRound: false,
   /**
@@ -734,6 +755,22 @@ export const OE_DEFAULTS = {
    */
   OELookSeasonalEffect: 0,
   OELookSeasonalScope: 0,
+  /** Event/seasonal override (`0=Default, 1=Snow, 2=Fireworks, 3=Blossom, 4=Autumn`). */
+  OEAppearanceEventType: 0,
+  OEAppearanceShowForwardsCount: false,
+  /** Header blur style: 0 Default, 1 Progressive mask-image blur. */
+  OEAppearanceHeaderBlurStyle: 0,
+  /** Sticker corner roundness override: 0 Default, 1 Slight (6px), 2 Medium (12px), 3 Round (20px). */
+  OEAppearanceStickerCornerRoundness: 0,
+  OEAppearanceNewFabStyle: false,
+  OEAppearanceNewProfileActionsStyle: false,
+  OEAppearanceHideNavBarLabels: false,
+  OEChatsShowSpoilersDirectly: false,
+  OEChatsSendCommentAfterForward: false,
+  OEChatsIgnoreBlocked: false,
+  /** Name order: 0 Default, 1 First Last, 2 Last First. */
+  OEGeneralNameOrder: 0,
+  OEGeneralRememberAllBackMessages: false,
   /**
    * iOS-style translucent chat header & navigation bar (`LOOK-24`, `LOOK-25`).
    */
@@ -835,7 +872,16 @@ export const OE_DEFAULTS = {
   /** Left sidebar / app header title mode: 0 Stock/Telegram, 1 Name, 2 Username, 3 Exterayond, 4 Custom. */
   OEAppearanceTitleText: 0,
   OEAppearanceTitleCustomText: '',
-  OEAppearanceHideIvSummary: false
+  OEAppearanceHideIvSummary: false,
+  /** Plugin list sort mode: 0 Name, 1 Enabled, 2 Recent. */
+  OEPluginsSortMode: 0,
+  /** Comma-separated user IDs whose browser Web Push notifications are muted locally. */
+  OEGeneralMutedPushAccounts: '',
+  /** Optional configurable horizontal swipe actions on message bubbles. */
+  OEChatsSwipeActionsEnabled: false,
+  /** 0=Off, 1=Reply, 2=Forward, 3=Copy, 4=Delete. */
+  OEChatsSwipeLeftAction: 1,
+  OEChatsSwipeRightAction: 0
 } as const;
 
 export type ExterayondSettingsKey = keyof typeof OE_DEFAULTS;
@@ -903,6 +949,10 @@ const NUMERIC_RANGES: {[K in NumericKey]: readonly [min: number, max: number]} =
   /** Seasonal canvas effects (`LOOK-06` & `W-7`). */
   OELookSeasonalEffect: [0, 2],
   OELookSeasonalScope: [0, 2],
+  OEAppearanceEventType: [0, 4],
+  OEAppearanceHeaderBlurStyle: [0, 1],
+  OEAppearanceStickerCornerRoundness: [0, 3],
+  OEGeneralNameOrder: [0, 2],
   /** Theme palette mode (`THEME-01`). */
   OEAppearancePaletteMode: [0, 1],
   OEAppearanceMonetStyle: [0, 1],
@@ -926,7 +976,11 @@ const NUMERIC_RANGES: {[K in NumericKey]: readonly [min: number, max: number]} =
   /** Header title text mode: 0 Stock/Telegram, 1 Name, 2 Username, 3 Exterayond, 4 Custom. */
   OEAppearanceTitleText: [0, 4],
   /** Built-in AI Assistant sampling temperature (`0.0..2.0`). */
-  OEAiTemperature: [0, 2]
+  OEAiTemperature: [0, 2],
+  /** Plugin list sort mode: 0 Name, 1 Enabled, 2 Recent. */
+  OEPluginsSortMode: [0, 2],
+  OEChatsSwipeLeftAction: [0, 4],
+  OEChatsSwipeRightAction: [0, 4]
 };
 
 /** A value of the wrong type or out of range falls back like an untrusted import. */
@@ -1812,6 +1866,45 @@ export const setStickerTimeMode = (mode: number, apply: typeof setExterayondSett
 /** Android tablet sizing, normalized to Web K's stock size at the default 14. */
 export const getStickerScale = (value = exterayondSettings.stickerSize) => 1 + (value - 14) / 16;
 
+export const isPushMutedForAccount = (userId: PeerId | number | string | undefined): boolean => {
+  if(!userId) return false;
+  const target = String(userId);
+  return exterayondSettings.OEGeneralMutedPushAccounts
+  .split(',')
+  .map((s) => s.trim())
+  .filter(Boolean)
+  .includes(target);
+};
+
+export const setPushMutedForAccount = (userId: PeerId | number | string | undefined, muted: boolean): void => {
+  if(!userId) return;
+  const target = String(userId);
+  const current = new Set(
+    exterayondSettings.OEGeneralMutedPushAccounts
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean)
+  );
+  if(muted) current.add(target);
+  else current.delete(target);
+  setExterayondSetting('OEGeneralMutedPushAccounts', Array.from(current).join(','));
+};
+
+/** Parses comma/whitespace-separated favorite reaction emojis. */
+export const parseQuickReactions = (raw: string = exterayondSettings.OEChatsQuickReactions): string[] => {
+  if(!raw) return [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for(const token of raw.split(/[\s,]+/)) {
+    const emoji = token.trim();
+    if(emoji && !seen.has(emoji)) {
+      seen.add(emoji);
+      out.push(emoji);
+    }
+  }
+  return out;
+};
+
 /**
  * avatarCorners 0..28 → the avatar border-radius percentage: 28 = the stock
  * circle (50%), 0 = square. Android scales every avatar's round radius by
@@ -2162,6 +2255,17 @@ if(typeof document !== 'undefined') {
       }
 
       style.setProperty('--oe-sticker-radius', stickerShapeToCss(exterayondSettings.OEChatsStickerShape));
+      const roundness = exterayondSettings.OEAppearanceStickerCornerRoundness;
+      if(roundness > 0) {
+        const px = roundness === 1 ? '6px' : roundness === 2 ? '12px' : '20px';
+        style.setProperty('--oe-sticker-radius', px);
+      }
+      classList.toggle('oe-show-forwards-count', exterayondSettings.OEAppearanceShowForwardsCount);
+      classList.toggle('oe-header-blur-progressive', exterayondSettings.OEAppearanceHeaderBlurStyle === 1);
+      classList.toggle('oe-new-fab-style', exterayondSettings.OEAppearanceNewFabStyle);
+      classList.toggle('oe-new-profile-actions-style', exterayondSettings.OEAppearanceNewProfileActionsStyle);
+      classList.toggle('oe-hide-nav-bar-labels', exterayondSettings.OEAppearanceHideNavBarLabels);
+      classList.toggle('oe-show-spoilers-directly', exterayondSettings.OEChatsShowSpoilersDirectly);
       classList.toggle(
         'oe-icon-packs-enabled',
         exterayondSettings.OEIconPacksEnabled || exterayondSettings.OEAppearanceBaseIconPack > 0

@@ -22,6 +22,7 @@ import {
   getStickerScale,
   getOpenLinkConfirmation,
   setOpenLinkConfirmation,
+  parseQuickReactions,
   DOUBLE_TAP_ACTIONS,
   DOUBLE_TAP_INCOMING_OPTIONS,
   DOUBLE_TAP_OUTGOING_OPTIONS,
@@ -563,9 +564,12 @@ const ExterayondChats = () => {
           <ToggleRow settingKey="MediaViewerMenuItemEdit" title="Edit" />
           <ToggleRow settingKey="MediaViewerMenuItemDelete" title="Delete" />
           <ToggleRow settingKey="MediaViewerMenuItemRotate" title="MediaEditor.RotateLeft" />
+          <ToggleRow settingKey="MediaViewerMenuItemNoQuoteForward" title="Exterayond.MediaMenu.NoQuoteForward" />
+          <ToggleRow settingKey="MediaViewerMenuItemScanQRCode" title="Exterayond.MediaMenu.ScanQRCode" />
+          <ToggleRow settingKey="MediaViewerMenuItemSetProfilePhoto" title="SetAsMain" />
         </details>
       </Section>
-      {/* MENU-08 — all 5/5 selection action bar controls */}
+      {/* MENU-08 — selection action bar controls */}
       <Section name="Exterayond.ActionBarButtons">
         <details class="exterayond-options-reveal">
           <summary>{i18n('Exterayond.ActionBarButtons.Customize')}</summary>
@@ -574,7 +578,30 @@ const ExterayondChats = () => {
           <ToggleRow settingKey="ActionBarButtonSendNow" title="MessageScheduleSend" />
           <ToggleRow settingKey="ActionBarButtonCopy" title="Copy" />
           <ToggleRow settingKey="ActionBarButtonSave" title="SavedMessages" />
+          <ToggleRow settingKey="ActionBarButtonEdit" title="Edit" />
+          <ToggleRow settingKey="ActionBarButtonReply" title="Reply" />
+          <ToggleRow settingKey="ActionBarButtonSelectBetween" title="Exterayond.ActionBarButtons.SelectBetween" />
         </details>
+      </Section>
+      <Section name="Exterayond.ChatMenu.Extras">
+        <details class="exterayond-options-reveal">
+          <summary>{i18n('Exterayond.ChatMenu.Customize')}</summary>
+          <ToggleRow settingKey="ChatMenuItemToBeginning" title="Exterayond.ChatMenu.ToBeginning" />
+          <ToggleRow settingKey="ChatMenuItemGoToMessage" title="Exterayond.ChatMenu.GoToMessage" />
+          <ToggleRow settingKey="ChatMenuItemHideTitle" title="Exterayond.ChatMenu.HideTitle" />
+          <ToggleRow settingKey="ChatMenuItemDeleteOwnMessages" title="Exterayond.ChatMenu.DeleteOwnMessages" />
+          <ToggleRow settingKey="ShowCopyAsSticker" title="Exterayond.Menu.CopyAsSticker" />
+          <ToggleRow settingKey="ShowReplyInPrivate" title="Exterayond.Menu.ReplyInPrivate" />
+          <ToggleRow settingKey="ShowRepeatAsCopy" title="Exterayond.Menu.RepeatAsCopy" />
+          <ToggleRow settingKey="ShowShareMessages" title="Exterayond.Menu.ShareMessages" />
+          <ToggleRow settingKey="ShowAdminActions" title="Exterayond.Menu.AdminActions" />
+          <ToggleRow settingKey="ShowChangePermissions" title="Exterayond.Menu.ChangePermissions" />
+        </details>
+      </Section>
+      <Section name="Exterayond.DefaultDeleteMenu">
+        <ToggleRow settingKey="DefaultDeleteMenuBanUsers" title="Exterayond.DefaultDeleteMenu.BanUsers" />
+        <ToggleRow settingKey="DefaultDeleteMenuReportSpam" title="Exterayond.DefaultDeleteMenu.ReportSpam" />
+        <ToggleRow settingKey="DefaultDeleteMenuDeleteAll" title="Exterayond.DefaultDeleteMenu.DeleteAll" />
       </Section>
       {doubleTapSection}
       <Section name="Exterayond.StickerSize" caption="Exterayond.StickerSize.Info">
@@ -657,7 +684,78 @@ const ExterayondChats = () => {
           </Row>
         ))}
       </Section>
+      <Section name="Exterayond.QuickReactions" caption="Exterayond.QuickReactions.Info">
+        <div style="padding:8px 16px 12px;display:flex;flex-direction:column;gap:8px;">
+          <input
+            type="text"
+            value={exterayondSettings.OEChatsQuickReactions}
+            placeholder={I18n.format('Exterayond.QuickReactions.Placeholder', true)}
+            style="width:100%;padding:8px 10px;border-radius:10px;border:1px solid var(--border-color);background:var(--background-color);color:var(--primary-text-color);font-size:14px;"
+            onChange={(e) => setExterayondSetting('OEChatsQuickReactions', e.currentTarget.value.trim())}
+          />
+          <div style="display:flex;flex-wrap:wrap;gap:6px;">
+            {['👍', '❤️', '🔥', '😂', '🎉', '😢', '👏', '🤯', '🙏', '👎'].map((emoji) => {
+              const active = () => parseQuickReactions(exterayondSettings.OEChatsQuickReactions).includes(emoji);
+              return (
+                <button
+                  type="button"
+                  style={{
+                    'padding': '4px 10px',
+                    'border-radius': '999px',
+                    'border': active() ? '1px solid var(--primary-color)' : '1px solid var(--border-color)',
+                    'background': active() ? 'var(--light-filled-primary-color)' : 'transparent',
+                    'font-size': '16px',
+                    'cursor': 'pointer'
+                  }}
+                  onClick={() => {
+                    const list = parseQuickReactions(exterayondSettings.OEChatsQuickReactions);
+                    const next = list.includes(emoji) ? list.filter((x) => x !== emoji) : [...list, emoji];
+                    setExterayondSetting('OEChatsQuickReactions', next.join(','));
+                  }}
+                >
+                  {emoji}
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              style="padding:4px 10px;border-radius:999px;border:1px solid var(--border-color);background:transparent;color:var(--secondary-text-color);font-size:12px;cursor:pointer;"
+              onClick={() => setExterayondSetting('OEChatsQuickReactions', '')}
+            >
+              {i18n('Reset')}
+            </button>
+          </div>
+        </div>
+      </Section>
       <Section name="Exterayond.SplitView.Label">
+        <ToggleRow settingKey="OEChatsShowSpoilersDirectly" title="Exterayond.Chats.ShowSpoilersDirectly" />
+        <ToggleRow settingKey="OEChatsSendCommentAfterForward" title="Exterayond.Chats.SendCommentAfterForward" />
+        <ToggleRow settingKey="OEChatsIgnoreBlocked" title="Exterayond.Chats.IgnoreBlocked" />
+        <ToggleRow settingKey="OEChatsSwipeActionsEnabled" title="Exterayond.Chats.SwipeActions" />
+        <ExterayondSelectRow
+          title="Exterayond.Chats.SwipeLeft"
+          value={exterayondSettings.OEChatsSwipeLeftAction}
+          options={[
+            {value: 0, label: 'Exterayond.Swipe.Off'},
+            {value: 1, label: 'Reply'},
+            {value: 2, label: 'Forward'},
+            {value: 3, label: 'Copy'},
+            {value: 4, label: 'Delete'}
+          ]}
+          onChange={(value) => setExterayondSetting('OEChatsSwipeLeftAction', value)}
+        />
+        <ExterayondSelectRow
+          title="Exterayond.Chats.SwipeRight"
+          value={exterayondSettings.OEChatsSwipeRightAction}
+          options={[
+            {value: 0, label: 'Exterayond.Swipe.Off'},
+            {value: 1, label: 'Reply'},
+            {value: 2, label: 'Forward'},
+            {value: 3, label: 'Copy'},
+            {value: 4, label: 'Delete'}
+          ]}
+          onChange={(value) => setExterayondSetting('OEChatsSwipeRightAction', value)}
+        />
         <Row>
           <Row.CheckboxFieldToggle>
             <CheckboxFieldTsx

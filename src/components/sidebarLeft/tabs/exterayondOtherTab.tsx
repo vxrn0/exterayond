@@ -374,6 +374,11 @@ const ExterayondOther = () => {
           <Row.Title>{i18n('Exterayond.LocalPremium')}</Row.Title>
           <Row.Subtitle>{i18n('Exterayond.LocalPremium.Info')}</Row.Subtitle>
         </Row>
+        <Row clickable={() => import('@components/popups/exterayondLocalPremium').then((m) => m.default())}>
+          <Row.Icon icon="premium_badge" />
+          <Row.Title>{i18n('Exterayond.LocalPremium.CustomizeTitle')}</Row.Title>
+          <Row.Subtitle>{i18n('Exterayond.LocalPremium.CustomizeSubtitle')}</Row.Subtitle>
+        </Row>
       </Section>
       <Section caption="Exterayond.Backup.Info">
         <Row clickable={importBackup}>

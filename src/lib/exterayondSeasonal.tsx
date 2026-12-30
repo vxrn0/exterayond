@@ -10,7 +10,11 @@ type MountedOverlay = {
   dispose: () => void;
 };
 
-const effectFromSetting = (value: number): SeasonalEffectKind | undefined => {
+const effectFromSetting = (value: number, eventType: number): SeasonalEffectKind | undefined => {
+  if(eventType === 1) return 'snow';
+  if(eventType === 2) return 'fireworks';
+  if(eventType === 3) return 'blossom';
+  if(eventType === 4) return 'autumn';
   if(value === 1) return 'snow';
   if(value === 2) return 'fireworks';
   return undefined;
@@ -50,8 +54,8 @@ const mountSeasonalOverlays = () => {
     currentSignature = '';
   };
 
-  const sync = (effectValue: number, scopeValue: number) => {
-    const effect = effectFromSetting(effectValue);
+  const sync = (effectValue: number, scopeValue: number, eventType: number) => {
+    const effect = effectFromSetting(effectValue, eventType);
     if(!effect) {
       unmountAll();
       return;
@@ -86,16 +90,17 @@ const mountSeasonalOverlays = () => {
 
   hotEffect(import.meta.hot, () => createRoot((disposeRoot) => {
     const observer = new MutationObserver(() => {
-      if(exterayondSettings.OELookSeasonalEffect !== 0) {
-        sync(exterayondSettings.OELookSeasonalEffect, exterayondSettings.OELookSeasonalScope);
+      if(exterayondSettings.OELookSeasonalEffect !== 0 || exterayondSettings.OEAppearanceEventType !== 0) {
+        sync(exterayondSettings.OELookSeasonalEffect, exterayondSettings.OELookSeasonalScope, exterayondSettings.OEAppearanceEventType);
       }
     });
 
     createEffect(() => {
       const effectValue = exterayondSettings.OELookSeasonalEffect;
       const scopeValue = exterayondSettings.OELookSeasonalScope;
-      sync(effectValue, scopeValue);
-      if(effectValue !== 0) {
+      const eventType = exterayondSettings.OEAppearanceEventType;
+      sync(effectValue, scopeValue, eventType);
+      if(effectValue !== 0 || eventType !== 0) {
         observer.observe(document.body, {childList: true, subtree: true});
       } else {
         observer.disconnect();

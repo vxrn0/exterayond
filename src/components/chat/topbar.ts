@@ -10,6 +10,7 @@ import createChatPinnedMessage, {ChatPinnedMessageController} from '@components/
 import getPinnedMessagesKey from '@appManagers/utils/messages/getPinnedMessagesKey';
 import ListenerSetter from '@helpers/listenerSetter';
 import {exterayondSettings, isExterayondGhostModeActive} from '@stores/exterayondSettings';
+import {bindManagersToSession} from '@lib/accounts/bindManagersToAccount';
 import {createGhostIcon} from '@components/exterayondGhostIcon';
 import showDeleteDialogPopup from '@components/popups/deleteDialog';
 import {showPeerReport} from '@components/popups/reportAd';
@@ -760,6 +761,72 @@ export default class ChatTopbar {
         const userFull = await this.managers.appProfileManager.getCachedFullUser(this.peerId.toUserId());
         return !!userFull?.pFlags?.blocked;
       }
+    }, {
+      icon: 'up',
+      text: 'Exterayond.ChatMenu.ToBeginning',
+      onClick: () => {
+        void this.chat.setMessageId({lastMsgId: 1});
+      },
+      verify: () => exterayondSettings.ChatMenuItemToBeginning && this.chat.type === ChatType.Chat
+    }, {
+      icon: 'search',
+      text: 'Exterayond.ChatMenu.GoToMessage',
+      onClick: () => {
+        const raw = window.prompt(I18n.format('Exterayond.ChatMenu.GoToMessagePrompt', true));
+        const id = raw ? parseInt(raw.trim(), 10) : 0;
+        if(Number.isInteger(id) && id > 0) {
+          void this.chat.setMessageId({lastMsgId: id});
+        }
+      },
+      verify: () => exterayondSettings.ChatMenuItemGoToMessage && this.chat.type === ChatType.Chat
+    }, {
+      icon: 'eyecross',
+      text: 'Exterayond.ChatMenu.HideTitle',
+      onClick: () => {
+        this.chat.container.classList.toggle('oe-hide-chat-title');
+      },
+      verify: () => exterayondSettings.ChatMenuItemHideTitle
+    }, {
+      icon: 'delete',
+      text: 'Exterayond.ChatMenu.DeleteOwnMessages',
+      className: 'danger',
+      onClick: async() => {
+        const peerId = this.peerId;
+        const myId = rootScope.myId;
+        if(!peerId || !myId) return;
+        const managers = bindManagersToSession(this.managers);
+        try {
+          await confirmationPopup({
+            managers,
+            titleLangKey: 'Exterayond.ChatMenu.DeleteOwnMessages',
+            descriptionLangKey: 'Exterayond.ChatMenu.DeleteOwnConfirm',
+            button: {langKey: 'Delete', isDanger: true}
+          });
+        } catch{
+          return;
+        }
+        const history = await managers.appMessagesManager.getHistory({
+          peerId,
+          threadId: this.chat.threadId,
+          offsetId: 0,
+          limit: 100,
+          backLimit: 0
+        });
+        const ownMids: number[] = [];
+        for(const mid of history.history || []) {
+          const msg = await managers.appMessagesManager.getMessageByPeer(peerId, mid);
+          if(msg && (msg.fromId === myId || msg.pFlags?.out)) {
+            ownMids.push(mid);
+          }
+        }
+        if(!ownMids.length) {
+          toastNew({langPackKey: 'Exterayond.ChatMenu.DeleteOwnNone'});
+          return;
+        }
+        await managers.appMessagesManager.deleteMessages(peerId, ownMids, true);
+        toastNew({langPackKey: 'Exterayond.ChatMenu.DeleteOwnDone', langPackArguments: [ownMids.length]});
+      },
+      verify: () => exterayondSettings.ChatMenuItemDeleteOwnMessages && this.chat.type === ChatType.Chat
     }, {
       icon: 'sharingoff',
       text: 'DisableSharing',

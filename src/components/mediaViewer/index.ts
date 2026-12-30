@@ -102,6 +102,8 @@ export default class AppMediaViewer extends AppMediaViewerBase<'caption', 'delet
   protected btnMenuShareAtTime: ButtonMenuItemOptionsVerifiable;
   protected btnMenuSetMainPhoto: ButtonMenuItemOptionsVerifiable;
   protected btnMenuReportPhoto: ButtonMenuItemOptionsVerifiable;
+  protected btnMenuNoQuoteForward: ButtonMenuItemOptionsVerifiable;
+  protected btnMenuScanQRCode: ButtonMenuItemOptionsVerifiable;
   protected btnMenuReverseImage: ButtonMenuItemOptionsVerifiable;
   protected btnMenuLoadSubtitles: ButtonMenuItemOptionsVerifiable;
   protected btnMenuClearSubtitles: ButtonMenuItemOptionsVerifiable;
@@ -126,7 +128,10 @@ export default class AppMediaViewer extends AppMediaViewerBase<'caption', 'delet
     'MediaViewerMenuItemCopy',
     'MediaViewerMenuItemEdit',
     'MediaViewerMenuItemDelete',
-    'MediaViewerMenuItemRotate'
+    'MediaViewerMenuItemRotate',
+    'MediaViewerMenuItemNoQuoteForward',
+    'MediaViewerMenuItemScanQRCode',
+    'MediaViewerMenuItemSetProfilePhoto'
   ]);
   private forwardToggleListener = ({key}: {key: string}) => {
     if(AppMediaViewer.MENU_SETTING_KEYS.has(key) && this.lastActionVisibility) {
@@ -251,6 +256,16 @@ export default class AppMediaViewer extends AppMediaViewerBase<'caption', 'delet
       text: 'SetAsMain',
       onClick: this.onSetMainPhotoClick,
       verify: () => false
+    }, this.btnMenuNoQuoteForward = {
+      icon: 'forward',
+      text: 'Exterayond.MediaMenu.NoQuoteForward',
+      onClick: this.onNoQuoteForwardClick,
+      verify: () => exterayondSettings.MediaViewerMenuItemNoQuoteForward && !(this.lastActionVisibility?.cantForward)
+    }, this.btnMenuScanQRCode = {
+      icon: 'qr',
+      text: 'Exterayond.MediaMenu.ScanQRCode',
+      onClick: this.onScanQRCodeClick,
+      verify: () => exterayondSettings.MediaViewerMenuItemScanQRCode
     }, this.btnMenuReportPhoto = {
       icon: 'flag',
       text: 'ReportChat',
@@ -292,6 +307,8 @@ export default class AppMediaViewer extends AppMediaViewerBase<'caption', 'delet
       this.btnMenuReverseImage,
       this.btnMenuLoadSubtitles,
       this.btnMenuClearSubtitles,
+      this.btnMenuNoQuoteForward,
+      this.btnMenuScanQRCode,
       this.btnMenuSetMainPhoto,
       this.btnMenuReportPhoto
     ]);
@@ -547,6 +564,57 @@ export default class AppMediaViewer extends AppMediaViewerBase<'caption', 'delet
     if(!target) return;
     if(await setMainProfilePhoto(this.managers, target.peerId, this.getPhotoId(target)) && this.target === target) {
       this.close();
+    }
+  };
+
+  onNoQuoteForwardClick = () => {
+    const target = this.getMenuTarget();
+    if(!target) return;
+    const managers = bindManagersToSession(this.managers);
+    hotReloadGuard.showForwardPopup({[target.peerId]: [target.mid]}, async(destPeerId, threadId) => {
+      await managers.appMessagesManager.forwardMessages({
+        peerId: destPeerId,
+        threadId,
+        fromPeerId: target.peerId,
+        mids: [target.mid],
+        dropAuthor: true
+      });
+      if(this.target === target) {
+        this.close();
+      }
+    });
+  };
+
+  onScanQRCodeClick = async() => {
+    const Detector = (globalThis as unknown as {
+      BarcodeDetector?: new(opts?: {formats?: string[]}) => {
+        detect: (source: CanvasImageSource) => Promise<Array<{rawValue?: string}>>;
+      };
+    }).BarcodeDetector;
+    if(typeof Detector !== 'function') {
+      toastNew({langPackKey: 'Exterayond.MediaMenu.QrUnsupported'});
+      return;
+    }
+
+    const source = this.content.media?.querySelector('img, video, canvas') as CanvasImageSource | null;
+    if(!source) {
+      toastNew({langPackKey: 'Exterayond.MediaMenu.QrNotFound'});
+      return;
+    }
+
+    try {
+      const detector = new Detector({formats: ['qr_code']});
+      const codes = await detector.detect(source);
+      const value = codes.find((c) => c.rawValue)?.rawValue;
+      if(!value) {
+        toastNew({langPackKey: 'Exterayond.MediaMenu.QrNotFound'});
+        return;
+      }
+      const {copyTextToClipboard} = await import('@helpers/clipboard');
+      await copyTextToClipboard(value);
+      toastNew({langPackKey: 'Exterayond.MediaMenu.QrFound', langPackArguments: [value.slice(0, 80)]});
+    } catch{
+      toastNew({langPackKey: 'Exterayond.MediaMenu.QrUnsupported'});
     }
   };
 
@@ -838,7 +906,9 @@ export default class AppMediaViewer extends AppMediaViewerBase<'caption', 'delet
       [[this.buttons.forward, this.btnMenuForward], options.cantForward, exterayondSettings.MediaViewerMenuItemForward],
       [[this.buttons.copy, this.btnMenuCopy], options.cantCopy, exterayondSettings.MediaViewerMenuItemCopy],
       [[this.buttons.download, this.btnMenuDownload], options.cantDownload, exterayondSettings.MediaViewerMenuItemDownload],
-      [[this.btnMenuSetMainPhoto], options.cantSetMainPhoto ?? true, true],
+      [[this.btnMenuSetMainPhoto], options.cantSetMainPhoto ?? true, exterayondSettings.MediaViewerMenuItemSetProfilePhoto],
+      [[this.btnMenuNoQuoteForward], options.cantForward, exterayondSettings.MediaViewerMenuItemNoQuoteForward],
+      [[this.btnMenuScanQRCode], false, exterayondSettings.MediaViewerMenuItemScanQRCode],
       [[this.btnMenuReportPhoto], options.cantReportPhoto ?? true, true],
       [[this.buttons.delete, this.btnMenuDelete], options.cantDelete, exterayondSettings.MediaViewerMenuItemDelete]
     ];

@@ -143,6 +143,8 @@ import blockUserWithConfirmation from '@components/blockUser';
 import {isWalletAvailable, isWalletReleased} from '@lib/wallet/release';
 import {REVERSE_IMAGE_ENGINES, openReverseImageSearch} from '@lib/exterayondReverseImageSearch';
 import {isBookmarked, toggleBookmark} from '@lib/exterayondBookmarks';
+import {bindManagersToSession} from '@lib/accounts/bindManagersToAccount';
+import {extractCustomEmojiIds} from '@components/popups/exterayondMessageEmojiPacks';
 
 let rateTranscriptionTitleId = 0;
 
@@ -1533,11 +1535,39 @@ export default class ChatContextMenu {
       icon: 'forward',
       text: 'Forward',
       onClick: this.onForwardClick, // let forward the message if it's outgoing but not ours (like a changelog)
-      verify: () => !isAnchoredEphemeralMessage(this.message) &&
+      verify: () => exterayondSettings.ShowShareMessages &&
+        !isAnchoredEphemeralMessage(this.message) &&
         !this.noForwards &&
         this.chat.type !== ChatType.Scheduled &&
         (!isLocalMessage(this.message) || this.message.fromId === SERVICE_PEER_ID) &&
         this.message._ !== 'messageService'
+    }, {
+      icon: 'redo',
+      text: 'Exterayond.Menu.RepeatAsCopy',
+      onClick: this.onRepeatAsCopyClick,
+      verify: async() => exterayondSettings.ShowRepeatAsCopy &&
+        !isAnchoredEphemeralMessage(this.message) &&
+        !this.noForwards &&
+        this.message._ === 'message' &&
+        this.chat.type !== ChatType.Scheduled &&
+        await this.chat.canSend()
+    }, {
+      icon: 'reply',
+      text: 'Exterayond.Menu.ReplyInPrivate',
+      onClick: this.onReplyInPrivateClick,
+      verify: () => exterayondSettings.ShowReplyInPrivate &&
+        this.chat.isAnyGroup &&
+        !!this.message?.fromId?.isUser() &&
+        this.message.fromId !== rootScope.myId &&
+        !isAnchoredEphemeralMessage(this.message)
+    }, {
+      icon: 'stickers',
+      text: 'Exterayond.Menu.CopyAsSticker',
+      onClick: this.onCopyPhotoClick,
+      verify: () => exterayondSettings.ShowCopyAsSticker &&
+        !this.noForwards &&
+        this.message?._ === 'message' &&
+        canCopyMediaToClipboard(getMediaFromMessage(this.message, true) as CopyableMedia)
     }, {
       icon: 'forward',
       text: 'Exterayond.CrossForward.MenuItem',
@@ -1631,6 +1661,11 @@ export default class ChatContextMenu {
       text: 'Exterayond.MenuDetails',
       onClick: this.onMessageDetailsClick,
       verify: () => verifyMessageDetailsContext(exterayondSettings.showMessageDetails, this.message)
+    }, {
+      icon: 'smile',
+      text: 'Exterayond.MessageEmojiPacks.Title',
+      onClick: this.onMessageEmojiPacksClick,
+      verify: () => extractCustomEmojiIds(this.message).length > 0
     }, {
       icon: 'image',
       text: 'Exterayond.MessageExport.Title',
@@ -2983,6 +3018,25 @@ export default class ChatContextMenu {
     await repeatMessages(managers, peerId, mids);
   };
 
+  private onRepeatAsCopyClick = async() => {
+    const managers = bindManagersToSession(this.managers);
+    const peerId = this.messagePeerId;
+    const mids = this.isTargetAGroupedItem ? [this.mid] : await this.chat.getMidsByMid(peerId, this.mid);
+    void managers.appMessagesManager.forwardMessages({
+      peerId: this.chat.peerId,
+      threadId: this.chat.threadId,
+      fromPeerId: peerId,
+      mids,
+      dropAuthor: true
+    });
+  };
+
+  private onReplyInPrivateClick = () => {
+    const fromId = this.message?.fromId;
+    if(!fromId?.isUser()) return;
+    this.chat.appImManager.setInnerPeer({peerId: fromId});
+  };
+
   // * W-entry / Android nkbtn_savemessage: the same direct forward to the own
   // * chat the double-tap Save uses (bubbles.ts's DOUBLE_TAP_ACTIONS.SAVE)
   private onSaveToSavedClick = async() => {
@@ -3032,6 +3086,13 @@ export default class ChatContextMenu {
     const peerId = this.messagePeerId;
     const {default: showExterayondMessageDetailsPopup} = await import('@components/popups/exterayondMessageDetails');
     showExterayondMessageDetailsPopup({peerId, message});
+  };
+
+  private onMessageEmojiPacksClick = async() => {
+    const docIds = extractCustomEmojiIds(this.message);
+    if(!docIds.length) return;
+    const {default: showExterayondMessageEmojiPacksPopup} = await import('@components/popups/exterayondMessageEmojiPacks');
+    showExterayondMessageEmojiPacksPopup({docIds});
   };
 
   private createReverseImageSubmenu = () => {

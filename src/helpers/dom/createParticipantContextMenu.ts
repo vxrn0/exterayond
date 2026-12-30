@@ -12,6 +12,7 @@ import {hotReloadGuard} from '@lib/solidjs/hotReloadGuardProvider';
 import {canEditMemberTag} from '@appManagers/utils/chats/memberTag';
 import openEditMemberTag from '@components/memberTag/openEditMemberTag';
 import {bindManagersToSession} from '@lib/accounts/bindManagersToAccount';
+import {exterayondSettings} from '@stores/exterayondSettings';
 
 type Participant = ChannelParticipant | ChatParticipant;
 
@@ -98,14 +99,16 @@ export default function createParticipantContextMenu(options: {
       icon: 'promote',
       text: 'SetAsAdmin',
       onClick: () => openPermissions(true),
-      verify: () => !bannedParticipantAdapter &&
+      verify: () => exterayondSettings.ShowAdminActions &&
+        !bannedParticipantAdapter &&
         canManageAdmins &&
         !isParticipantAdmin(participant)
     }, {
       icon: 'admin',
       text: 'EditAdminRights',
       onClick: () => openPermissions(true),
-      verify: () => !bannedParticipantAdapter &&
+      verify: () => exterayondSettings.ShowAdminActions &&
+        !bannedParticipantAdapter &&
         isParticipantAdmin(participant) &&
         canEditAdmin(
           chat,
@@ -116,7 +119,8 @@ export default function createParticipantContextMenu(options: {
       icon: 'restrict',
       text: 'KickFromSupergroup',
       onClick: () => openPermissions(false),
-      verify: () => !bannedParticipantAdapter &&
+      verify: () => exterayondSettings.ShowChangePermissions &&
+        !bannedParticipantAdapter &&
         canChangePermissions && (
         participant._ === 'channelParticipant' ||
         participant._ === 'chatParticipant' ||

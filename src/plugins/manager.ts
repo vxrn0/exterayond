@@ -39,7 +39,11 @@ export type PluginRecord = PluginMetadata & {
   /** The last load/validation error; null when everything is fine. */
   loadError?: string,
   /** Python payloads are surfaced as unsupported, never faked. */
-  unsupportedReason?: string
+  unsupportedReason?: string,
+  /** Timestamp (ms) when the plugin was installed or last updated. */
+  installedAt?: number,
+  /** Post-install badge cleared when the user opens or toggles the plugin. */
+  isNew?: boolean
 };
 
 const RECORDS_KEY = 'exterayond-plugins';
@@ -144,6 +148,8 @@ export const pluginsManager = {
       engine,
       fileName,
       enabled: true,
+      installedAt: Date.now(),
+      isNew: true,
       ...(engine === ENGINE_PYTHON ? {unsupportedReason: PYTHON_UNSUPPORTED_REASON} : {})
     };
 
@@ -173,6 +179,15 @@ export const pluginsManager = {
     const record = this.getRecord(id);
     if(record) {
       record.enabled = enabled;
+      record.isNew = false;
+      this.privatePutRecord(record);
+    }
+  },
+
+  clearNewBadge(id: string): void {
+    const record = this.getRecord(id);
+    if(record?.isNew) {
+      record.isNew = false;
       this.privatePutRecord(record);
     }
   },
@@ -261,6 +276,13 @@ const synthesizeManifestHeader = (manifest: Record<string, unknown>): string => 
   if(Array.isArray(manifest.permissions)) {
     const perms = manifest.permissions.filter((p): p is string => typeof p === 'string');
     if(perms.length) lines.push(`__permissions__ = ${JSON.stringify(perms)}`);
+  }
+  const depsRaw = manifest.requires ?? manifest.dependencies ?? manifest.requirements;
+  if(Array.isArray(depsRaw)) {
+    const deps = depsRaw.filter((d): d is string => typeof d === 'string' && d.trim().length > 0);
+    if(deps.length) lines.push(`__requirements__ = ${JSON.stringify(deps)}`);
+  } else if(typeof depsRaw === 'string' && depsRaw.trim().length > 0) {
+    lines.push(`__requirements__ = ${JSON.stringify(depsRaw.trim())}`);
   }
   return lines.length ? `${lines.join('\n')}\n` : '';
 };

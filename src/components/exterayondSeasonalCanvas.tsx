@@ -1,6 +1,6 @@
 import {onCleanup, onMount} from 'solid-js';
 
-export type SeasonalEffectKind = 'snow' | 'fireworks';
+export type SeasonalEffectKind = 'snow' | 'fireworks' | 'blossom' | 'autumn';
 export type SeasonalScopeKind = 'header' | 'chat' | 'both';
 
 interface Snowflake {
@@ -96,7 +96,7 @@ const ExterayondSeasonalCanvas = (props: ExterayondSeasonalCanvasProps) => {
       canvas.width = Math.max(1, Math.round(width * dpr));
       canvas.height = Math.max(1, Math.round(height * dpr));
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      if(props.effect === 'snow') {
+      if(props.effect === 'snow' || props.effect === 'blossom' || props.effect === 'autumn') {
         seedSnow();
       }
     };
@@ -148,9 +148,11 @@ const ExterayondSeasonalCanvas = (props: ExterayondSeasonalCanvasProps) => {
 
     const stepSnow = (dt: number, nowSec: number) => {
       clearCanvas();
+      const isBlossom = props.effect === 'blossom';
+      const isAutumn = props.effect === 'autumn';
       for(const f of flakes) {
-        f.y += f.vy * dt;
-        f.x += (f.vx + Math.sin(nowSec * 0.9 + f.phase) * 14) * dt;
+        f.y += f.vy * (isBlossom ? 0.72 : 1) * dt;
+        f.x += (f.vx + Math.sin(nowSec * (isBlossom ? 1.3 : 0.9) + f.phase) * (isBlossom ? 22 : 14)) * dt;
         if(f.y - f.r > height) {
           f.y = -f.r;
           f.x = Math.random() * width;
@@ -159,8 +161,16 @@ const ExterayondSeasonalCanvas = (props: ExterayondSeasonalCanvasProps) => {
         else if(f.x > width + f.r) f.x = -f.r;
 
         ctx.beginPath();
-        ctx.fillStyle = `rgba(255, 255, 255, ${f.alpha})`;
-        ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+        if(isBlossom) {
+          ctx.fillStyle = `rgba(255, 183, 197, ${f.alpha})`;
+          ctx.ellipse(f.x, f.y, f.r * 1.4, f.r * 0.85, f.phase + nowSec * 0.8, 0, Math.PI * 2);
+        } else if(isAutumn) {
+          ctx.fillStyle = `rgba(232, 138, 58, ${f.alpha})`;
+          ctx.ellipse(f.x, f.y, f.r * 1.5, f.r * 0.8, f.phase + nowSec * 0.6, 0, Math.PI * 2);
+        } else {
+          ctx.fillStyle = `rgba(255, 255, 255, ${f.alpha})`;
+          ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+        }
         ctx.fill();
       }
     };
@@ -218,7 +228,7 @@ const ExterayondSeasonalCanvas = (props: ExterayondSeasonalCanvasProps) => {
       }
       const dt = lastTime ? Math.min(0.05, (nowMs - lastTime) / 1000) : 0.016;
       lastTime = nowMs;
-      if(props.effect === 'snow') {
+      if(props.effect === 'snow' || props.effect === 'blossom' || props.effect === 'autumn') {
         stepSnow(dt, nowMs / 1000);
       } else {
         stepFireworks(dt);

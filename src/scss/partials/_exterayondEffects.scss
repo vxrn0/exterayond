@@ -102,3 +102,63 @@
   min-width: var(--button-size);
   gap: 2px;
 }
+
+.oe-hide-chat-title .topbar .chat-info .peer-title {
+  visibility: hidden;
+}
+
+// Progressive header blur using mask-image gradient fade
+:root.oe-header-blur-progressive #column-center .topbar::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+  backdrop-filter: blur(18px) saturate(1.4);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  mask-image: linear-gradient(to bottom, #000 58%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 58%, transparent 100%);
+}
+
+// Modern MD3 elevated squircle FAB style
+:root.oe-new-fab-style .btn-circle.btn-corner,
+:root.oe-new-fab-style .new-message-wrapper {
+  border-radius: 16px !important;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.22);
+}
+
+// Modern pill profile actions grid
+:root.oe-new-profile-actions-style .profile-buttons .profile-button,
+:root.oe-new-profile-actions-style .profile-action-button {
+  border-radius: 999px !important;
+}
+
+// Hide navigation bar labels
+:root.oe-hide-nav-bar-labels .menu-horizontal-div-item-label,
+:root.oe-hide-nav-bar-labels .folders-sidebar .menu-horizontal-div-item-text {
+  display: none !important;
+}
+
+// Show spoilers directly without blur/particle overlay
+:root.oe-show-spoilers-directly .spoiler-text,
+:root.oe-show-spoilers-directly .spoiler-text-entity {
+  background: transparent !important;
+  color: inherit !important;
+}
+
+:root.oe-show-spoilers-directly .media-spoiler-container {
+  display: none !important;
+}
+
+// Forwards count badge beside channel share button
+.oe-forwards-count {
+  font-size: 11px;
+  font-weight: 500;
+  margin-top: 2px;
+  color: var(--message-icon-text-color);
+  line-height: 1;
+}
+
+:root:not(.oe-show-forwards-count) .oe-forwards-count {
+  display: none !important;
+}

@@ -2203,7 +2203,67 @@ export default class ChatBubbles {
     // * horizontally-scrollable children (code blocks, wide tables) keep working.
     if(!IS_MOBILE) {
       this.attachReplyWheelSwipe(container);
+      this.attachRightSwipeAction(container);
     }
+  }
+
+  private attachRightSwipeAction(container: HTMLElement) {
+    let startX = 0;
+    let startY = 0;
+    let activeBubble: HTMLElement | undefined;
+    let accumX = 0;
+    let fired = false;
+
+    const reset = () => {
+      activeBubble = undefined;
+      accumX = 0;
+      fired = false;
+    };
+
+    this.listenerSetter.add(container)('touchstart', (e: TouchEvent) => {
+      if(!exterayondSettings.OEChatsSwipeActionsEnabled || exterayondSettings.OEChatsSwipeRightAction === 0) return;
+      const touch = e.touches[0];
+      if(!touch) return;
+      const bubble = findUpClassName(e.target as HTMLElement, 'bubble') as HTMLElement | undefined;
+      if(!bubble) return;
+      activeBubble = bubble;
+      startX = touch.clientX;
+      startY = touch.clientY;
+      fired = false;
+    }, {passive: true});
+
+    this.listenerSetter.add(container)('touchmove', (e: TouchEvent) => {
+      if(!activeBubble || fired || !exterayondSettings.OEChatsSwipeActionsEnabled) return;
+      const touch = e.touches[0];
+      if(!touch) return;
+      const dx = touch.clientX - startX;
+      const dy = Math.abs(touch.clientY - startY);
+      if(dx > 64 && dy < 40) {
+        fired = true;
+        const message = this.chat.getMessage(getBubbleFullMid(activeBubble));
+        this.runConfiguredSwipeAction(message, exterayondSettings.OEChatsSwipeRightAction);
+        reset();
+      }
+    }, {passive: true});
+
+    this.listenerSetter.add(container)('touchend', reset, {passive: true});
+    this.listenerSetter.add(container)('touchcancel', reset, {passive: true});
+
+    let wheelTimer: number | undefined;
+    this.listenerSetter.add(container)('wheel', (e: WheelEvent) => {
+      if(!exterayondSettings.OEChatsSwipeActionsEnabled || exterayondSettings.OEChatsSwipeRightAction === 0) return;
+      if(Math.abs(e.deltaX) <= Math.abs(e.deltaY) || e.deltaX >= 0) return;
+      const bubble = findUpClassName(e.target as HTMLElement, 'bubble') as HTMLElement | undefined;
+      if(!bubble) return;
+      accumX += -e.deltaX;
+      clearTimeout(wheelTimer);
+      wheelTimer = window.setTimeout(() => { accumX = 0; }, 160);
+      if(accumX > 140) {
+        accumX = 0;
+        const message = this.chat.getMessage(getBubbleFullMid(bubble));
+        this.runConfiguredSwipeAction(message, exterayondSettings.OEChatsSwipeRightAction);
+      }
+    }, {passive: true});
   }
 
   // * Builds the shared visual controller for the swipe-to-reply gesture (bubble + avatar
@@ -2324,7 +2384,9 @@ export default class ChatBubbles {
 
         if(shouldReply) {
           const message = this.chat.getMessage(getBubbleFullMid(_target));
-          if(!(isEphemeralMessage(message) && message.pFlags.out)) {
+          if(exterayondSettings.OEChatsSwipeActionsEnabled) {
+            this.runConfiguredSwipeAction(message, exterayondSettings.OEChatsSwipeLeftAction);
+          } else if(!(isEphemeralMessage(message) && message.pFlags.out)) {
             this.chat.input.initMessageReply(this.chat.input.getChatInputReplyToFromMessage(message));
           }
           shouldReply = false;
@@ -2333,6 +2395,33 @@ export default class ChatBubbles {
     };
 
     return {MAX, prepare, move, reset};
+  }
+
+  private runConfiguredSwipeAction(message: Message.message | Message.messageService | undefined, action: number) {
+    if(!message || action === 0) return;
+    if(action === 1) {
+      if(!(isEphemeralMessage(message) && message.pFlags.out)) {
+        this.chat.input.initMessageReply(this.chat.input.getChatInputReplyToFromMessage(message));
+      }
+      return;
+    }
+    if(action === 2) {
+      if(message._ === 'message') {
+        hotReloadGuard.showForwardPopup({[message.peerId]: [message.mid]});
+      }
+      return;
+    }
+    if(action === 3) {
+      const text = (message as Message.message).message;
+      if(text) {
+        void import('@helpers/clipboard').then(({copyTextToClipboard}) => copyTextToClipboard(text));
+        toastNew({langPackKey: 'TextCopied'});
+      }
+      return;
+    }
+    if(action === 4) {
+      showDeleteMessagesPopup(message.peerId, [message.mid], this.chat.type, undefined, this.chat.threadId);
+    }
   }
 
   // * Trackpad two-finger horizontal swipe → reply. Browsers surface it as `wheel` events with a
@@ -5286,7 +5375,7 @@ export default class ChatBubbles {
           bad = this.isScrolledPast(fullMid, bottomPosition);
         }
 
-        if(bad) {
+        if(bad && !exterayondSettings.OEGeneralRememberAllBackMessages) {
           this.followStack.splice(this.followStack.indexOf(fullMid), 1);
         }
       });
@@ -11244,6 +11333,15 @@ export default class ChatBubbles {
 
     bubbleContainer.prepend(messageDiv);
 
+    if(exterayondSettings.OEChatsIgnoreBlocked && this.chat.isAnyGroup && isMessage && message.fromId?.isUser() && message.fromId !== rootScope.myId) {
+      const fromUserId = message.fromId.toUserId();
+      void this.managers.appProfileManager.getCachedFullUser(fromUserId).then((full) => {
+        if(full?.pFlags?.blocked && bubble.isConnected) {
+          bubble.style.display = 'none';
+        }
+      }).catch(noop);
+    }
+
     let hasBesideButton = false;
     if(isMessage && message.views) {
       bubble.classList.add('channel-post');
@@ -11256,6 +11354,12 @@ export default class ChatBubbles {
         forward.setAttribute('aria-label', I18n.format('Forward', true));
         if(Modes.a11y) forward.tabIndex = 0;
         forward.append(Icon('forward_filled'));
+        if(message.forwards && message.forwards > 0) {
+          const fwdCount = document.createElement('span');
+          fwdCount.className = 'oe-forwards-count';
+          fwdCount.textContent = formatCount(message.forwards, 1);
+          forward.append(fwdCount);
+        }
         bubbleContainer.append(forward);
         bubble.classList.add('with-beside-button');
         hasBesideButton = true;

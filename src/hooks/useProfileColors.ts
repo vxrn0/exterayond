@@ -2,6 +2,9 @@ import {Accessor, Signal, createEffect, createMemo, createSignal} from 'solid-js
 import {HelpPeerColorOption, HelpPeerColorSet, User} from '@layer';
 import {usePeer} from '@stores/peers';
 import useIsNightTheme from '@hooks/useIsNightTheme';
+import rootScope from '@lib/rootScope';
+import {exterayondSettings} from '@stores/exterayondSettings';
+import {getLocalProfileBgColors, localPremiumState} from '@lib/exterayondLocalPremium';
 
 let signal: Signal<HelpPeerColorOption[]>;
 export default function useProfileColors() {
@@ -32,6 +35,16 @@ export function usePeerProfileAppearance(peerId: PeerId): Accessor<{
 
     const profileColor = (_peer as User.user)?.profile_color;
     if(profileColor?._ !== 'peerColor') {
+      if(peerId === rootScope.myId && exterayondSettings.OEOtherLocalPremium) {
+        const localState = localPremiumState();
+        const localBg = getLocalProfileBgColors(isNightTheme(), localState.profileAccentHex);
+        if(localBg) {
+          return {
+            bgColors: localBg,
+            backgroundEmojiId: localState.profilePatternDocId || undefined
+          };
+        }
+      }
       return {};
     }
 

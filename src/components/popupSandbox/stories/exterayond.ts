@@ -163,6 +163,28 @@ defineStories('exterayond', [
     }
   },
   {
+    id: 'exterayondLocalPremium',
+    title: 'Local Premium',
+    open: async() => {
+      const {default: showExterayondLocalPremiumPopup} = await import('@components/popups/exterayondLocalPremium');
+      showExterayondLocalPremiumPopup();
+    }
+  },
+  {
+    id: 'exterayondMessageEmojiPacks',
+    title: 'Message emoji packs',
+    open: async() => {
+      const {default: showExterayondMessageEmojiPacksPopup} = await import('@components/popups/exterayondMessageEmojiPacks');
+      showExterayondMessageEmojiPacksPopup({
+        docIds: [],
+        previewPacks: [
+          {id: '1', title: 'Minimal Symbols', shortName: 'minimalsymbols', count: 48},
+          {id: '2', title: 'Status Badges', shortName: 'statusbadges', count: 32}
+        ]
+      });
+    }
+  },
+  {
     id: 'exterayondCrossAccountForward',
     title: 'Forward to another account',
     open: async(ctx) => {

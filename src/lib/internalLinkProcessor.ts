@@ -30,6 +30,7 @@ import shake from '@helpers/dom/shake';
 import showPremiumPopup from '@components/popups/premium';
 import getPremiumLinkRef from '@helpers/getPremiumLinkRef';
 import rootScope from '@lib/rootScope';
+import {localPremiumState, parseTgEmojiLink, updateLocalPremiumState} from '@lib/exterayondLocalPremium';
 import showBoostPopup from '@components/popups/boost';
 import showGiftLinkPopup from '@components/popups/giftLink';
 import showStarsPopup, {showGiftStarsPicker} from '@components/popups/stars';
@@ -2219,6 +2220,45 @@ export class InternalLinkProcessor {
    */
   public processUnknownDeepLink = async(element: HTMLAnchorElement) => {
     const managers = bindManagersToSession(this.managers);
+    const emojiDocId = parseTgEmojiLink(element.href);
+    if(emojiDocId && exterayondSettings.OEOtherLocalPremium && localPremiumState().emojiLinkFallback) {
+      const {copyTextToClipboard} = await import('@helpers/clipboard');
+      const description = document.createElement('div');
+      description.style.display = 'flex';
+      description.style.alignItems = 'center';
+      description.style.gap = '10px';
+      const label = document.createElement('span');
+      label.textContent = `tg://emoji?id=${emojiDocId}`;
+      const {wrapAdaptiveCustomEmoji} = await import('@components/wrappers/customEmojiSimple');
+      const middleware = getMiddleware();
+      try {
+        const {container} = wrapAdaptiveCustomEmoji({
+          docId: emojiDocId,
+          size: 32,
+          wrapOptions: {middleware: middleware.get()}
+        });
+        description.append(container);
+      } catch{
+        // Keep text-only fallback if document cannot be wrapped locally
+      }
+      description.append(label);
+      return confirmationPopup({
+        titleLangKey: 'Exterayond.LocalPremium.EmojiLinkTitle',
+        description,
+        button: {langKey: 'Exterayond.LocalPremium.SetAsStatus'}
+      }).then(() => {
+        updateLocalPremiumState({emojiStatusDocId: emojiDocId});
+        if(rootScope.myId) {
+          rootScope.dispatchEvent('peer_title_edit', {peerId: rootScope.myId});
+        }
+        toastNew({langPackKey: 'Exterayond.LocalPremium.Saved'});
+      }).catch(() => {
+        void copyTextToClipboard(emojiDocId);
+      }).finally(() => {
+        middleware.destroy();
+      });
+    }
+
     // tdesktop asks with what follows `tg://` up to the query
     const path = element.href.replace(/^tg:(?:\/\/)?/i, '').split(/[?#]/)[0];
     const info = await managers.apiManager.getDeepLinkInfo(path).catch(missUnlessSessionEnded);

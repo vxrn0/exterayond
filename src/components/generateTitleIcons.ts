@@ -11,6 +11,7 @@ import wrapEmojiStatus from '@components/wrappers/emojiStatus';
 import {hotReloadGuard} from '@lib/solidjs/hotReloadGuardProvider';
 import {bindManagersToSession} from '@lib/accounts/bindManagersToAccount';
 import {exterayondSettings} from '@stores/exterayondSettings';
+import {localPremiumState} from '@lib/exterayondLocalPremium';
 
 export default async function generateTitleIcons({
   peerId,
@@ -99,10 +100,29 @@ export default async function generateTitleIcons({
 
       elements.push(premiumIcon);
     } else if(peerId === rootScope.myId && exterayondSettings.OEOtherLocalPremium && !isPremiumFeaturesHidden) {
-      const localBadge = generatePremiumIcon();
-      localBadge.classList.add('oe-local-premium-badge');
-      localBadge.title = I18n.format('Exterayond.LocalPremium.BadgeHint', true);
-      elements.push(localBadge);
+      const localEmojiId = localPremiumState().emojiStatusDocId;
+      let pushed = false;
+      if(localEmojiId) {
+        try {
+          const localContainer = await wrapEmojiStatus({
+            emojiStatus: {_: 'emojiStatus', document_id: localEmojiId},
+            wrapOptions
+          });
+          if(!wrapOptions.middleware()) return {elements};
+          localContainer.classList.add('oe-local-premium-badge');
+          localContainer.title = I18n.format('Exterayond.LocalPremium.BadgeHint', true);
+          elements.push(localContainer);
+          pushed = true;
+        } catch{
+          // Fall back to standard local premium star badge
+        }
+      }
+      if(!pushed) {
+        const localBadge = generatePremiumIcon();
+        localBadge.classList.add('oe-local-premium-badge');
+        localBadge.title = I18n.format('Exterayond.LocalPremium.BadgeHint', true);
+        elements.push(localBadge);
+      }
     }
   }
 
