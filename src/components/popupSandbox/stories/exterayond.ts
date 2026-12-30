@@ -163,6 +163,14 @@ defineStories('exterayond', [
     }
   },
   {
+    id: 'exterayondLocalPremium',
+    title: 'Local Premium',
+    open: async() => {
+      const {default: showExterayondLocalPremiumPopup} = await import('@components/popups/exterayondLocalPremium');
+      showExterayondLocalPremiumPopup();
+    }
+  },
+  {
     id: 'exterayondCrossAccountForward',
     title: 'Forward to another account',
     open: async(ctx) => {
