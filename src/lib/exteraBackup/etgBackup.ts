@@ -88,10 +88,10 @@ export const KNOWN_UNSUPPORTED_KEYS: string[] = [
   'archiveOnPull', 'disableUnarchiveSwipe',
   'newChatHeaderStyle',
   'doNotUseProxy',
-  'gooeyAvatarAnimation', 'navigationDrawer', 'immersiveDrawerAnimation', 'showFeedTab',
+  'gooeyAvatarAnimation', 'navigationDrawer', 'immersiveDrawerAnimation',
   'hideKeyboardOnScroll',
   // No-op keys kept out of SUPPORTED so they never report as applied:
-  'hideCameraTile', 'wideFeedPosts', 'widePostsInFeed',
+  'hideCameraTile',
   'showClearButton',
   'groupMessageMenu', 'extendedFramesPerSecond', 'cameraStabilization',
   'cameraMirrorMode', 'rememberLastUsedCamera', 'startWithWideAngleCamera', 'staticZoom',
@@ -234,6 +234,9 @@ const SUPPORTED: SupportedEntry[] = [
   {section: SECTION_EXTERA, key: 'inlineDigitGrouping', kind: 'bool', storeKey: 'OEChatsInlineDigitGrouping'},
   // Renamed key with legacy alias
   {section: SECTION_EXTERA, key: 'widePostsInChannels', aliases: ['wideChannelPosts'], kind: 'bool', storeKey: 'OEChatsWideChannelPosts'},
+  {section: SECTION_EXTERA, key: 'showFeedTab', kind: 'bool', storeKey: 'OEShowFeedTab'},
+  {section: SECTION_EXTERA, key: 'showFeedUnreadCounter', kind: 'bool', storeKey: 'OEShowFeedUnreadCounter'},
+  {section: SECTION_EXTERA, key: 'widePostsInFeed', aliases: ['wideFeedPosts'], kind: 'bool', storeKey: 'OEChatsWideFeedPosts'},
   {section: SECTION_EXTERA, key: 'pauseOnMinimizeVoice', kind: 'bool', storeKey: 'OEChatsPauseVoice'},
   {section: SECTION_EXTERA, key: 'pauseOnMinimizeRound', kind: 'bool', storeKey: 'OEChatsPauseRound'},
   {section: SECTION_EXTERA, key: 'pauseOnMinimizeVideo', kind: 'bool', storeKey: 'AutoPauseVideo'},

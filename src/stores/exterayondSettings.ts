@@ -358,11 +358,19 @@ export const OE_DEFAULTS = {
    */
   OEChatsWideChannelPosts: false,
   /**
-   * Android ChatsConfig.wideFeedPosts (default false): the same treatment in
-   * the Feed. Web K has no feed, so the flag is a documented no-op kept in
-   * the record for `.extera` backup compatibility (no UI row).
+   * Android ChatsConfig.wideFeedPosts (default false): stretch post cards
+   * inside the Channel Feed tab to the full column width.
    */
   OEChatsWideFeedPosts: false,
+  /**
+   * Channel Feed (`FEED-01..06`, `v13.3.1` Feed Categories):
+   * unified chronological stream of subscribed broadcast channels.
+   * `off = stock`: hidden from the menu unless `OEShowFeedTab` is enabled.
+   */
+  OEShowFeedTab: false,
+  OEShowFeedUnreadCounter: true,
+  OEFeedCategories: '',
+  OEFeedExcludedPeers: '',
   /**
    * Android NaConfig: the page a hashtag search opens on — 0 this chat,
    * 1 my messages, 2 public posts. The chat key applies everywhere, the
@@ -1175,6 +1183,7 @@ const LIVE_EVENT_KEYS: ExterayondSettingsKey[] = [
   'ActionBarButtonCopy', 'ActionBarButtonSave', 'OEOtherLocalPremium',
   'hideGroupSticker', 'OEIconPacksEnabled', 'OEIconPacksActive', 'OEIconPacksEditing',
   'OEAppearanceBaseIconPack', 'OEIconReplacements',
+  'OEShowFeedTab', 'OEShowFeedUnreadCounter', 'OEFeedCategories', 'OEFeedExcludedPeers', 'OEChatsWideFeedPosts',
   'OEEmojiCustomFontEnabled', 'OEEmojiPackId'
 ];
 
@@ -1941,6 +1950,7 @@ if(typeof document !== 'undefined') {
       classList.toggle('oe-hide-ai-editor', exterayondSettings.OEAppearanceHideAiEditor);
       classList.toggle('oe-hide-message-summary', exterayondSettings.OEAppearanceHideMessageSummary);
       classList.toggle('oe-wide-posts', exterayondSettings.OEChatsWideChannelPosts);
+      classList.toggle('oe-wide-feed-posts', exterayondSettings.OEChatsWideFeedPosts);
       classList.toggle('oe-hide-reactions-private', exterayondSettings.OEChatsHideReactionsPrivate);
       classList.toggle('oe-hide-reactions-channels', exterayondSettings.OEChatsHideReactionsChannels);
       classList.toggle('oe-hide-reactions-groups', exterayondSettings.OEChatsHideReactionsGroups);
