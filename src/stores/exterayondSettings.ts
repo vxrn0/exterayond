@@ -830,7 +830,9 @@ export const OE_DEFAULTS = {
   OEGeneralBotPrivacyAlwaysAsk: true,
   OEGeneralBotPrivacyUserId: '',
   /** Plugin list sort mode: 0 Name, 1 Enabled, 2 Recent. */
-  OEPluginsSortMode: 0
+  OEPluginsSortMode: 0,
+  /** Comma-separated user IDs whose browser Web Push notifications are muted locally. */
+  OEGeneralMutedPushAccounts: ''
 } as const;
 
 export type ExterayondSettingsKey = keyof typeof OE_DEFAULTS;
@@ -1782,6 +1784,30 @@ export const setStickerTimeMode = (mode: number, apply: typeof setExterayondSett
 
 /** Android tablet sizing, normalized to Web K's stock size at the default 14. */
 export const getStickerScale = (value = exterayondSettings.stickerSize) => 1 + (value - 14) / 16;
+
+export const isPushMutedForAccount = (userId: PeerId | number | string | undefined): boolean => {
+  if(!userId) return false;
+  const target = String(userId);
+  return exterayondSettings.OEGeneralMutedPushAccounts
+  .split(',')
+  .map((s) => s.trim())
+  .filter(Boolean)
+  .includes(target);
+};
+
+export const setPushMutedForAccount = (userId: PeerId | number | string | undefined, muted: boolean): void => {
+  if(!userId) return;
+  const target = String(userId);
+  const current = new Set(
+    exterayondSettings.OEGeneralMutedPushAccounts
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean)
+  );
+  if(muted) current.add(target);
+  else current.delete(target);
+  setExterayondSetting('OEGeneralMutedPushAccounts', Array.from(current).join(','));
+};
 
 /** Parses comma/whitespace-separated favorite reaction emojis. */
 export const parseQuickReactions = (raw: string = exterayondSettings.OEChatsQuickReactions): string[] => {

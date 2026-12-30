@@ -8238,6 +8238,8 @@ const lang = {
   'Exterayond.Plugins.NewBadge': 'New',
   'Exterayond.Plugins.DepsTitle': 'Plugin Dependencies Declared',
   'Exterayond.Plugins.DepsDesc': '%s declares external dependencies (%s). Packages cannot be installed automatically in the browser.',
+  'Exterayond.General.MuteAccountPush': 'Mute Web Push for Current Account',
+  'Exterayond.General.MuteAccountPush.Info': 'Suppresses desktop and Web Push notifications for this account only.',
   'Apply': 'Apply'
 };
 

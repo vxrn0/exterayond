@@ -1171,6 +1171,19 @@ PeerProfile.PeerId = () => {
 
   const onClick = () => copyPeerId(peerId());
 
+  const registrationMonth = createMemo(() => {
+    const raw = (context.fullPeer as UserFull.userFull)?.settings?.registration_month;
+    if(!raw) return '';
+    const match = raw.match(/^(\d{2})\.(\d{4})$/);
+    if(!match) return raw;
+    const date = new Date(Number(match[2]), Number(match[1]) - 1, 1);
+    try {
+      return new Intl.DateTimeFormat(undefined, {month: 'long', year: 'numeric'}).format(date);
+    } catch{
+      return raw;
+    }
+  });
+
   return (
     <Show when={peerId()}>
       <Row
@@ -1189,6 +1202,13 @@ PeerProfile.PeerId = () => {
           {i18n('PeerInfo.Id')}
         </Row.Subtitle>
       </Row>
+      <Show when={registrationMonth()}>
+        <Row>
+          <Row.Icon icon="calendar" />
+          <Row.Title>{registrationMonth()}</Row.Title>
+          <Row.Subtitle>{i18n('UnknownUserRegistrationDate')}</Row.Subtitle>
+        </Row>
+      </Show>
     </Show>
   );
 };

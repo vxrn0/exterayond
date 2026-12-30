@@ -21,6 +21,7 @@ import {logger} from '@lib/logger';
 import LazyLoadQueueBase from '@components/lazyLoadQueueBase';
 import webPushApiManager from '@lib/webPushApiManager';
 import rootScope, {BroadcastEvents} from '@lib/rootScope';
+import {isPushMutedForAccount} from '@stores/exterayondSettings';
 import {getAccountSwitchingTo, getCurrentAccount} from '@lib/accounts/getCurrentAccount';
 import limitSymbols from '@helpers/string/limitSymbols';
 import apiManagerProxy, {NotificationBuildTaskPayload, NotificationBuildStoryTaskPayload, NotificationBuildStoryReactionTaskPayload} from '@lib/apiManagerProxy';
@@ -997,6 +998,10 @@ export class UiNotificationsManager {
         return;
       }
 
+      return;
+    }
+
+    if(isPushMutedForAccount(rootScope.myId)) {
       return;
     }
 

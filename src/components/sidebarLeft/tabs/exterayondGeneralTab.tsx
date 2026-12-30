@@ -2,8 +2,13 @@ import Row from '@components/rowTsx';
 import Section from '@components/section';
 import CheckboxFieldTsx from '@components/checkboxFieldTsx';
 import ExterayondSelectRow from '@components/exterayondSelectRow';
+import rootScope from '@lib/rootScope';
 import {i18n} from '@lib/langPack';
-import {useExterayondSettings} from '@stores/exterayondSettings';
+import {
+  isPushMutedForAccount,
+  setPushMutedForAccount,
+  useExterayondSettings
+} from '@stores/exterayondSettings';
 import {isArchiveHidden, setArchiveHidden} from '@stores/exterayondPreferences';
 import {InputFieldTsx} from '@components/inputFieldTsx';
 import {createSignal, For, onMount, Show} from 'solid-js';
@@ -403,6 +408,17 @@ const General = () => {
           <Row.Icon icon="phone" />
           <Row.Title>{i18n('Exterayond.Calls.Diagnostics')}</Row.Title>
           <Row.Subtitle>{i18n('Exterayond.Calls.Diagnostics.Info')}</Row.Subtitle>
+        </Row>
+        <Row>
+          <Row.CheckboxFieldToggle>
+            <CheckboxFieldTsx
+              toggle
+              checked={isPushMutedForAccount(rootScope.myId)}
+              onChange={(value) => setPushMutedForAccount(rootScope.myId, value)}
+            />
+          </Row.CheckboxFieldToggle>
+          <Row.Title>{i18n('Exterayond.General.MuteAccountPush')}</Row.Title>
+          <Row.Subtitle>{i18n('Exterayond.General.MuteAccountPush.Info')}</Row.Subtitle>
         </Row>
         <Row clickable={() => void import('@components/popups/exterayondPushDiagnostics').then(({default: showPushDiagnostics}) => showPushDiagnostics())}>
           <Row.Icon icon="bell_filled" />
