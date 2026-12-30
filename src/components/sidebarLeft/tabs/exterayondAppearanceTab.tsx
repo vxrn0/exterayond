@@ -599,6 +599,17 @@ const ExterayondAppearance = () => {
           </Row.CheckboxFieldToggle>
           <Row.Title>{i18n('Exterayond.Player.ShowActions')}</Row.Title>
         </Row>
+        <Show when={exterayondSettings.OEPlayerShowActions}>
+          <ExterayondSelectRow
+            title="Exterayond.Player.ActionsStyle"
+            value={exterayondSettings.OEPlayerActionsStyle}
+            options={[
+              {value: 0, label: 'Exterayond.Player.ActionsStyle.Classic'},
+              {value: 1, label: 'Exterayond.Player.ActionsStyle.Island'}
+            ]}
+            onChange={(value) => setExterayondSetting('OEPlayerActionsStyle', value)}
+          />
+        </Show>
         <Row>
           <Row.CheckboxFieldToggle>
             <CheckboxFieldTsx
@@ -628,6 +639,28 @@ const ExterayondAppearance = () => {
             />
           </Row.CheckboxFieldToggle>
           <Row.Title>{i18n('Exterayond.Player.ShowWave')}</Row.Title>
+        </Row>
+        <Row>
+          <Row.CheckboxFieldToggle>
+            <CheckboxFieldTsx
+              toggle
+              checked={exterayondSettings.OEPlayerRhythmBackground}
+              onChange={(value) => setExterayondSetting('OEPlayerRhythmBackground', value)}
+            />
+          </Row.CheckboxFieldToggle>
+          <Row.Title>{i18n('Exterayond.Player.RhythmBackground')}</Row.Title>
+          <Row.Subtitle>{i18n('Exterayond.Player.RhythmBackground.Info')}</Row.Subtitle>
+        </Row>
+        <Row>
+          <Row.CheckboxFieldToggle>
+            <CheckboxFieldTsx
+              toggle
+              checked={exterayondSettings.OEPlayerIndependentPitch}
+              onChange={(value) => setExterayondSetting('OEPlayerIndependentPitch', value)}
+            />
+          </Row.CheckboxFieldToggle>
+          <Row.Title>{i18n('Exterayond.Player.IndependentPitch')}</Row.Title>
+          <Row.Subtitle>{i18n('Exterayond.Player.IndependentPitch.Info')}</Row.Subtitle>
         </Row>
         <Row>
           <Row.CheckboxFieldToggle>
@@ -705,6 +738,17 @@ const ExterayondAppearance = () => {
             />
           </Row.CheckboxFieldToggle>
           <Row.Title>{i18n('Exterayond.Player.Mini.Compact')}</Row.Title>
+        </Row>
+        <Row>
+          <Row.CheckboxFieldToggle>
+            <CheckboxFieldTsx
+              toggle
+              checked={exterayondSettings.OEPlayerMiniTop}
+              onChange={(value) => setExterayondSetting('OEPlayerMiniTop', value)}
+            />
+          </Row.CheckboxFieldToggle>
+          <Row.Title>{i18n('Exterayond.Player.Mini.Top')}</Row.Title>
+          <Row.Subtitle>{i18n('Exterayond.Player.Mini.Top.Info')}</Row.Subtitle>
         </Row>
         <Row>
           <Row.CheckboxFieldToggle>
