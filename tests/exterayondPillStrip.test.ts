@@ -39,14 +39,8 @@ vi.mock('@components/sidebarLeft/tabs/dataAndStorage/cachedSizes', () => ({
   collectCachedVideoStreamChunksSize: collectors.chunks
 }));
 
-vi.mock('@lib/langPack', () => ({
-  i18n: (key: string) => {
-    const el = document.createElement('span');
-    el.dataset.langKey = key;
-    el.textContent = key;
-    return el;
-  },
-  I18n: {
+vi.mock('@lib/langPack', () => {
+  const I18n = {
     format: (key: string) => key,
     IntlDateElement: class {
       public element: HTMLElement;
@@ -55,8 +49,18 @@ vi.mock('@lib/langPack', () => ({
         this.element.textContent = date.toISOString();
       }
     }
-  }
-}));
+  };
+  return {
+    default: I18n,
+    i18n: (key: string) => {
+      const el = document.createElement('span');
+      el.dataset.langKey = key;
+      el.textContent = key;
+      return el;
+    },
+    I18n
+  };
+});
 
 import rootScope from '@lib/rootScope';
 import {simulateClickEvent} from '@helpers/dom/clickEvent';
