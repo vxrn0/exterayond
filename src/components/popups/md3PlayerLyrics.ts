@@ -54,13 +54,22 @@ const DECORATION_RE = /\s*[([][^)\]]*(official|lyric|video|audio|visualizer|rema
 
 const LRCLIB_BASE = 'https://lrclib.net/api/';
 const LRCLIB_PROVIDER = 'LRCLIB';
+const LYRICSPLUS_BASES = [
+  'https://lyricsplus.binimum.org/v2/lyrics/get',
+  'https://lyricsplus.atomix.one/v2/lyrics/get'
+] as const;
+const BETTER_LYRICS_URL = 'https://lyrics-api.boidu.dev/getLyrics';
 const LYRICS_OVH_BASE = 'https://api.lyrics.ovh/v1/';
+const ITUNES_SEARCH_URL = 'https://itunes.apple.com/search';
+const REQUEST_TIMEOUT_MS = 6000;
 const CACHE_PREFIX = 'oe_lyrics_v1:';
 const MAX_CACHE_ENTRIES = 40;
+const MAX_ARTWORK_CACHE_ENTRIES = 60;
 const MAX_DURATION_DIFF = 3;
 
 const memoryCache = new Map<string, LyricsData>();
 const missingKeys = new Set<string>();
+const artworkCache = new Map<string, string | null>();
 
 function toMillis(min: string, sec: string, frac?: string): number {
   let ms = Number.parseInt(min, 10) * 60_000 + Number.parseInt(sec, 10) * 1000;
@@ -291,14 +300,23 @@ function hashKey(key: string): string {
   return CACHE_PREFIX + (h >>> 0).toString(36);
 }
 
+function formatTimestampTag(msRaw: number, open: string, close: string): string {
+  const t = Math.max(0, Math.round(msRaw));
+  const min = String(Math.floor(t / 60_000)).padStart(2, '0');
+  const sec = String(Math.floor(t / 1000) % 60).padStart(2, '0');
+  const cs = String(Math.floor((t % 1000) / 10)).padStart(2, '0');
+  return `${open}${min}:${sec}.${cs}${close}`;
+}
+
 function formatLyricsText(lyrics: LyricsData): string {
   return lyrics.lines.map((line) => {
     if(!lyrics.synced) return line.text;
-    const t = Math.max(0, Math.round(line.time));
-    const min = String(Math.floor(t / 60_000)).padStart(2, '0');
-    const sec = String(Math.floor(t / 1000) % 60).padStart(2, '0');
-    const cs = String(Math.floor((t % 1000) / 10)).padStart(2, '0');
-    return `[${min}:${sec}.${cs}]${line.text}`;
+    const lineTag = formatTimestampTag(line.time, '[', ']');
+    if(line.words?.length) {
+      const encoded = line.words.map((w) => `${formatTimestampTag(w.time, '<', '>')}${w.text}`).join('');
+      return `${lineTag}${encoded}`;
+    }
+    return `${lineTag}${line.text}`;
   }).join('\n');
 }
 
@@ -371,21 +389,126 @@ function fromLrclib(record: LrclibRecord | null | undefined): LyricsData | undef
   return undefined;
 }
 
-async function fetchJson(url: string, signal?: AbortSignal): Promise<{ok: true, data: any} | {ok: false, notFound: boolean}> {
-  const response = await fetch(url, {
-    signal,
-    headers: {Accept: 'application/json'}
-  });
-  if(response.status === 404) return {ok: false, notFound: true};
-  if(!response.ok) return {ok: false, notFound: false};
-  return {ok: true, data: await response.json()};
+type LyricsPlusSyllable = {
+  time?: number;
+  duration?: number;
+  text?: string;
+};
+
+type LyricsPlusLine = {
+  time?: number;
+  duration?: number;
+  text?: string;
+  syllabus?: LyricsPlusSyllable[];
+};
+
+type LyricsPlusResponse = {
+  type?: string;
+  lyrics?: LyricsPlusLine[];
+  metadata?: {source?: string};
+};
+
+function fromLyricsPlus(data: LyricsPlusResponse | null | undefined): LyricsData | undefined {
+  if(!data || !Array.isArray(data.lyrics) || !data.lyrics.length) return undefined;
+  const lines: LyricLine[] = [];
+  let hasTimed = false;
+  for(const item of data.lyrics) {
+    const rawTime = typeof item.time === 'number' && Number.isFinite(item.time) ? Math.max(0, Math.round(item.time)) : -1;
+    if(rawTime >= 0) hasTimed = true;
+    const words: LyricWord[] = [];
+    if(Array.isArray(item.syllabus)) {
+      for(const syl of item.syllabus) {
+        if(typeof syl.time !== 'number' || !Number.isFinite(syl.time) || !syl.text) continue;
+        const start = Math.max(0, Math.round(syl.time));
+        const end = typeof syl.duration === 'number' && Number.isFinite(syl.duration) && syl.duration > 0
+          ? start + Math.round(syl.duration)
+          : undefined;
+        words.push({time: start, endTime: end, text: syl.text});
+      }
+    }
+    const text = (typeof item.text === 'string' && item.text.trim()) ||
+      words.map((w) => w.text).join('').trim();
+    if(!text) continue;
+    lines.push(words.length ? {time: rawTime >= 0 ? rawTime : words[0].time, text, words} : {time: rawTime, text});
+  }
+  if(!lines.length) return undefined;
+  if(hasTimed) lines.sort((a, b) => a.time - b.time);
+  const label = data.metadata?.source ? `LyricsPlus (${data.metadata.source})` : 'LyricsPlus';
+  return {lines, synced: hasTimed, instrumental: false, source: 'online', provider: label};
 }
 
-/** Fetches synced/plain lyrics from LRCLIB (`/get`, then `/search` fallback). */
+async function fetchJson(
+  url: string,
+  signal?: AbortSignal,
+  timeoutMs = REQUEST_TIMEOUT_MS
+): Promise<{ok: true, data: any} | {ok: false, notFound: boolean, networkError?: boolean}> {
+  const controller = new AbortController();
+  const timer = timeoutMs > 0 ? setTimeout(() => controller.abort(), timeoutMs) : undefined;
+  const onAbort = () => controller.abort();
+  if(signal) {
+    if(signal.aborted) {
+      if(timer !== undefined) clearTimeout(timer);
+      return {ok: false, notFound: false, networkError: true};
+    }
+    signal.addEventListener('abort', onAbort, {once: true});
+  }
+  try {
+    const response = await fetch(url, {
+      signal: controller.signal,
+      headers: {Accept: 'application/json'}
+    });
+    if(response.status === 404) return {ok: false, notFound: true};
+    if(!response.ok) return {ok: false, notFound: false};
+    return {ok: true, data: await response.json()};
+  } catch{
+    return {ok: false, notFound: false, networkError: true};
+  } finally {
+    if(timer !== undefined) clearTimeout(timer);
+    if(signal) signal.removeEventListener('abort', onAbort);
+  }
+}
+
+async function tryLyricsPlus(query: LyricsQuery, signal?: AbortSignal): Promise<LyricsData | undefined> {
+  if(!query.title) return undefined;
+  const params = new URLSearchParams({title: query.title});
+  if(query.artist) params.set('artist', query.artist);
+  if(query.album) params.set('album', query.album);
+  if(query.duration > 0) params.set('duration', String(query.duration));
+  for(const base of LYRICSPLUS_BASES) {
+    if(signal?.aborted) return undefined;
+    const res = await fetchJson(`${base}?${params.toString()}`, signal);
+    if(res.ok) {
+      const parsed = fromLyricsPlus(res.data as LyricsPlusResponse);
+      if(parsed) return parsed;
+    }
+  }
+  return undefined;
+}
+
+async function tryBetterLyrics(query: LyricsQuery, signal?: AbortSignal): Promise<LyricsData | undefined> {
+  if(!query.artist || !query.title || signal?.aborted) return undefined;
+  const params = new URLSearchParams({s: query.title, a: query.artist});
+  const res = await fetchJson(`${BETTER_LYRICS_URL}?${params.toString()}`, signal);
+  if(!res.ok || !res.data) return undefined;
+  if(typeof res.data.ttml === 'string') {
+    const parsed = parseTtmlLyrics(res.data.ttml, 'online', 'Better Lyrics');
+    if(parsed) return parsed;
+  }
+  if(typeof res.data.lyrics === 'string') {
+    return parseLyrics(res.data.lyrics, 'online', 'Better Lyrics');
+  }
+  return undefined;
+}
+
+/**
+ * Fetches synced/plain lyrics using a CORS-friendly fallback chain:
+ * LRCLIB (`/get`, then `/search`) -> LyricsPlus -> Better Lyrics -> lyrics.ovh.
+ */
 export async function fetchOnlineLyrics(query: LyricsQuery, signal?: AbortSignal): Promise<LyricsFetchResult> {
   const cached = getCachedLyrics(query);
   if(cached) return {lyrics: cached, status: 'ok'};
 
+  let lrclibNetworkError = false;
   try {
     if(query.artist) {
       const params = new URLSearchParams({
@@ -401,41 +524,58 @@ export async function fetchOnlineLyrics(query: LyricsQuery, signal?: AbortSignal
           rememberLyrics(query.key, found, true);
           return {lyrics: found, status: 'ok'};
         }
-      } else if(exact.ok === false && !exact.notFound) {
-        return {status: 'error'};
+      } else if(exact.networkError) {
+        lrclibNetworkError = true;
       }
     }
 
-    const searchParams = new URLSearchParams({track_name: query.title});
-    if(query.artist) searchParams.set('artist_name', query.artist);
-    const search = await fetchJson(`${LRCLIB_BASE}search?${searchParams.toString()}`, signal);
-    if(search.ok === false) {
-      return {status: search.notFound ? 'not_found' : 'error'};
-    }
-
-    const list = Array.isArray(search.data) ? search.data as LrclibRecord[] : [];
-    let best: LyricsData | undefined;
-    let bestScore = -Infinity;
-    for(const item of list) {
-      const found = fromLrclib(item);
-      if(!found) continue;
-      let score = found.synced ? 40 : 0;
-      if(query.duration > 0 && typeof item.duration === 'number') {
-        const diff = Math.abs(Math.round(item.duration) - query.duration);
-        score -= diff <= MAX_DURATION_DIFF ? diff : 20 + Math.min(diff, 60);
+    if(!signal?.aborted) {
+      const searchParams = new URLSearchParams({track_name: query.title});
+      if(query.artist) searchParams.set('artist_name', query.artist);
+      const search = await fetchJson(`${LRCLIB_BASE}search?${searchParams.toString()}`, signal);
+      if(search.ok) {
+        const list = Array.isArray(search.data) ? search.data as LrclibRecord[] : [];
+        let best: LyricsData | undefined;
+        let bestScore = -Infinity;
+        for(const item of list) {
+          const found = fromLrclib(item);
+          if(!found) continue;
+          let score = found.synced ? 40 : 0;
+          if(query.duration > 0 && typeof item.duration === 'number') {
+            const diff = Math.abs(Math.round(item.duration) - query.duration);
+            score -= diff <= MAX_DURATION_DIFF ? diff : 20 + Math.min(diff, 60);
+          }
+          if(score > bestScore) {
+            bestScore = score;
+            best = found;
+          }
+        }
+        if(best) {
+          rememberLyrics(query.key, best, true);
+          return {lyrics: best, status: 'ok'};
+        }
+      } else if(search.networkError) {
+        lrclibNetworkError = true;
       }
-      if(score > bestScore) {
-        bestScore = score;
-        best = found;
-      }
     }
 
-    if(best) {
-      rememberLyrics(query.key, best, true);
-      return {lyrics: best, status: 'ok'};
+    if(signal?.aborted) return {status: 'error'};
+
+    const lyricsPlus = await tryLyricsPlus(query, signal);
+    if(lyricsPlus) {
+      rememberLyrics(query.key, lyricsPlus, true);
+      return {lyrics: lyricsPlus, status: 'ok'};
     }
 
-    if(query.artist) {
+    if(signal?.aborted) return {status: 'error'};
+
+    const betterLyrics = await tryBetterLyrics(query, signal);
+    if(betterLyrics) {
+      rememberLyrics(query.key, betterLyrics, true);
+      return {lyrics: betterLyrics, status: 'ok'};
+    }
+
+    if(query.artist && !signal?.aborted) {
       const ovh = await fetchJson(
         `${LYRICS_OVH_BASE}${encodeURIComponent(query.artist)}/${encodeURIComponent(query.title)}`,
         signal
@@ -449,6 +589,10 @@ export async function fetchOnlineLyrics(query: LyricsQuery, signal?: AbortSignal
       }
     }
 
+    if(signal?.aborted || lrclibNetworkError) {
+      return {status: 'error'};
+    }
+
     missingKeys.add(query.key);
     return {status: 'not_found'};
   } catch{
@@ -456,7 +600,42 @@ export async function fetchOnlineLyrics(query: LyricsQuery, signal?: AbortSignal
   }
 }
 
+/**
+ * Queries the Apple Music / iTunes Search API for a high-res album cover fallback
+ * (`artworkUrl100` upgraded to `600x600bb`) when a track lacks embedded artwork.
+ */
+export async function fetchItunesArtwork(
+  artist?: string,
+  title?: string,
+  signal?: AbortSignal
+): Promise<string | undefined> {
+  const term = [artist?.trim(), title?.trim()].filter(Boolean).join(' ').trim();
+  if(!term) return undefined;
+  const cacheKey = term.toLowerCase();
+  if(artworkCache.has(cacheKey)) {
+    return artworkCache.get(cacheKey) || undefined;
+  }
+  const params = new URLSearchParams({
+    media: 'music',
+    limit: '1',
+    term
+  });
+  const res = await fetchJson(`${ITUNES_SEARCH_URL}?${params.toString()}`, signal);
+  if(signal?.aborted) return undefined;
+  if(!res.ok) return undefined;
+  const first = Array.isArray(res.data?.results) ? res.data.results[0] : undefined;
+  const rawUrl = typeof first?.artworkUrl100 === 'string' ? first.artworkUrl100 : undefined;
+  const upgraded = rawUrl ? rawUrl.replace(/\/\d+x\d+bb(\.[a-z]+)$/i, '/600x600bb$1') : undefined;
+  if(artworkCache.size >= MAX_ARTWORK_CACHE_ENTRIES) {
+    const oldest = artworkCache.keys().next().value;
+    if(oldest !== undefined) artworkCache.delete(oldest);
+  }
+  artworkCache.set(cacheKey, upgraded || null);
+  return upgraded;
+}
+
 export function clearLyricsCache() {
   memoryCache.clear();
   missingKeys.clear();
+  artworkCache.clear();
 }

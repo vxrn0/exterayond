@@ -707,6 +707,29 @@ $md3-spring: cubic-bezier(.34, 1.56, .64, 1);
   }
 }
 
+.lyricWord {
+  display: inline;
+  white-space: pre-wrap;
+  background-image: linear-gradient(
+    to right,
+    var(--oe-p-on-surface) var(--word-progress, 0%),
+    color-mix(in srgb, var(--oe-p-on-surface-variant) 58%, transparent) var(--word-progress, 0%)
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  transition: transform 140ms $md3-ease;
+
+  &.lyricWordPast {
+    background-image: none;
+    color: var(--oe-p-on-surface);
+  }
+
+  &.lyricWordActive {
+    filter: drop-shadow(0 0 8px color-mix(in srgb, var(--oe-p-primary) 40%, transparent));
+  }
+}
+
 .lyricsState {
   flex: 1 1 auto;
   padding: 20px;

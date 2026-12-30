@@ -37,6 +37,7 @@ import {
 import {extractPaletteFromImage, paletteToCssVars, type Md3PlayerPalette} from '@components/popups/md3PlayerColors';
 import {
   buildLyricsQuery,
+  fetchItunesArtwork,
   fetchOnlineLyrics,
   getCachedLyrics,
   isLyricsKnownMissing,
@@ -163,8 +164,10 @@ export default function showMd3Player(controller: AppMediaPlaybackController) {
     let coverBox: HTMLDivElement;
     let contentEl: HTMLDivElement;
     let coverCleanup: () => void;
+    let coverAbort: AbortController | undefined;
     let lyricsAbort: AbortController | undefined;
     let lyricsDocKey: string | undefined;
+    let karaokeRafId: number | undefined;
 
     const run = (action: () => void) => {
       if(!isSessionLeaving(session)) action();
@@ -283,6 +286,8 @@ export default function showMd3Player(controller: AppMediaPlaybackController) {
         loadLyrics();
       }
       coverCleanup?.();
+      coverAbort?.abort();
+      coverAbort = undefined;
       cover.replaceChildren();
       cover.style.width = '';
       cover.style.height = '';
@@ -298,6 +303,31 @@ export default function showMd3Player(controller: AppMediaPlaybackController) {
         }).then(() => {
           readCoverImage();
         }).catch(() => {});
+      } else {
+        const meta = getAudioTitles(next.doc);
+        const abort = new AbortController();
+        coverAbort = abort;
+        const targetDocId = next.doc.id;
+        void fetchItunesArtwork(meta?.performer, meta?.title, abort.signal).then((url) => {
+          if(abort.signal.aborted || coverDocId !== targetDocId || !url || !cover) return;
+          const img = document.createElement('img');
+          img.crossOrigin = 'anonymous';
+          img.alt = '';
+          img.decoding = 'async';
+          img.src = url;
+          img.addEventListener('load', () => {
+            if(coverDocId !== targetDocId) return;
+            setCoverSrc(url);
+            try {
+              setCoverPalette(extractPaletteFromImage(img, isDark()));
+            } catch{}
+          }, {once: true});
+          img.addEventListener('error', () => {
+            if(coverDocId !== targetDocId) return;
+            img.remove();
+          }, {once: true});
+          cover.replaceChildren(img);
+        }).catch(() => {});
       }
     };
 
@@ -306,7 +336,31 @@ export default function showMd3Player(controller: AppMediaPlaybackController) {
       mediaListeners.removeAll();
       progress.removeListeners();
       coverCleanup?.();
+      coverAbort?.abort();
       lyricsAbort?.abort();
+      if(karaokeRafId !== undefined) cancelAnimationFrame(karaokeRafId);
+    });
+
+    createEffect(() => {
+      const shouldTick = panel() === 'lyrics' && playing();
+      if(!shouldTick) return;
+      let cancelled = false;
+      const tick = () => {
+        if(cancelled) return;
+        const media = details().media;
+        if(media && !media.paused) {
+          setTime(media.currentTime || 0);
+        }
+        karaokeRafId = requestAnimationFrame(tick);
+      };
+      karaokeRafId = requestAnimationFrame(tick);
+      onCleanup(() => {
+        cancelled = true;
+        if(karaokeRafId !== undefined) {
+          cancelAnimationFrame(karaokeRafId);
+          karaokeRafId = undefined;
+        }
+      });
     });
 
     createEffect(() => {
