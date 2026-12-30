@@ -132,6 +132,17 @@ const isPillsLayout = (value: string): boolean => {
 
 const isCurrencyCode = (value: string): boolean => /^[A-Z]{3,4}$/.test(value);
 
+const isIconReplacementsJson = (value: string): boolean => {
+  if(!value) return true;
+  if(value.length > 262144) return false;
+  try {
+    const parsed = JSON.parse(value);
+    return !!parsed && typeof parsed === 'object' && !Array.isArray(parsed);
+  } catch(e) {
+    return false;
+  }
+};
+
 /**
  * Android's double-tap remap tables (EtgBackup.java:421-426).
  * COPY (3) maps to `DOUBLE_TAP_ACTIONS.COPY` (13), and FORWARD (4) maps to
@@ -267,7 +278,9 @@ const SUPPORTED: SupportedEntry[] = [
   {section: SECTION_PILLS, key: 'activePills', kind: 'string', storeKey: 'OEPillActivePills', validate: isPillsLayout},
   {section: SECTION_PILLS, key: 'hiddenPills', kind: 'string', storeKey: 'OEPillHiddenPills', validate: isPillsLayout},
   {section: SECTION_EXTERA, key: 'mainMenuLayout', kind: 'string', storeKey: 'MainMenuLayoutHalf', validate: (value) => isMenuIdArray(value, true)},
-  {section: SECTION_EXTERA, key: 'mainMenuHiddenItems', kind: 'string', storeKey: 'MainMenuHiddenHalf', validate: (value) => isMenuIdArray(value, false)}
+  {section: SECTION_EXTERA, key: 'mainMenuHiddenItems', kind: 'string', storeKey: 'MainMenuHiddenHalf', validate: (value) => isMenuIdArray(value, false)},
+  {section: SECTION_EXTERA, key: 'iconPack', kind: 'int', min: 0, max: 3, storeKey: 'OEAppearanceBaseIconPack'},
+  {section: SECTION_EXTERA, key: 'iconReplacements', kind: 'string', storeKey: 'OEIconReplacements', validate: isIconReplacementsJson}
 ];
 
 export type ReadBackupResult = {

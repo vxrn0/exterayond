@@ -387,6 +387,7 @@ export function setSendingStatusIconState(host: HTMLElement, state: SendingStatu
   // the state is the span's at once; the glyph only holds the box, it follows the state so the box is
   // the one that icon would have
   setState(host, current, state);
+  host.dataset.oeIcon = GLYPHS[state];
   host.firstChild.nodeValue = getIconContent(GLYPHS[state]);
   const level = animated ? getShownLevel(host) : 0;
   const running = changes.get(host);

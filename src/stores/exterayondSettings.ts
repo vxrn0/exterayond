@@ -567,6 +567,15 @@ export const OE_DEFAULTS = {
   OEIconPacksActive: '',
   OEIconPacksEditing: '',
   /**
+   * Built-in base icon set (`ICONS-07`):
+   * 0 = Default / Stock, 1 = Solar Icon Set, 2 = Remix Icon, 3 = Material Symbols Rounded.
+   */
+  OEAppearanceBaseIconPack: 0,
+  /**
+   * JSON map of direct icon replacements for `.extera` (`iconReplacements`) backup sync.
+   */
+  OEIconReplacements: '',
+  /**
    * Android `NaConfig` AyuMoments Phase 1 (`AYU-01..02, 04..05, 07..08, 12..14, 19`):
    * local deleted-message retention, edit history, chat-type/bot filters, and
    * deleted bubble mark appearance. Off by default (`EnableSaveDeletedMessages`
@@ -811,6 +820,8 @@ const NUMERIC_RANGES: {[K in NumericKey]: readonly [min: number, max: number]} =
   OEAppearancePaletteMode: [0, 1],
   OEAppearanceMonetStyle: [0, 1],
   OEAppearanceColorSeedSource: [0, 2],
+  /** Built-in base icon set (`ICONS-07`): 0 stock, 1 Solar, 2 Remix, 3 Material Symbols. */
+  OEAppearanceBaseIconPack: [0, 3],
   /** Pill stack weather unit (`PILLS-05`): 0 Celsius, 1 Fahrenheit. */
   OEPillWeatherUnit: [0, 1],
   /** Map preview provider (`MAP-02`): 0 Telegram, 1 Yandex, 2 Off. */
@@ -1163,6 +1174,7 @@ const LIVE_EVENT_KEYS: ExterayondSettingsKey[] = [
   'ActionBarButtonForward', 'ActionBarButtonDelete', 'ActionBarButtonSendNow',
   'ActionBarButtonCopy', 'ActionBarButtonSave', 'OEOtherLocalPremium',
   'hideGroupSticker', 'OEIconPacksEnabled', 'OEIconPacksActive', 'OEIconPacksEditing',
+  'OEAppearanceBaseIconPack', 'OEIconReplacements',
   'OEEmojiCustomFontEnabled', 'OEEmojiPackId'
 ];
 
@@ -1977,7 +1989,10 @@ if(typeof document !== 'undefined') {
       }
 
       style.setProperty('--oe-sticker-radius', stickerShapeToCss(exterayondSettings.OEChatsStickerShape));
-      classList.toggle('oe-icon-packs-enabled', exterayondSettings.OEIconPacksEnabled);
+      classList.toggle(
+        'oe-icon-packs-enabled',
+        exterayondSettings.OEIconPacksEnabled || exterayondSettings.OEAppearanceBaseIconPack > 0
+      );
       classList.toggle('oe-ayu-translucent-deleted', exterayondSettings.TranslucentDeletedMessages);
       classList.toggle('oe-ayu-deleted-icon', exterayondSettings.UseDeletedIcon);
       classList.toggle('oe-show-online-status', exterayondSettings.ShowOnlineStatus);
