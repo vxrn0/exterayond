@@ -15,6 +15,7 @@ import showDeleteDialogPopup from '@components/popups/deleteDialog';
 import {showPeerReport} from '@components/popups/reportAd';
 import appNavigationController from '@components/appNavigationController';
 import PeerTitle from '@components/peerTitle';
+import getPeerTitle from '@components/wrappers/getPeerTitle';
 import I18n, {LangPackKey, i18n} from '@lib/langPack';
 import findUpClassName from '@helpers/dom/findUpClassName';
 import blurActiveElement from '@helpers/dom/blurActiveElement';
@@ -864,6 +865,27 @@ export default class ChatTopbar {
         });
       },
       verify: () => !!this.peerId && this.chat.type !== ChatType.Welcome
+    }, {
+      icon: 'delete',
+      text: 'Exterayond.Ayu.ViewDeleted.Title',
+      onClick: async() => {
+        const peerId = this.peerId;
+        let peerTitle: string | undefined;
+        try {
+          peerTitle = await getPeerTitle({peerId, plainText: true});
+        } catch{}
+        const {default: showDeleted} = await import('@components/popups/exterayondDeletedMessages');
+        showDeleted({peerId, peerTitle});
+      },
+      verify: async() => {
+        if(!this.peerId || this.chat.type === ChatType.Welcome) return false;
+        try {
+          const list = await this.managers.appMessagesManager.getAyuDeletedMessages?.(this.peerId);
+          return !!list?.length;
+        } catch{
+          return false;
+        }
+      }
     }, {
       icon: 'delete',
       danger: true,

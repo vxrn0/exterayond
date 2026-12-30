@@ -5,3 +5,30 @@
 .SummaryHeader {
   display: contents;
 }
+
+.AyuFilterHidden {
+  display: inline-flex;
+  align-items: center;
+  gap: .375rem;
+  padding: .25rem .5rem;
+  border-radius: .5rem;
+  border: 1px dashed var(--border-color);
+  background: color-mix(in srgb, var(--surface-color) 70%, transparent);
+  color: var(--secondary-text-color);
+  font-size: var(--font-size-13);
+  font-style: italic;
+  cursor: pointer;
+}
+
+.AyuFilterFlag {
+  display: inline-flex;
+  align-items: center;
+  gap: .25rem;
+  margin-bottom: .2rem;
+  padding: .0625rem .375rem;
+  border-radius: .375rem;
+  background: color-mix(in srgb, var(--danger-color) 14%, transparent);
+  color: var(--danger-color);
+  font-size: var(--font-size-12, .75rem);
+  font-weight: var(--font-weight-bold);
+}

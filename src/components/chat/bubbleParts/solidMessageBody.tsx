@@ -20,6 +20,8 @@ import {bindManagersToSession} from '@lib/accounts/bindManagersToAccount';
 import SolidJSHotReloadGuardProvider from '@lib/solidjs/hotReloadGuardProvider';
 import {getMessageTranslationSourceToken, processMessageForTranslation} from '@stores/peerLanguage';
 import {exterayondSettings} from '@stores/exterayondSettings';
+import {matchAyuFilters, onAyuFiltersChange} from '@lib/exterayondAyu';
+import {i18n} from '@lib/langPack';
 import {Accessor, createEffect, createMemo, createSignal, JSX, onCleanup, Show, untrack} from 'solid-js';
 import {render} from 'solid-js/web';
 import styles from './solidMessageBody.module.scss';
@@ -140,16 +142,29 @@ function SolidMessageBody(props: {
   const [display, setDisplay] = createSignal<TranslationDisplay>();
   const [pendingTranslation, setPendingTranslation] = createSignal<PendingTranslation>();
   const [loading, setLoading] = createSignal(false);
+  const [filterVersion, setFilterVersion] = createSignal(0);
+  const [filterRevealed, setFilterRevealed] = createSignal(false);
   let requestGeneration = 0;
   let activeRequestKey: string;
   let activeDetectionKey: string;
   let activeSummaryAbort: AbortController | undefined;
+
+  const unsubscribeFilters = onAyuFiltersChange(() => setFilterVersion((v) => v + 1));
+  onCleanup(unsubscribeFilters);
 
   const sourceText = createMemo(() => {
     const snapshot = props.snapshot();
     return snapshot.richMessage ?
       copyTextWithEntities(flattenRichMessageContent(snapshot.richMessage)) :
       snapshot.text;
+  });
+
+  const filterMatch = createMemo(() => {
+    filterVersion();
+    if(!exterayondSettings.OEAyuFiltersEnabled) return null;
+    const text = sourceText().text;
+    if(!text) return null;
+    return matchAyuFilters(text, props.snapshot().message.peerId);
   });
 
   const commit = (generation: number, callback: () => void) => {
@@ -413,43 +428,67 @@ function SolidMessageBody(props: {
 
   return (
     <>
-      <Show when={summaryHeader()}>{(header) => <div class={styles.SummaryHeader}>{header()}</div>}</Show>
-      <span
-        classList={{'text-loading': loading()}}
-        style={{display: page() && !showingTranslatedText() ? 'none' : undefined}}
+      <Show
+        when={filterMatch()?.action === 'hide' && !filterRevealed()}
+        fallback={
+          <>
+            <Show when={filterMatch()?.action === 'flag' ? filterMatch() : undefined}>{(match) => (
+              <div class={styles.AyuFilterFlag} title={match().rule.pattern}>
+                {i18n('Exterayond.Ayu.Filter.Flagged')}
+              </div>
+            )}</Show>
+            <Show when={summaryHeader()}>{(header) => <div class={styles.SummaryHeader}>{header()}</div>}</Show>
+            <span
+              classList={{'text-loading': loading()}}
+              style={{display: page() && !showingTranslatedText() ? 'none' : undefined}}
+            >
+              <SolidMessageTextBody
+                snapshot={textSnapshot}
+                richTextOptions={props.richTextOptions}
+                reducedMotion={props.reducedMotion}
+                inline
+                onLayout={props.onLayout}
+                onReveal={(event) => {
+                  if(!page()) props.onReveal?.(event);
+                }}
+                onFinalized={(event) => {
+                  if(!page()) props.onTextFinalized?.(event);
+                }}
+              />
+            </span>
+            <Show when={!showingTranslatedText() && page()}>{(currentPage) => (
+              <div style={{display: 'contents'}}>
+                <RichMessageBubble
+                  message={() => props.snapshot().message}
+                  chat={props.chat}
+                  richMessage={() => displayedRichMessage()!}
+                  page={currentPage}
+                  checklistsDisabled={() => !!display() || loading()}
+                  sourceRevision={() => props.snapshot().sourceRevision}
+                  phase={() => props.snapshot().phase}
+                  richTextOptions={props.richTextOptions}
+                  revealCoordinator={richRevealCoordinator}
+                  onTextLayout={props.onLayout}
+                  onBubbleLayout={props.onRichBubbleLayout}
+                  scrollToElement={props.scrollToElement}
+                />
+              </div>
+            )}</Show>
+          </>
+        }
       >
-        <SolidMessageTextBody
-          snapshot={textSnapshot}
-          richTextOptions={props.richTextOptions}
-          reducedMotion={props.reducedMotion}
-          inline
-          onLayout={props.onLayout}
-          onReveal={(event) => {
-            if(!page()) props.onReveal?.(event);
+        <button
+          type="button"
+          class={styles.AyuFilterHidden}
+          title={filterMatch()?.rule.pattern}
+          onClick={(e) => {
+            e.stopPropagation();
+            setFilterRevealed(true);
           }}
-          onFinalized={(event) => {
-            if(!page()) props.onTextFinalized?.(event);
-          }}
-        />
-      </span>
-      <Show when={!showingTranslatedText() && page()}>{(currentPage) => (
-        <div style={{display: 'contents'}}>
-          <RichMessageBubble
-            message={() => props.snapshot().message}
-            chat={props.chat}
-            richMessage={() => displayedRichMessage()!}
-            page={currentPage}
-            checklistsDisabled={() => !!display() || loading()}
-            sourceRevision={() => props.snapshot().sourceRevision}
-            phase={() => props.snapshot().phase}
-            richTextOptions={props.richTextOptions}
-            revealCoordinator={richRevealCoordinator}
-            onTextLayout={props.onLayout}
-            onBubbleLayout={props.onRichBubbleLayout}
-            scrollToElement={props.scrollToElement}
-          />
-        </div>
-      )}</Show>
+        >
+          {i18n('Exterayond.Ayu.Filter.HiddenPlaceholder')}
+        </button>
+      </Show>
     </>
   );
 }
