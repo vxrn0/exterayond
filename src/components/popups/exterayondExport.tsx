@@ -8,6 +8,7 @@ import {
   collectExportPayload,
   type ExportFormat,
   type ExportScope,
+  exportTakeoutArchive,
   formatExportPayload,
   saveExportFile
 } from '@lib/exterayondExporter';
@@ -31,6 +32,7 @@ export default function showExterayondExportPopup(options: ExterayondExportPopup
     const [dateTo, setDateTo] = createSignal('');
     const [includeService, setIncludeService] = createSignal(true);
     const [includeAyu, setIncludeAyu] = createSignal(true);
+    const [includeMedia, setIncludeMedia] = createSignal(false);
     const [running, setRunning] = createSignal(false);
     const [progressText, setProgressText] = createSignal('');
     let abortController: AbortController | undefined;
@@ -44,7 +46,7 @@ export default function showExterayondExportPopup(options: ExterayondExportPopup
       try {
         const fromSec = dateFrom() ? Math.floor(new Date(dateFrom() + 'T00:00:00').getTime() / 1000) : undefined;
         const toSec = dateTo() ? Math.floor(new Date(dateTo() + 'T23:59:59').getTime() / 1000) : undefined;
-        const payload = await collectExportPayload({
+        const exportOpts = {
           scope: scope(),
           format: format(),
           peerId: scope() === 'chat' ? activePeerId : undefined,
@@ -54,12 +56,22 @@ export default function showExterayondExportPopup(options: ExterayondExportPopup
           dateTo: toSec,
           includeService: includeService(),
           includeAyu: includeAyu(),
+          includeMedia: scope() === 'chat' && includeMedia(),
           signal: abortController.signal,
-          onProgress: ({phase}) => setProgressText(phase)
-        });
-        const formatted = formatExportPayload(payload, format());
-        await saveExportFile(formatted.content, payload.title, formatted.mime, formatted.ext);
-        toastNew({langPackKey: 'Exterayond.Export.Done', langPackArguments: [payload.messages.length]});
+          onProgress: ({phase}: {fetched: number; phase: string}) => setProgressText(phase)
+        };
+        if(scope() === 'chat' && includeMedia()) {
+          const result = await exportTakeoutArchive(exportOpts);
+          toastNew({
+            langPackKey: 'Exterayond.Export.TakeoutDone',
+            langPackArguments: [result.messages, result.mediaSaved, result.mediaSkipped]
+          });
+        } else {
+          const payload = await collectExportPayload(exportOpts);
+          const formatted = formatExportPayload(payload, format());
+          await saveExportFile(formatted.content, payload.title, formatted.mime, formatted.ext);
+          toastNew({langPackKey: 'Exterayond.Export.Done', langPackArguments: [payload.messages.length]});
+        }
         context.hide();
       } catch(err) {
         if((err as {name?: string})?.name === 'AbortError') {
@@ -137,6 +149,10 @@ export default function showExterayondExportPopup(options: ExterayondExportPopup
               <div class={styles.checkRow}>
                 <span>{i18n('Exterayond.Export.IncludeAyu')}</span>
                 <CheckboxFieldTsx toggle checked={includeAyu()} onChange={setIncludeAyu} />
+              </div>
+              <div class={styles.checkRow}>
+                <span>{i18n('Exterayond.Export.IncludeMedia')}</span>
+                <CheckboxFieldTsx toggle checked={includeMedia()} onChange={setIncludeMedia} />
               </div>
             </div>
           </Show>

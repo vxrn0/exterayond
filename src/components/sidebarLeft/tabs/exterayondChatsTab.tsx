@@ -667,6 +667,31 @@ const ExterayondChats = () => {
         <ToggleRow settingKey="OEChatsShowSpoilersDirectly" title="Exterayond.Chats.ShowSpoilersDirectly" />
         <ToggleRow settingKey="OEChatsSendCommentAfterForward" title="Exterayond.Chats.SendCommentAfterForward" />
         <ToggleRow settingKey="OEChatsIgnoreBlocked" title="Exterayond.Chats.IgnoreBlocked" />
+        <ToggleRow settingKey="OEChatsSwipeActionsEnabled" title="Exterayond.Chats.SwipeActions" />
+        <ExterayondSelectRow
+          title="Exterayond.Chats.SwipeLeft"
+          value={exterayondSettings.OEChatsSwipeLeftAction}
+          options={[
+            {value: 0, label: 'Exterayond.Swipe.Off'},
+            {value: 1, label: 'Reply'},
+            {value: 2, label: 'Forward'},
+            {value: 3, label: 'Copy'},
+            {value: 4, label: 'Delete'}
+          ]}
+          onChange={(value) => setExterayondSetting('OEChatsSwipeLeftAction', value)}
+        />
+        <ExterayondSelectRow
+          title="Exterayond.Chats.SwipeRight"
+          value={exterayondSettings.OEChatsSwipeRightAction}
+          options={[
+            {value: 0, label: 'Exterayond.Swipe.Off'},
+            {value: 1, label: 'Reply'},
+            {value: 2, label: 'Forward'},
+            {value: 3, label: 'Copy'},
+            {value: 4, label: 'Delete'}
+          ]}
+          onChange={(value) => setExterayondSetting('OEChatsSwipeRightAction', value)}
+        />
         <Row>
           <Row.CheckboxFieldToggle>
             <CheckboxFieldTsx

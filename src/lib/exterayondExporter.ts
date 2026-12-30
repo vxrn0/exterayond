@@ -1,4 +1,5 @@
-import type {Message, MessageMedia} from '@layer';
+import {strToU8, zipSync} from 'fflate';
+import type {Document, Message, MessageMedia, Photo} from '@layer';
 import rootScope from '@lib/rootScope';
 import {bindManagersToSession} from '@lib/accounts/bindManagersToAccount';
 import {getCurrentAccount} from '@lib/accounts/getCurrentAccount';
@@ -23,6 +24,7 @@ export interface ExportOptions {
   dateTo?: number; // unix seconds inclusive
   includeService?: boolean;
   includeAyu?: boolean;
+  includeMedia?: boolean;
   signal?: AbortSignal;
   onProgress?: (progress: {fetched: number; phase: string}) => void;
 }
@@ -467,4 +469,157 @@ export async function saveExportFile(content: string, baseName: string, mime: st
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+const MAX_ZIP_ARCHIVE_BYTES = 100 * 1024 * 1024; // 100 MB safety ceiling for in-memory ZIP fallback
+
+interface DirHandle {
+  getFileHandle: (name: string, opts?: {create?: boolean}) => Promise<{
+    createWritable: () => Promise<{write: (data: Blob | string | Uint8Array) => Promise<void>; close: () => Promise<void>}>;
+  }>;
+  getDirectoryHandle: (name: string, opts?: {create?: boolean}) => Promise<DirHandle>;
+}
+
+const pickMediaFileName = (msgId: number, media: MessageMedia): {fileName: string; target: Photo.photo | Document.document} | undefined => {
+  if(media._ === 'messageMediaPhoto' && media.photo?._ === 'photo') {
+    return {fileName: `${msgId}-photo.jpg`, target: media.photo};
+  }
+  if(media._ === 'messageMediaDocument' && media.document?._ === 'document') {
+    const doc = media.document;
+    const attr = doc.attributes?.find((a) => a._ === 'documentAttributeFilename') as {file_name?: string} | undefined;
+    const extFromMime = doc.mime_type?.split('/')[1]?.replace(/[^a-z0-9]/gi, '') || 'bin';
+    const rawName = attr?.file_name || `file.${extFromMime}`;
+    return {fileName: `${msgId}-${sanitizeFilename(rawName)}`, target: doc};
+  }
+  return undefined;
+};
+
+export interface TakeoutArchiveResult {
+  messages: number;
+  mediaSaved: number;
+  mediaSkipped: number;
+  mode: 'directory' | 'zip';
+}
+
+/**
+ * Exports chat history together with downloadable media files. Prefers the
+ * File System Access API (`showDirectoryPicker`) to stream files directly to
+ * disk, and falls back to a bounded `fflate` ZIP download (<= 100 MB).
+ */
+export async function exportTakeoutArchive(options: ExportOptions): Promise<TakeoutArchiveResult> {
+  const managers = bindManagersToSession(rootScope.managers);
+  const payload = await collectExportPayload(options);
+  const formatted = formatExportPayload(payload, options.format);
+  const baseName = `${sanitizeFilename(payload.title)}-${new Date().toISOString().slice(0, 10)}`;
+  const exportFileName = `${baseName}.${formatted.ext}`;
+
+  const peerId = options.peerId;
+  const mediaEntries: Array<{fileName: string; target: Photo.photo | Document.document}> = [];
+
+  if(peerId && options.includeMedia) {
+    options.onProgress?.({fetched: payload.messages.length, phase: 'Scanning media attachments...'});
+    for(const item of payload.messages) {
+      if(options.signal?.aborted) {
+        throw new DOMException('Export cancelled', 'AbortError');
+      }
+      if(!item.mediaSummary || item.isDeleted) continue;
+      const rawMsg = await managers.appMessagesManager.getMessageByPeer(peerId, item.id) as Message.message | undefined;
+      if(!rawMsg || rawMsg._ !== 'message' || !rawMsg.media) continue;
+      const info = pickMediaFileName(item.id, rawMsg.media);
+      if(info) mediaEntries.push(info);
+    }
+  }
+
+  const dirPicker = (window as unknown as {showDirectoryPicker?: () => Promise<DirHandle>}).showDirectoryPicker;
+  if(typeof dirPicker === 'function') {
+    let rootDir: DirHandle | undefined;
+    try {
+      rootDir = await dirPicker();
+    } catch(err) {
+      if((err as {name?: string})?.name === 'AbortError') {
+        throw err;
+      }
+    }
+
+    if(rootDir) {
+      const exportHandle = await rootDir.getFileHandle(exportFileName, {create: true});
+      const exportWritable = await exportHandle.createWritable();
+      await exportWritable.write(formatted.content);
+      await exportWritable.close();
+
+      let mediaSaved = 0;
+      let mediaSkipped = 0;
+      if(mediaEntries.length) {
+        const mediaDir = await rootDir.getDirectoryHandle('media', {create: true});
+        for(let i = 0; i < mediaEntries.length; i++) {
+          if(options.signal?.aborted) {
+            throw new DOMException('Export cancelled', 'AbortError');
+          }
+          const entry = mediaEntries[i];
+          options.onProgress?.({
+            fetched: payload.messages.length,
+            phase: `Saving media ${i + 1}/${mediaEntries.length}...`
+          });
+          try {
+            const blob = await managers.apiFileManager.downloadMedia({media: entry.target});
+            const fileHandle = await mediaDir.getFileHandle(entry.fileName, {create: true});
+            const writable = await fileHandle.createWritable();
+            await writable.write(blob);
+            await writable.close();
+            mediaSaved++;
+          } catch{
+            mediaSkipped++;
+          }
+        }
+      }
+
+      return {messages: payload.messages.length, mediaSaved, mediaSkipped, mode: 'directory'};
+    }
+  }
+
+  // Fallback: bounded in-memory ZIP via fflate
+  const files: Record<string, Uint8Array> = {
+    [exportFileName]: strToU8(formatted.content)
+  };
+  let totalBytes = files[exportFileName].byteLength;
+  let mediaSaved = 0;
+  let mediaSkipped = 0;
+
+  for(let i = 0; i < mediaEntries.length; i++) {
+    if(options.signal?.aborted) {
+      throw new DOMException('Export cancelled', 'AbortError');
+    }
+    const entry = mediaEntries[i];
+    options.onProgress?.({
+      fetched: payload.messages.length,
+      phase: `Archiving media ${i + 1}/${mediaEntries.length}...`
+    });
+    try {
+      const blob = await managers.apiFileManager.downloadMedia({media: entry.target});
+      if(totalBytes + blob.size > MAX_ZIP_ARCHIVE_BYTES) {
+        mediaSkipped++;
+        continue;
+      }
+      const bytes = new Uint8Array(await blob.arrayBuffer());
+      files[`media/${entry.fileName}`] = bytes;
+      totalBytes += bytes.byteLength;
+      mediaSaved++;
+    } catch{
+      mediaSkipped++;
+    }
+  }
+
+  options.onProgress?.({fetched: payload.messages.length, phase: 'Building ZIP archive...'});
+  const zipped = zipSync(files, {level: 0});
+  const zipBlob = new Blob([zipped as unknown as BlobPart], {type: 'application/zip'});
+  const url = URL.createObjectURL(zipBlob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${baseName}-takeout.zip`;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+
+  return {messages: payload.messages.length, mediaSaved, mediaSkipped, mode: 'zip'};
 }

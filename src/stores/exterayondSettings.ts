@@ -832,7 +832,12 @@ export const OE_DEFAULTS = {
   /** Plugin list sort mode: 0 Name, 1 Enabled, 2 Recent. */
   OEPluginsSortMode: 0,
   /** Comma-separated user IDs whose browser Web Push notifications are muted locally. */
-  OEGeneralMutedPushAccounts: ''
+  OEGeneralMutedPushAccounts: '',
+  /** Optional configurable horizontal swipe actions on message bubbles. */
+  OEChatsSwipeActionsEnabled: false,
+  /** 0=Off, 1=Reply, 2=Forward, 3=Copy, 4=Delete. */
+  OEChatsSwipeLeftAction: 1,
+  OEChatsSwipeRightAction: 0
 } as const;
 
 export type ExterayondSettingsKey = keyof typeof OE_DEFAULTS;
@@ -921,7 +926,9 @@ const NUMERIC_RANGES: {[K in NumericKey]: readonly [min: number, max: number]} =
   /** Map preview provider (`MAP-02`): 0 Telegram, 1 Yandex, 2 Off. */
   OEMapPreviewProvider: [0, 2],
   /** Plugin list sort mode: 0 Name, 1 Enabled, 2 Recent. */
-  OEPluginsSortMode: [0, 2]
+  OEPluginsSortMode: [0, 2],
+  OEChatsSwipeLeftAction: [0, 4],
+  OEChatsSwipeRightAction: [0, 4]
 };
 
 /** A value of the wrong type or out of range falls back like an untrusted import. */

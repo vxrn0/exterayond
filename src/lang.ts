@@ -8240,6 +8240,12 @@ const lang = {
   'Exterayond.Plugins.DepsDesc': '%s declares external dependencies (%s). Packages cannot be installed automatically in the browser.',
   'Exterayond.General.MuteAccountPush': 'Mute Web Push for Current Account',
   'Exterayond.General.MuteAccountPush.Info': 'Suppresses desktop and Web Push notifications for this account only.',
+  'Exterayond.Chats.SwipeActions': 'Enable Configurable Swipe Actions',
+  'Exterayond.Chats.SwipeLeft': 'Swipe Left Action',
+  'Exterayond.Chats.SwipeRight': 'Swipe Right Action',
+  'Exterayond.Swipe.Off': 'Off',
+  'Exterayond.Export.IncludeMedia': 'Include Media Files (Takeout Archive)',
+  'Exterayond.Export.TakeoutDone': 'Exported %d messages (%d media saved, %d skipped)',
   'Apply': 'Apply'
 };
 
