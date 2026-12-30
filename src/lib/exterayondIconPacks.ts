@@ -1496,7 +1496,10 @@ export const applyActiveIconPacks = async(): Promise<void> => {
     if(gen !== applyGeneration || exterayondSettings.OEAppearanceBaseIconPack !== basePackId) {
       return;
     }
-    const baseOverrides = mod.getBuiltInPackOverrides(basePackId);
+    const baseOverrides = await mod.getBuiltInPackOverrides(basePackId);
+    if(gen !== applyGeneration || exterayondSettings.OEAppearanceBaseIconPack !== basePackId) {
+      return;
+    }
     for(const [icon, dataUrl] of baseOverrides) {
       if(!overrides.has(icon)) {
         overrides.set(icon, dataUrl);
