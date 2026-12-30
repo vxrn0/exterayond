@@ -6,6 +6,7 @@ import {getIconForFilter} from '@components/sidebarLeft/foldersSidebarContent/ut
 import {FOLDER_ID_ALL} from '@lib/appManagers/constants';
 import I18n, {i18n} from '@lib/langPack';
 import {clampExterayondSetting, useExterayondSettings} from '@stores/exterayondSettings';
+import {getLocalFolderIcon} from '@lib/exterayondFolderIcons';
 import useFolders from '@stores/folders';
 import {createEffect, For, Show} from 'solid-js';
 
@@ -44,6 +45,10 @@ export default function FoldersTabs(props: {
       }
     });
 
+    const localIcon = () => exterayondSettings.OEAppearanceLocalPremiumFolderIcons ?
+      getLocalFolderIcon(item.filter.id) :
+      undefined;
+
     return (
       <Tabs.MenuTab
         ref={(ref) => {
@@ -51,8 +56,15 @@ export default function FoldersTabs(props: {
           ref.dataset.filterId = '' + item.filter.id;
         }}
       >
-        <Show when={tabTitleType() !== 0}>
-          <IconTsx icon={getIconForFilter(item.filter)} class="folders-tab-icon" />
+        <Show
+          when={localIcon()}
+          fallback={
+            <Show when={tabTitleType() !== 0}>
+              <IconTsx icon={getIconForFilter(item.filter)} class="folders-tab-icon" />
+            </Show>
+          }
+        >
+          {(emoji) => <span class="folders-tab-icon oe-local-folder-icon" aria-hidden="true">{emoji()}</span>}
         </Show>
         <Show when={tabTitleType() !== 1}>
           <span class="text-super" dir="auto">

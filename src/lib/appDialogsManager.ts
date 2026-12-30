@@ -44,7 +44,7 @@ import {renderImageFromUrlPromise} from '@helpers/dom/renderImageFromUrl';
 import {doubleRaf, fastRafPromise} from '@helpers/schedulers';
 import IS_TOUCH_SUPPORTED from '@environment/touchSupport';
 import handleTabSwipe from '@helpers/dom/handleTabSwipe';
-import {resolveDialogOnlineIndicator} from '@stores/exterayondSettings';
+import {exterayondSettings, resolveDialogOnlineIndicator, setExterayondSetting} from '@stores/exterayondSettings';
 import {ChatlistContacts, createChatlistContacts} from '@components/sidebarLeft/chatlistContacts';
 import {setSendingStatus} from '@components/sendingStatus';
 import {FOLDER_ID_ALL, FOLDER_ID_ARCHIVE, NULL_PEER_ID, REAL_FOLDERS} from '@appManagers/constants';
@@ -238,6 +238,7 @@ export class AppDialogsManager {
   private updateContactsLengthPromise: Promise<number>;
 
   private filtersNavigationItem: NavigationItem;
+  private startupFolderRestored = false;
 
   private managers: TabManagers;
 
@@ -574,6 +575,33 @@ export class AppDialogsManager {
       }
     };
 
+    const maybeRestoreStartupFolder = (ids: readonly number[]) => {
+      if(this.startupFolderRestored || ids.length <= 1) return;
+      const mode = exterayondSettings.OEGeneralStartupFolderMode;
+      if(mode === 0) {
+        this.startupFolderRestored = true;
+        return;
+      }
+
+      const targetId = mode === 1 ?
+        exterayondSettings.OEGeneralStartupFolderLastId :
+        exterayondSettings.OEGeneralStartupFolderId;
+      const targetIndex = ids.indexOf(targetId);
+      if(targetIndex < 0) {
+        return;
+      }
+
+      this.startupFolderRestored = true;
+      if(targetId !== this.filterId) {
+        void pause(0).then(() => {
+          const currentIdx = useFolders().folderItems.findIndex((item) => item.id === targetId);
+          if(currentIdx >= 0 && this.filterId !== targetId) {
+            onClick()(currentIdx);
+          }
+        });
+      }
+    };
+
     this.foldersOverlay.append(this.folders.menuScrollContainer);
     const selectTab = horizontalMenuObjArgs({
       tabs: this.folders.menu,
@@ -601,6 +629,7 @@ export class AppDialogsManager {
         // * 1:1 index lockstep with `this.folders.menu` (including HideAllTab).
         const ids = folderItems.map((item) => item.id);
         this.syncFolderContainers(ids);
+        maybeRestoreStartupFolder(ids);
 
         const activeIndex = untrack(selectedFolderIndex);
         if(activeIndex >= 0) {
@@ -923,6 +952,9 @@ export class AppDialogsManager {
 
   public async setFilterIdAndChangeTab(filterId: number) {
     this.setFilterId(filterId);
+    if(filterId !== exterayondSettings.OEGeneralStartupFolderLastId) {
+      setExterayondSetting('OEGeneralStartupFolderLastId', filterId);
+    }
     return this.onTabChange();
   }
 

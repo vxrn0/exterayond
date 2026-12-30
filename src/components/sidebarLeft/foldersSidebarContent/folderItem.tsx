@@ -10,6 +10,8 @@ import {IconTsx} from '@components/iconTsx';
 import ripple from '@components/ripple';
 import FolderAnimatedIcon from '@components/sidebarLeft/foldersSidebarContent/folderAnimatedIcon';
 import {FolderItemPayload} from '@components/sidebarLeft/foldersSidebarContent/types';
+import {useExterayondSettings} from '@stores/exterayondSettings';
+import {getLocalFolderIcon} from '@lib/exterayondFolderIcons';
 
 keepMe(ripple);
 
@@ -26,11 +28,15 @@ const ICON_SIZE = 30;
 
 export default function FolderItem(props: FolderItemProps) {
   const {rootScope, wrapFolderTitle} = useHotReloadGuard();
+  const [exterayondSettings] = useExterayondSettings();
 
   const [failedToFetchIconDoc, setFailedToFetchIconDoc] = createSignal(false);
 
   const hasNotifications = () => !!props.notifications?.count;
 
+  const localEmojiIcon = () => exterayondSettings.OEAppearanceLocalPremiumFolderIcons && props.id !== undefined ?
+    getLocalFolderIcon(props.id) :
+    undefined;
   const hasCustomIcon = () => props.iconDocId || props.emojiIcon;
   const showCustomIcon = () => hasCustomIcon() && !failedToFetchIconDoc();
 
@@ -80,19 +86,26 @@ export default function FolderItem(props: FolderItemProps) {
       onKeyDown={buttonKeyDown}
     >
       <Show
-        when={showCustomIcon()}
-        fallback={<IconTsx icon={props.icon} class="folders-sidebar__folder-item-icon" />}
+        when={localEmojiIcon()}
+        fallback={
+          <Show
+            when={showCustomIcon()}
+            fallback={<IconTsx icon={props.icon} class="folders-sidebar__folder-item-icon" />}
+          >
+            <FolderAnimatedIcon
+              docId={props.iconDocId}
+              emoji={props.emojiIcon}
+              color={props.selected ? 'primary-color' : 'folders-sidebar-item-color'}
+              managers={rootScope.managers}
+              size={ICON_SIZE}
+              class="folders-sidebar__folder-item-animated-icon"
+              onFail={() => setFailedToFetchIconDoc(true)}
+              dontAnimate={props.dontAnimate}
+            />
+          </Show>
+        }
       >
-        <FolderAnimatedIcon
-          docId={props.iconDocId}
-          emoji={props.emojiIcon}
-          color={props.selected ? 'primary-color' : 'folders-sidebar-item-color'}
-          managers={rootScope.managers}
-          size={ICON_SIZE}
-          class="folders-sidebar__folder-item-animated-icon"
-          onFail={() => setFailedToFetchIconDoc(true)}
-          dontAnimate={props.dontAnimate}
-        />
+        {(emoji) => <span class="folders-sidebar__folder-item-icon oe-local-folder-icon" aria-hidden="true">{emoji()}</span>}
       </Show>
       <Show when={title()}>
         <div class="folders-sidebar__folder-item-name" dir="auto">{title()}</div>
