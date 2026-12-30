@@ -13,7 +13,9 @@ import {I18n, i18n} from '@lib/langPack';
 import type {LangPackKey} from '@lib/langPack';
 import rootScope from '@lib/rootScope';
 import {getVisiblePillIds, getRegisteredPill, nextPillIndex} from '@stores/exterayondPills';
-import type {WebPillKind} from '@stores/exterayondPills';
+import type {WebPillKind, WebPillRegistration} from '@stores/exterayondPills';
+import {fetchCustomPillValue} from '@lib/exterayondCustomPills';
+import safeWindowOpen from '@helpers/dom/safeWindowOpen';
 import {
   fetchExchangeRates,
   fetchWeather,
@@ -60,7 +62,12 @@ type PillRenderer = {
   onClick?: () => void
 };
 
-type PillRendererFn = (button: HTMLButtonElement, valueEl: HTMLElement, nameKey: LangPackKey) => PillRenderer;
+type PillRendererFn = (
+  button: HTMLButtonElement,
+  valueEl: HTMLElement,
+  nameKey: LangPackKey,
+  registration: WebPillRegistration
+) => PillRenderer;
 
 /** Android `CachePill.onUpdateData`: the client's cached bytes, refreshed on its interval. */
 const cachePillRenderer = (button: HTMLButtonElement, valueEl: HTMLElement, nameKey: LangPackKey): PillRenderer => {
@@ -344,6 +351,61 @@ const makeCurrencyPillRenderer = (currency: 'usd' | 'eur' | 'btc' | 'eth' | 'gra
   };
 };
 
+/** User-defined HTTPS JSON custom pill renderer (`10000..10999`). */
+const customPillRenderer: PillRendererFn = (button, valueEl, _nameKey, registration) => {
+  const pill = registration.customPill;
+  if(!pill) {
+    valueEl.textContent = '—';
+    return {};
+  }
+
+  let disposed = false;
+  let inflight = false;
+  let controller: AbortController | null = null;
+  const intervalMs = Math.max(15, Math.min(86400, pill.refreshSeconds ?? 180)) * 1000;
+
+  const setText = (text: string, color?: string) => {
+    valueEl.textContent = text;
+    valueEl.style.color = color ?? '';
+    button.setAttribute('aria-label', `${pill.name}: ${text}`);
+  };
+
+  const refresh = async() => {
+    if(inflight || disposed) return;
+    inflight = true;
+    controller?.abort();
+    controller = new AbortController();
+    try {
+      const result = await fetchCustomPillValue(pill, controller.signal);
+      if(disposed) return;
+      setText(result.text, result.color);
+    } catch{
+      if(!disposed) setText('—');
+    } finally {
+      inflight = false;
+    }
+  };
+
+  setText('...');
+  void refresh();
+  const timer = setInterval(() => void refresh(), intervalMs);
+
+  return {
+    onClick: () => {
+      if(pill.tapUrl) {
+        safeWindowOpen(pill.tapUrl);
+      } else {
+        void refresh();
+      }
+    },
+    dispose: () => {
+      disposed = true;
+      controller?.abort();
+      clearInterval(timer);
+    }
+  };
+};
+
 const PILL_RENDERERS: Record<WebPillKind, PillRendererFn> = {
   cache: cachePillRenderer,
   ghost: ghostPillRenderer,
@@ -355,7 +417,8 @@ const PILL_RENDERERS: Record<WebPillKind, PillRendererFn> = {
   btc: makeCurrencyPillRenderer('btc'),
   eth: makeCurrencyPillRenderer('eth'),
   gram: makeCurrencyPillRenderer('gram'),
-  gold: makeCurrencyPillRenderer('gold')
+  gold: makeCurrencyPillRenderer('gold'),
+  custom: customPillRenderer
 };
 
 const createPillIcon = (kind: WebPillKind): HTMLElement => {
@@ -381,6 +444,8 @@ const createPillIcon = (kind: WebPillKind): HTMLElement => {
       return Icon('gram', 'oe-pill-icon');
     case 'gold':
       return Icon('star_filled', 'oe-pill-icon');
+    case 'custom':
+      return Icon('link', 'oe-pill-icon');
     default:
       return Icon('data_filled', 'oe-pill-icon');
   }
@@ -487,14 +552,14 @@ export const attachPillStackStrip = (
       const button = document.createElement('button');
       button.type = 'button';
       button.className = `oe-pill oe-pill-${registration.kind}`;
-      button.setAttribute('aria-label', I18n.format(nameKey, true));
+      button.setAttribute('aria-label', registration.label ?? I18n.format(nameKey, true));
 
       const icon = createPillIcon(registration.kind);
       const valueEl = document.createElement('span');
       valueEl.className = 'oe-pill-value';
       button.append(icon, valueEl);
 
-      const renderer = PILL_RENDERERS[registration.kind](button, valueEl, nameKey);
+      const renderer = PILL_RENDERERS[registration.kind](button, valueEl, nameKey, registration);
       pillRenderers.push(renderer);
 
       attachClickEvent(button, renderer.onClick ?? onOpenPillSettings);
@@ -528,6 +593,14 @@ export const attachPillStackStrip = (
   // * announcing its key — the two events coalesce into one rebuild so the
   // * pill renderers' intervals and imports restart once
   let rebuildQueued = false;
+  const scheduleRebuild = () => {
+    if(rebuildQueued) return;
+    rebuildQueued = true;
+    queueMicrotask(() => {
+      rebuildQueued = false;
+      rebuild();
+    });
+  };
   const onSettingsUpdated = ({key}: {key: string}) => {
     if(
       key === 'OEPillActivePills' ||
@@ -542,12 +615,7 @@ export const attachPillStackStrip = (
       key === 'OEPillGramTargetCurrency' ||
       key === 'OEPillGoldTargetCurrency'
     ) {
-      if(rebuildQueued) return;
-      rebuildQueued = true;
-      queueMicrotask(() => {
-        rebuildQueued = false;
-        rebuild();
-      });
+      scheduleRebuild();
     } else if(key === 'HideStoriesFromHeader') {
       updateVisibility();
     }
@@ -555,9 +623,11 @@ export const attachPillStackStrip = (
 
   input.addEventListener('input', updateVisibility);
   rootScope.addEventListener('exterayond_settings_updated', onSettingsUpdated);
+  rootScope.addEventListener('exterayond_custom_pills_updated', scheduleRebuild);
   middleware.onClean(() => {
     input.removeEventListener('input', updateVisibility);
     rootScope.removeEventListener('exterayond_settings_updated', onSettingsUpdated);
+    rootScope.removeEventListener('exterayond_custom_pills_updated', scheduleRebuild);
     container.removeEventListener('wheel', onWheel);
     for(const renderer of pillRenderers) {
       renderer.dispose?.();

@@ -181,6 +181,8 @@ export type BroadcastEvents = {
   'settings_updated': {key: string, value: any, settings: StateSettings, writtenElsewhere?: boolean},
   /** exteraless Preferences changed (`@stores/exterayondSettings`); imperative count owners re-read the store */
   'exterayond_settings_updated': {key: string, value: boolean | number | string},
+  /** Custom REST/JSON pills changed (`@lib/exterayondCustomPills`); the pill strip rebuilds. */
+  'exterayond_custom_pills_updated': void,
   /**
    * Any exterayond setting actually moved (`@stores/exterayondSettings`):
    * unlike the per-key live event above this fires for every key, and its

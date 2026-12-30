@@ -1,6 +1,12 @@
 import {exterayondSettings, setExterayondSetting} from '@stores/exterayondSettings';
 import type {ExterayondSettings} from '@stores/exterayondSettings';
 import type {LangPackKey} from '@lib/langPack';
+import {
+  CUSTOM_PILL_ID_MAX,
+  CUSTOM_PILL_ID_MIN,
+  loadCustomPills,
+  type CustomPillDefinition
+} from '@lib/exterayondCustomPills';
 
 /**
  * The pill stack (PILLS-01..12) — Android `app/exteraless/pillstack/`, the
@@ -42,13 +48,16 @@ export const PILL_IDS = {
 export const PILL_DEFAULT_ACTIVE = '5,6';
 
 /** The pills a web registration can really render today. */
-export type WebPillKind = 'cache' | 'ghost' | 'lastSeen' | 'dcPing' | 'weather' | 'usd' | 'eur' | 'btc' | 'eth' | 'gram' | 'gold';
+export type WebPillKind = 'cache' | 'ghost' | 'lastSeen' | 'dcPing' | 'weather' | 'usd' | 'eur' | 'btc' | 'eth' | 'gram' | 'gold' | 'custom';
 
 export type WebPillRegistration = {
   id: number,
   kind: WebPillKind,
   /** The pill's display name — Android registers `LocaleController.getString(...)` per pill. */
-  nameKey: LangPackKey
+  nameKey: LangPackKey,
+  /** Plain label for user-defined custom pills (`10000..10999`). */
+  label?: string,
+  customPill?: CustomPillDefinition
 };
 
 /**
@@ -75,8 +84,23 @@ export const WEB_PILL_REGISTRY: readonly WebPillRegistration[] = [
   {id: PILL_IDS.GOLD, kind: 'gold', nameKey: 'Exterayond.PillStack.GoldName'}
 ];
 
-export const getRegisteredPill = (id: number): WebPillRegistration | undefined =>
-  WEB_PILL_REGISTRY.find((pill) => pill.id === id);
+export const getRegisteredPill = (id: number): WebPillRegistration | undefined => {
+  const builtin = WEB_PILL_REGISTRY.find((pill) => pill.id === id);
+  if(builtin) return builtin;
+  if(id >= CUSTOM_PILL_ID_MIN && id <= CUSTOM_PILL_ID_MAX) {
+    const custom = loadCustomPills().find((pill) => pill.id === id);
+    if(custom) {
+      return {
+        id: custom.id,
+        kind: 'custom',
+        nameKey: 'Exterayond.PillStack',
+        label: custom.name,
+        customPill: custom
+      };
+    }
+  }
+  return undefined;
+};
 
 /** Android `PillStackConfig.parseList`: comma ints, trimmed, distinct, blanks skipped. */
 export const parsePillIds = (value: string | undefined): number[] => {
@@ -115,8 +139,7 @@ export const resolvePillLayout = (
   return {active, hidden};
 };
 
-export const isRegisteredPill = (id: number): boolean =>
-  WEB_PILL_REGISTRY.some((pill) => pill.id === id);
+export const isRegisteredPill = (id: number): boolean => !!getRegisteredPill(id);
 
 /**
  * The strip's ids: Android renders `getActivePills()` through
@@ -142,6 +165,11 @@ export const getHubPillGroups = (
   for(const pill of WEB_PILL_REGISTRY) {
     if(!active.includes(pill.id) && !hidden.includes(pill.id)) {
       hidden.push(pill.id);
+    }
+  }
+  for(const custom of loadCustomPills()) {
+    if(!active.includes(custom.id) && !hidden.includes(custom.id)) {
+      hidden.push(custom.id);
     }
   }
   return {active, hidden};
