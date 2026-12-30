@@ -11,13 +11,16 @@ import {ROW_CHECKBOX_FIELD_TOGGLE_CLASS} from '@components/rowFieldClasses';
 import Icons from '@/icons';
 import I18n, {i18n} from '@lib/langPack';
 import rootScope from '@lib/rootScope';
+import {bindManagersToSession} from '@lib/appManagers/managers';
 import {
   ExterayondIconPack,
   createCustomIconPack,
   deleteIconPack,
   exportIconPackArchive,
   getActiveIconPackIds,
+  getOrCreateQuickReplacementsPack,
   installIconPack,
+  isMonochromeSvgDataUrl,
   listInstalledIconPacks,
   moveActiveIconPack,
   parseIconPackArchive,
@@ -26,18 +29,23 @@ import {
   setPackIcon,
   toggleIconPackActive
 } from '@lib/exterayondIconPacks';
+import {startIconPickerMode} from '@lib/exterayondIconPicker';
 import {useExterayondSettings} from '@stores/exterayondSettings';
+import type {BaseIconPackId, BuiltInBasePackMeta} from '@lib/exterayondBuiltInIconPacks';
 
 /**
- * Icon Packs hub screen (`ICONS-01..06`).
+ * Icon Packs hub screen (`ICONS-01..12`).
  *
- * Manages installing `.icons` ZIP archives, creating custom packs, toggling and
- * ordering active packs by priority, exporting `.icons` archives, deleting
- * packs, and editing individual Web K icons.
+ * Manages built-in Material You base icon sets (`Stock`, `Solar`, `Remix`,
+ * `Material Symbols Rounded`), visual preview strips, installing `.icons` ZIP
+ * archives, creating custom packs, toggling and ordering active packs by
+ * priority, exporting `.icons` archives, deleting packs, interactive on-screen
+ * icon picking, and editing individual Web K icons.
  */
 
 const EDITOR_PAGE_SIZE = 80;
 const ALL_WEB_ICONS = Object.keys(Icons) as Icon[];
+const DEFAULT_PREVIEW_ICONS: readonly Icon[] = ['menu', 'search', 'settings', 'send2', 'folder', 'star'];
 
 const EXT_TO_MIME: Record<string, string> = {
   png: 'image/png',
@@ -89,6 +97,43 @@ const resolvePackAssetForWebIcon = (pack: ExterayondIconPack, iconName: Icon): s
   }
   return undefined;
 };
+
+const PreviewGlyph = (props: {icon: Icon; assetUrl?: string}) => {
+  const isMono = createMemo(() => !!props.assetUrl && isMonochromeSvgDataUrl(props.assetUrl));
+  return (
+    <Show
+      when={props.assetUrl}
+      fallback={<IconTsx icon={props.icon} class="oe-icon-pack-preview-glyph" data-oe-icon-stock="1" />}
+    >
+      {(url) => (
+        <Show
+          when={isMono()}
+          fallback={<img class="oe-icon-pack-preview-glyph is-img" src={url()} alt={props.icon} />}
+        >
+          <span
+            class="oe-icon-pack-preview-glyph is-masked"
+            aria-hidden="true"
+            style={{
+              '-webkit-mask-image': `url("${url()}")`,
+              'mask-image': `url("${url()}")`
+            }}
+          />
+        </Show>
+      )}
+    </Show>
+  );
+};
+
+const IconPackPreviewStrip = (props: {
+  icons: readonly Icon[];
+  getAssetUrl: (icon: Icon) => string | undefined;
+}) => (
+  <div class="oe-icon-pack-preview-strip">
+    <For each={props.icons}>{(icon) => (
+      <PreviewGlyph icon={icon} assetUrl={props.getAssetUrl(icon)} />
+    )}</For>
+  </div>
+);
 
 const IconPackActions = (props: {
   pack: ExterayondIconPack;
@@ -170,11 +215,12 @@ const IconPackActions = (props: {
 
 const IconPackEditorView = (props: {
   pack: ExterayondIconPack;
+  initialQuery?: string;
   onBack: () => void;
   onExport: () => void;
   onChanged: () => Promise<void>;
 }) => {
-  const [query, setQuery] = createSignal('');
+  const [query, setQuery] = createSignal(props.initialQuery ?? '');
   const [visibleLimit, setVisibleLimit] = createSignal(EDITOR_PAGE_SIZE);
 
   const filteredIcons = createMemo(() => {
@@ -259,7 +305,7 @@ const IconPackEditorView = (props: {
                   titleRight={
                     <span class="exteraless-icon-pack-editor-actions">
                       <Show when={overrideUrl()}>{(url) => (
-                        <img class="exteraless-icon-pack-preview" src={url()} alt={iconName} />
+                        <PreviewGlyph icon={iconName} assetUrl={url()} />
                       )}</Show>
                       <button
                         type="button"
@@ -307,13 +353,36 @@ const IconPackEditorView = (props: {
   );
 };
 
+const getCustomPackPreviewIcons = (pack: ExterayondIconPack): Icon[] => {
+  const chosen: Icon[] = [];
+  for(const icon of DEFAULT_PREVIEW_ICONS) {
+    if(resolvePackAssetForWebIcon(pack, icon)) {
+      chosen.push(icon);
+    }
+  }
+  if(chosen.length < 6) {
+    for(const rawKey of Object.keys(pack.icons)) {
+      const resolved = resolveWebIconName(rawKey);
+      if(resolved && !chosen.includes(resolved)) {
+        chosen.push(resolved);
+        if(chosen.length >= 6) break;
+      }
+    }
+  }
+  return chosen.length ? chosen : [...DEFAULT_PREVIEW_ICONS];
+};
+
 const ExterayondIconPacks = () => {
   const [exterayondSettings, setExterayondSetting] = useExterayondSettings();
   const [packs, setPacks] = createSignal<ExterayondIconPack[]>([]);
+  const [builtInPacks, setBuiltInPacks] = createSignal<readonly BuiltInBasePackMeta[]>([]);
+  const [previewIcons, setPreviewIcons] = createSignal<readonly Icon[]>(DEFAULT_PREVIEW_ICONS);
+  const [builtInPreviewFn, setBuiltInPreviewFn] = createSignal<((packId: 1 | 2 | 3, icon: Icon) => string | undefined) | null>(null);
   const [showCreateForm, setShowCreateForm] = createSignal(false);
   const [newName, setNewName] = createSignal('');
   const [newAuthor, setNewAuthor] = createSignal('');
   const [newVersion, setNewVersion] = createSignal('1.0');
+  const [pickedQuery, setPickedQuery] = createSignal('');
 
   const refreshPacks = async() => {
     setPacks(await listInstalledIconPacks());
@@ -321,6 +390,11 @@ const ExterayondIconPacks = () => {
 
   onMount(() => {
     void refreshPacks();
+    void import('@lib/exterayondBuiltInIconPacks').then((mod) => {
+      setBuiltInPacks(mod.BUILT_IN_BASE_PACKS);
+      setPreviewIcons(mod.BUILT_IN_PREVIEW_ICONS);
+      setBuiltInPreviewFn(() => mod.getBuiltInPreviewSvgUrl);
+    });
   });
 
   const activeIds = createMemo(() => {
@@ -342,6 +416,29 @@ const ExterayondIconPacks = () => {
     const editingId = exterayondSettings.OEIconPacksEditing;
     return editingId ? packs().find((p) => p.packId === editingId) : undefined;
   });
+
+  const selectBasePack = (id: BaseIconPackId) => {
+    setExterayondSetting('OEAppearanceBaseIconPack', id);
+  };
+
+  const handlePickIconOnScreen = () => {
+    startIconPickerMode((icon) => {
+      void (async() => {
+        try {
+          const targetPack = await getOrCreateQuickReplacementsPack();
+          await refreshPacks();
+          setPickedQuery(icon);
+          setExterayondSetting('OEIconPacksEditing', targetPack.packId);
+          toastNew({langPackKey: 'Exterayond.IconPacks.PickedIcon', langPackArguments: [icon]});
+        } catch(err) {
+          toastNew({
+            langPackKey: 'Exterayond.IconPacks.IconUpdateFailed',
+            langPackArguments: [err instanceof Error ? err.message : String(err)]
+          });
+        }
+      })();
+    });
+  };
 
   const handleInstall = () => {
     const input = document.createElement('input');
@@ -394,8 +491,9 @@ const ExterayondIconPacks = () => {
   };
 
   const handleDelete = (pack: ExterayondIconPack) => {
+    const managers = bindManagersToSession(rootScope.managers);
     confirmationPopup({
-      managers: rootScope.managers,
+      managers,
       titleLangKey: 'Exterayond.IconPacks.Delete',
       descriptionLangKey: 'Exterayond.IconPacks.Delete.Confirm',
       descriptionLangArgs: [pack.packName],
@@ -413,6 +511,37 @@ const ExterayondIconPacks = () => {
       keyed
       fallback={
         <>
+          <Section name="Exterayond.IconPacks.BuiltIn" caption="Exterayond.IconPacks.BuiltIn.Info">
+            <div class="oe-icon-pack-base-grid">
+              <For each={builtInPacks()}>{(meta) => {
+                const isSelected = () => exterayondSettings.OEAppearanceBaseIconPack === meta.id;
+                const getUrl = (icon: Icon): string | undefined => {
+                  const fn = builtInPreviewFn();
+                  if(!fn || meta.id === 0) return undefined;
+                  return fn(meta.id, icon);
+                };
+                return (
+                  <button
+                    type="button"
+                    class="oe-icon-pack-base-card"
+                    classList={{'is-selected': isSelected()}}
+                    aria-pressed={isSelected()}
+                    onClick={() => selectBasePack(meta.id)}
+                  >
+                    <span class="oe-icon-pack-base-card-header">
+                      <span class="oe-icon-pack-base-card-title">{meta.label}</span>
+                      <Show when={isSelected()}>
+                        <IconTsx icon="check" class="oe-icon-pack-base-card-check" data-oe-icon-stock="1" />
+                      </Show>
+                    </span>
+                    <span class="oe-icon-pack-base-card-desc">{meta.description}</span>
+                    <IconPackPreviewStrip icons={previewIcons()} getAssetUrl={getUrl} />
+                  </button>
+                );
+              }}</For>
+            </div>
+          </Section>
+
           <Section caption="Exterayond.IconPacks.Info">
             <Row>
               <Row.CheckboxFieldToggle>
@@ -423,6 +552,11 @@ const ExterayondIconPacks = () => {
                 />
               </Row.CheckboxFieldToggle>
               <Row.Title>{i18n('Exterayond.IconPacks.Enabled')}</Row.Title>
+            </Row>
+            <Row clickable={handlePickIconOnScreen}>
+              <Row.Icon icon="colorize" />
+              <Row.Title>{i18n('Exterayond.IconPacks.PickOnScreen')}</Row.Title>
+              <Row.Subtitle>{i18n('Exterayond.IconPacks.PickOnScreen.Info')}</Row.Subtitle>
             </Row>
           </Section>
 
@@ -478,35 +612,45 @@ const ExterayondIconPacks = () => {
           <Show when={activePacks().length}>
             <Section name="Exterayond.IconPacks.Active" caption="Exterayond.IconPacks.Active.Info">
               <For each={activePacks()}>{(pack, index) => (
-                <Row clickable={(e) => {
-                  if(findUpClassName(e.target as HTMLElement, ROW_CHECKBOX_FIELD_TOGGLE_CLASS)) return;
-                  setExterayondSetting('OEIconPacksEditing', pack.packId);
-                }}>
-                  <Row.CheckboxFieldToggle>
-                    <CheckboxFieldTsx
-                      toggle
-                      checked={true}
-                      onChange={() => toggleIconPackActive(pack.packId)}
-                    />
-                  </Row.CheckboxFieldToggle>
-                  <Row.Title
-                    titleRight={
-                      <IconPackActions
-                        pack={pack}
-                        isActive={true}
-                        index={index()}
-                        totalActive={activePacks().length}
-                        onMove={(delta) => moveActiveIconPack(pack.packId, delta)}
-                        onEdit={() => setExterayondSetting('OEIconPacksEditing', pack.packId)}
-                        onExport={() => handleExport(pack)}
-                        onDelete={() => handleDelete(pack)}
+                <div class="oe-icon-pack-card-item">
+                  <Row clickable={(e) => {
+                    if(findUpClassName(e.target as HTMLElement, ROW_CHECKBOX_FIELD_TOGGLE_CLASS)) return;
+                    setPickedQuery('');
+                    setExterayondSetting('OEIconPacksEditing', pack.packId);
+                  }}>
+                    <Row.CheckboxFieldToggle>
+                      <CheckboxFieldTsx
+                        toggle
+                        checked={true}
+                        onChange={() => toggleIconPackActive(pack.packId)}
                       />
-                    }
-                  >
-                    {pack.packName}
-                  </Row.Title>
-                  <Row.Subtitle>{formatPackSubtitle(pack)}</Row.Subtitle>
-                </Row>
+                    </Row.CheckboxFieldToggle>
+                    <Row.Title
+                      titleRight={
+                        <IconPackActions
+                          pack={pack}
+                          isActive={true}
+                          index={index()}
+                          totalActive={activePacks().length}
+                          onMove={(delta) => moveActiveIconPack(pack.packId, delta)}
+                          onEdit={() => {
+                            setPickedQuery('');
+                            setExterayondSetting('OEIconPacksEditing', pack.packId);
+                          }}
+                          onExport={() => handleExport(pack)}
+                          onDelete={() => handleDelete(pack)}
+                        />
+                      }
+                    >
+                      {pack.packName}
+                    </Row.Title>
+                    <Row.Subtitle>{formatPackSubtitle(pack)}</Row.Subtitle>
+                  </Row>
+                  <IconPackPreviewStrip
+                    icons={getCustomPackPreviewIcons(pack)}
+                    getAssetUrl={(icon) => resolvePackAssetForWebIcon(pack, icon)}
+                  />
+                </div>
               )}</For>
             </Section>
           </Show>
@@ -520,32 +664,42 @@ const ExterayondIconPacks = () => {
               </Show>
             }>
               <For each={inactivePacks()}>{(pack) => (
-                <Row clickable={(e) => {
-                  if(findUpClassName(e.target as HTMLElement, ROW_CHECKBOX_FIELD_TOGGLE_CLASS)) return;
-                  setExterayondSetting('OEIconPacksEditing', pack.packId);
-                }}>
-                  <Row.CheckboxFieldToggle>
-                    <CheckboxFieldTsx
-                      toggle
-                      checked={false}
-                      onChange={() => toggleIconPackActive(pack.packId)}
-                    />
-                  </Row.CheckboxFieldToggle>
-                  <Row.Title
-                    titleRight={
-                      <IconPackActions
-                        pack={pack}
-                        isActive={false}
-                        onEdit={() => setExterayondSetting('OEIconPacksEditing', pack.packId)}
-                        onExport={() => handleExport(pack)}
-                        onDelete={() => handleDelete(pack)}
+                <div class="oe-icon-pack-card-item">
+                  <Row clickable={(e) => {
+                    if(findUpClassName(e.target as HTMLElement, ROW_CHECKBOX_FIELD_TOGGLE_CLASS)) return;
+                    setPickedQuery('');
+                    setExterayondSetting('OEIconPacksEditing', pack.packId);
+                  }}>
+                    <Row.CheckboxFieldToggle>
+                      <CheckboxFieldTsx
+                        toggle
+                        checked={false}
+                        onChange={() => toggleIconPackActive(pack.packId)}
                       />
-                    }
-                  >
-                    {pack.packName}
-                  </Row.Title>
-                  <Row.Subtitle>{formatPackSubtitle(pack)}</Row.Subtitle>
-                </Row>
+                    </Row.CheckboxFieldToggle>
+                    <Row.Title
+                      titleRight={
+                        <IconPackActions
+                          pack={pack}
+                          isActive={false}
+                          onEdit={() => {
+                            setPickedQuery('');
+                            setExterayondSetting('OEIconPacksEditing', pack.packId);
+                          }}
+                          onExport={() => handleExport(pack)}
+                          onDelete={() => handleDelete(pack)}
+                        />
+                      }
+                    >
+                      {pack.packName}
+                    </Row.Title>
+                    <Row.Subtitle>{formatPackSubtitle(pack)}</Row.Subtitle>
+                  </Row>
+                  <IconPackPreviewStrip
+                    icons={getCustomPackPreviewIcons(pack)}
+                    getAssetUrl={(icon) => resolvePackAssetForWebIcon(pack, icon)}
+                  />
+                </div>
               )}</For>
             </Show>
           </Section>
@@ -555,7 +709,11 @@ const ExterayondIconPacks = () => {
       {(pack) => (
         <IconPackEditorView
           pack={pack}
-          onBack={() => setExterayondSetting('OEIconPacksEditing', '')}
+          initialQuery={pickedQuery()}
+          onBack={() => {
+            setPickedQuery('');
+            setExterayondSetting('OEIconPacksEditing', '');
+          }}
           onExport={() => handleExport(pack)}
           onChanged={refreshPacks}
         />
