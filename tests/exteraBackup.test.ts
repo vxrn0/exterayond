@@ -620,15 +620,15 @@ describe('the full Android key-set sweep (packet 079)', () => {
 
 describe('the import report (packet 080b)', () => {
   it('names the unsupported keys in the report toast, with the applied count kept', () => {
+    // * `titleText` is now supported (int 0..4), so a string value is skipped and not listed as unsupported
     const root = {exteraconfig: {showSaveMessageButton: true, tabletMode: true, titleText: 'x'}};
     const result = applyExteraBackup(root);
     expect(result.applied).toBe(1);
-    // * the names follow the module's own key table order, not file order
-    expect(result.unsupported).toEqual(['titleText', 'tabletMode']);
+    expect(result.unsupported).toEqual(['tabletMode']);
 
     const report = backupImportReport(result);
     expect(report.langPackKey).toBe('Exterayond.Backup.Unsupported');
-    expect(report.langPackArguments).toEqual([1, 2, 'titleText, tabletMode']);
+    expect(report.langPackArguments).toEqual([1, 1, 'tabletMode']);
   });
 
   it('keeps Android\'s plain applied toast when nothing was unsupported', () => {

@@ -216,8 +216,22 @@ describe('AyuMoments local storage round-trips', () => {
 
     const history = await getEditHistoryForMessage('acc1', 20, 7);
     expect(history.map((h) => h.text)).toEqual(['first', 'second']);
-    expect(await getAyuDbStats('acc1')).toEqual({deletedCount: 1, editedCount: 2, lastSeenCount: 0, readDatesCount: 0});
-    expect(await getAyuDbStats('acc2')).toEqual({deletedCount: 0, editedCount: 0, lastSeenCount: 0, readDatesCount: 0});
+    expect(await getAyuDbStats('acc1')).toEqual({
+      deletedCount: 1,
+      editedCount: 2,
+      lastSeenCount: 0,
+      readDatesCount: 0,
+      mediaCount: 0,
+      precacheCount: 0
+    });
+    expect(await getAyuDbStats('acc2')).toEqual({
+      deletedCount: 0,
+      editedCount: 0,
+      lastSeenCount: 0,
+      readDatesCount: 0,
+      mediaCount: 0,
+      precacheCount: 0
+    });
   });
 
   it('exports, imports, rejects malformed payloads, and clears per account (including lastSeen and readDates)', async() => {
@@ -267,7 +281,14 @@ describe('AyuMoments local storage round-trips', () => {
 
     const imported = await importAyuDatabase('acc2', exported);
     expect(imported).toEqual({deletedImported: 1, editedImported: 1});
-    expect(await getAyuDbStats('acc2')).toEqual({deletedCount: 1, editedCount: 1, lastSeenCount: 1, readDatesCount: 1});
+    expect(await getAyuDbStats('acc2')).toEqual({
+      deletedCount: 1,
+      editedCount: 1,
+      lastSeenCount: 1,
+      readDatesCount: 1,
+      mediaCount: 0,
+      precacheCount: 0
+    });
     const importedMsg = (await getDeletedMessagesForPeer('acc2', 30))[0].message as Message.message & {
       exterayondDeleted?: boolean;
     };
@@ -276,10 +297,24 @@ describe('AyuMoments local storage round-trips', () => {
     expect(await getSavedReadDateForMessage('acc2', 30, 40)).toBe(1700000200);
 
     await clearAyuDatabase('acc1');
-    expect(await getAyuDbStats('acc1')).toEqual({deletedCount: 0, editedCount: 0, lastSeenCount: 0, readDatesCount: 0});
+    expect(await getAyuDbStats('acc1')).toEqual({
+      deletedCount: 0,
+      editedCount: 0,
+      lastSeenCount: 0,
+      readDatesCount: 0,
+      mediaCount: 0,
+      precacheCount: 0
+    });
     expect(await getLastSeenForUser('acc1', 501)).toBeUndefined();
     expect(await getSavedReadDateForMessage('acc1', 30, 40)).toBeUndefined();
-    expect(await getAyuDbStats('acc2')).toEqual({deletedCount: 1, editedCount: 1, lastSeenCount: 1, readDatesCount: 1});
+    expect(await getAyuDbStats('acc2')).toEqual({
+      deletedCount: 1,
+      editedCount: 1,
+      lastSeenCount: 1,
+      readDatesCount: 1,
+      mediaCount: 0,
+      precacheCount: 0
+    });
   });
 
   it('tracks local Last Seen monotonically and isolates per account', async() => {

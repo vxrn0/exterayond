@@ -325,6 +325,7 @@ describe('the exteraless Appearance tab', () => {
       {title: 'Exterayond.Player.TitleSize', value: 'Exterayond.Player.Size.Medium'},
       {title: 'Exterayond.Player.TitlePosition', value: 'Exterayond.Player.Title.Below'},
       {title: 'Exterayond.Player.Order', value: 'Exterayond.Player.Block.Progress'},
+      {title: 'Exterayond.Player.ActionsStyle', value: 'Exterayond.Player.ActionsStyle.Classic'},
       {title: 'Exterayond.Player.ControlsSize', value: 'Exterayond.Player.Controls.Normal'},
       {title: 'Exterayond.Player.Mini.Cover', value: 'Exterayond.Player.Mini.Cover.Rounded'},
       {title: 'Exterayond.Player.Mini.Shape', value: 'Exterayond.Player.Mini.Shape.Rounded'},
@@ -334,8 +335,12 @@ describe('the exteraless Appearance tab', () => {
       {title: 'Exterayond.TabCounter', value: 'Exterayond.TabCounter.Unmuted'},
       {title: 'Exterayond.DividerStyle', value: 'Exterayond.DividerStyle.Stock'},
       {title: 'Exterayond.GlassOutline', value: 'Exterayond.GlassOutline.Glare'},
+      {title: 'Exterayond.TitleText', value: 'Exterayond.TitleText.Stock'},
       {title: 'Exterayond.Seasonal.Effect', value: 'Exterayond.Seasonal.Effect.Off'},
-      {title: 'Exterayond.Seasonal.Scope', value: 'Exterayond.Seasonal.Scope.Header'}
+      {title: 'Exterayond.Seasonal.Scope', value: 'Exterayond.Seasonal.Scope.Header'},
+      {title: 'Exterayond.Appearance.EventType', value: 'Exterayond.EventType.Default'},
+      {title: 'Exterayond.Appearance.HeaderBlurStyle', value: 'Exterayond.HeaderBlur.Default'},
+      {title: 'Exterayond.Appearance.StickerRoundness', value: 'Exterayond.StickerRoundness.Default'}
     ]);
 
     const glassOutlineRow = selectRows.find((row) => selectRowTitle(row) === 'Exterayond.GlassOutline')!;
@@ -376,14 +381,13 @@ describe('the exteraless Appearance tab', () => {
     vi.restoreAllMocks();
   });
 
-  it('groups MD3 dialogs outside the 7-row collapsible list and organizes Appearance sections cleanly', () => {
+  it('groups all 9 MD3 styles inside the collapsible list and organizes Appearance sections cleanly', () => {
     const md3Section = document.querySelector<HTMLElement>('.section[data-name="Exterayond.Md3"]');
     const details = md3Section.querySelector<HTMLElement>('details.exterayond-md3-options');
     const detailTitles = [...details.querySelectorAll<HTMLElement>('.row-title')].map((el) => el.textContent);
-    expect(detailTitles).toHaveLength(7);
-    expect(detailTitles).not.toContain('Exterayond.Md3.Dialogs');
-    const sectionTitles = [...md3Section.querySelectorAll<HTMLElement>(':scope > .row .row-title')].map((el) => el.textContent);
-    expect(sectionTitles).toContain('Exterayond.Md3.Dialogs');
+    expect(detailTitles).toHaveLength(9);
+    expect(detailTitles).toContain('Exterayond.Md3.Dialogs');
+    expect(detailTitles).toContain('Exterayond.Md3.QrScanner');
 
     const sectionNames = [...document.querySelectorAll<HTMLElement>('.section[data-name]')].map((el) => el.dataset.name);
     expect(sectionNames).toEqual(expect.arrayContaining([
@@ -444,13 +448,13 @@ describe('the exteraless Appearance tab', () => {
   it('the MD3 master switch updates all components and its visible count', () => {
     setAllMd3Styles(false);
     const master = [...document.querySelectorAll<HTMLElement>('.row')].find((row) => row.textContent.includes('Exterayond.Md3'));
-    expect(master.textContent).toContain('0/7');
+    expect(master.textContent).toContain('0/9');
     master.querySelector<HTMLInputElement>('input').click();
-    expect(getMd3StyleCount()).toBe(7);
-    expect(master.textContent).toContain('7/7');
+    expect(getMd3StyleCount()).toBe(9);
+    expect(master.textContent).toContain('9/9');
     master.querySelector<HTMLInputElement>('input').click();
     expect(getMd3StyleCount()).toBe(0);
-    expect(master.textContent).toContain('0/7');
+    expect(master.textContent).toContain('0/9');
     resetExterayondSettings();
   });
 
@@ -595,9 +599,11 @@ describe('the exteraless Chats tab', () => {
       'Exterayond.InlineResults',
       'Exterayond.InlineMath',
       'Exterayond.InlineCurrency',
+      'Exterayond.InlineAutoTargetCurrency',
       'Exterayond.InlineUnits',
       'Exterayond.InlineTimeZones',
       'Exterayond.InlineDigitGrouping',
+      'Exterayond.InlineGhostPreview',
       'Exterayond.PremiumEmojiFallback',
       'Exterayond.ClickToggleRecordMode',
       'Exterayond.VoiceNoiseSuppression',
@@ -606,6 +612,9 @@ describe('the exteraless Chats tab', () => {
       'Exterayond.DisableTrending',
       'Exterayond.HideGroupSticker',
       'Exterayond.HideSendAsPeer',
+      'Exterayond.KeepAttachButton',
+      'Exterayond.HideMoneyButton',
+      'Exterayond.DisableMarkdown',
       'Exterayond.HideCallButton',
       'Exterayond.HideSearchButton',
       'Exterayond.HideShareButton',
@@ -618,6 +627,8 @@ describe('the exteraless Chats tab', () => {
       'Exterayond.HideMessageSummary',
       'Exterayond.HideFloatingButton',
       'Exterayond.HideAllChats',
+      'Exterayond.UnreadCapsule',
+      'Exterayond.DontAutoplayWidgets',
       'Exterayond.DeleteChatForBothSides',
       'Exterayond.AskBeforeAVMessage',
       'Exterayond.AskBeforeCalling',
@@ -662,11 +673,30 @@ describe('the exteraless Chats tab', () => {
       'Edit',
       'Delete',
       'MediaEditor.RotateLeft',
+      'Exterayond.MediaMenu.NoQuoteForward',
+      'Exterayond.MediaMenu.ScanQRCode',
+      'SetAsMain',
       'Exterayond.ActionBarButtons.Forward',
       'Delete',
       'MessageScheduleSend',
       'Copy',
       'SavedMessages',
+      'Edit',
+      'Reply',
+      'Exterayond.ActionBarButtons.SelectBetween',
+      'Exterayond.ChatMenu.ToBeginning',
+      'Exterayond.ChatMenu.GoToMessage',
+      'Exterayond.ChatMenu.HideTitle',
+      'Exterayond.ChatMenu.DeleteOwnMessages',
+      'Exterayond.Menu.CopyAsSticker',
+      'Exterayond.Menu.ReplyInPrivate',
+      'Exterayond.Menu.RepeatAsCopy',
+      'Exterayond.Menu.ShareMessages',
+      'Exterayond.Menu.AdminActions',
+      'Exterayond.Menu.ChangePermissions',
+      'Exterayond.DefaultDeleteMenu.BanUsers',
+      'Exterayond.DefaultDeleteMenu.ReportSpam',
+      'Exterayond.DefaultDeleteMenu.DeleteAll',
       'Exterayond.ShowSmallGIF',
       'Exterayond.PauseVideo',
       'Exterayond.PauseVoice',
@@ -674,6 +704,10 @@ describe('the exteraless Chats tab', () => {
       'Exterayond.HideReactions.Channels',
       'Exterayond.HideReactions.Groups',
       'Exterayond.HideReactions.Private',
+      'Exterayond.Chats.ShowSpoilersDirectly',
+      'Exterayond.Chats.SendCommentAfterForward',
+      'Exterayond.Chats.IgnoreBlocked',
+      'Exterayond.Chats.SwipeActions',
       'Exterayond.SplitView.Enable'
     ]);
 
@@ -893,7 +927,9 @@ describe('the Translation and General select rows (packet 085, TRANS-05)', () =>
       {title: 'Exterayond.IdDcType', value: 'Exterayond.IdDcType.TelegramApi'},
       {title: 'Exterayond.MapProvider', value: 'Exterayond.MapProvider.Google'},
       {title: 'Exterayond.MapPreviewProvider', value: 'Exterayond.MapPreviewProvider.Telegram'},
-      {title: 'Exterayond.BossLock.IdleTimeout', value: 'Exterayond.BossLock.Idle.Off'}
+      {title: 'Exterayond.StartupFolder', value: 'Exterayond.StartupFolder.First'},
+      {title: 'Exterayond.BossLock.IdleTimeout', value: 'Exterayond.BossLock.Idle.Off'},
+      {title: 'Exterayond.General.NameOrder', value: 'Exterayond.General.NameOrder.Default'}
     ]);
   });
 

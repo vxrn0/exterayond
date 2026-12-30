@@ -64,6 +64,7 @@ describe('exterayond settings store', () => {
       TabTitleType: 0,
       OEAppearanceMd3Player: true,
       OEAppearanceMd3MiniPlayer: true,
+      OEAppearanceMd3QrScanner: false,
       OEPlayerCoverStyle: 0,
       OEPlayerCoverSize: 100,
       OEPlayerCoverRadius: 28,
@@ -323,7 +324,79 @@ describe('exterayond settings store', () => {
       TextHighlight: true,
       TextMonospace: true,
       TextSubscript: true,
-      TextSuperscript: true
+      TextSuperscript: true,
+      ActionBarButtonEdit: false,
+      ActionBarButtonReply: false,
+      ActionBarButtonSelectBetween: false,
+      ChatMenuItemDeleteOwnMessages: false,
+      ChatMenuItemGoToMessage: false,
+      ChatMenuItemHideTitle: false,
+      ChatMenuItemToBeginning: false,
+      DefaultDeleteMenuBanUsers: false,
+      DefaultDeleteMenuDeleteAll: false,
+      DefaultDeleteMenuReportSpam: false,
+      MediaViewerMenuItemNoQuoteForward: false,
+      MediaViewerMenuItemScanQRCode: false,
+      MediaViewerMenuItemSetProfilePhoto: true,
+      OEAiActiveProviderId: '',
+      OEAiActiveRoleId: '',
+      OEAiInsertAsQuote: false,
+      OEAiShowResponseOnly: false,
+      OEAiTemperature: 0.7,
+      OEAppearanceEventType: 0,
+      OEAppearanceHeaderBlurStyle: 0,
+      OEAppearanceHideAccountsSection: false,
+      OEAppearanceHideIvSummary: false,
+      OEAppearanceHideNavBarLabels: false,
+      OEAppearanceLocalPremiumFolderIcons: false,
+      OEAppearanceNewFabStyle: false,
+      OEAppearanceNewProfileActionsStyle: false,
+      OEAppearanceShowForwardsCount: false,
+      OEAppearanceStickerCornerRoundness: 0,
+      OEAppearanceTitleCustomText: '',
+      OEAppearanceTitleText: 0,
+      OEAyuFiltersEnabled: false,
+      OEAyuForwardProtectedAsCopy: false,
+      OEAyuSaveMedia: false,
+      OEAyuSaveMediaBots: false,
+      OEAyuSaveMediaChannels: false,
+      OEAyuSaveMediaGroups: true,
+      OEAyuSaveMediaPrivate: true,
+      OEAyuSaveMediaSaved: false,
+      OEChatsDisableMarkdown: false,
+      OEChatsDontAutoplayWidgets: false,
+      OEChatsHideMoneyButton: false,
+      OEChatsIgnoreBlocked: false,
+      OEChatsInlineAutoTargetCurrency: false,
+      OEChatsInlineGhostPreview: false,
+      OEChatsKeepAttachButton: false,
+      OEChatsQuickReactions: '',
+      OEChatsSendCommentAfterForward: false,
+      OEChatsShowSpoilersDirectly: false,
+      OEChatsSwipeActionsEnabled: false,
+      OEChatsSwipeLeftAction: 1,
+      OEChatsSwipeRightAction: 0,
+      OEChatsTextStyleOrder: '',
+      OEChatsUnreadCapsule: false,
+      OEGeneralBotPrivacyAlwaysAsk: true,
+      OEGeneralBotPrivacyEnabled: false,
+      OEGeneralBotPrivacyUserId: '',
+      OEGeneralMutedPushAccounts: '',
+      OEGeneralNameOrder: 0,
+      OEGeneralRememberAllBackMessages: false,
+      OEGeneralStartupFolderId: 0,
+      OEGeneralStartupFolderLastId: 0,
+      OEGeneralStartupFolderMode: 0,
+      OEPlayerActionsStyle: 0,
+      OEPlayerMiniTop: false,
+      OEPlayerRhythmBackground: false,
+      OEPluginsSortMode: 0,
+      ShowAdminActions: true,
+      ShowChangePermissions: true,
+      ShowCopyAsSticker: false,
+      ShowRepeatAsCopy: false,
+      ShowReplyInPrivate: false,
+      ShowShareMessages: true
     });
     expect(OE_AVATAR_CORNERS_MAX).toBe(28);
     expect(OE_SECTION_RADIUS_STOCK).toBe(20);
@@ -634,31 +707,31 @@ describe('exterayond settings store', () => {
     expect(getMd3StyleCount()).toBe(0);
     expect(exterayondSettings.SwitchStyle).toBe(0);
     setAllMd3Styles(true);
-    expect(getMd3StyleCount()).toBe(7);
+    expect(getMd3StyleCount()).toBe(9);
     expect(exterayondSettings.SliderStyle).toBe(2);
     expect(exterayondSettings.SwitchStyle).toBe(3);
     setExterayondSetting('SwitchStyle', 2);
-    expect(getMd3StyleCount()).toBe(7);
+    expect(getMd3StyleCount()).toBe(9);
     resetExterayondSettings();
     expect(getMd3StyleCount()).toBe(5);
   });
 
-  test('the ninth MD3 part (dialogs) stays outside the master count and group', async() => {
+  test('the ninth MD3 part (dialogs) and QR scanner are included in the 9/9 master count', async() => {
     const {getMd3StyleCount, setAllMd3Styles, exterayondSettings, setExterayondSetting, resetExterayondSettings} = await loadStore();
-    // * the default is stock and the count is the seven-part x/7
     expect(exterayondSettings.OEAppearanceMd3Dialogs).toBe(false);
+    expect(exterayondSettings.OEAppearanceMd3QrScanner).toBe(false);
     expect(getMd3StyleCount()).toBe(5);
 
-    // * the master never flips the ninth part and it never counts
     setAllMd3Styles(true);
-    expect(exterayondSettings.OEAppearanceMd3Dialogs).toBe(false);
-    expect(getMd3StyleCount()).toBe(7);
-    setExterayondSetting('OEAppearanceMd3Dialogs', true);
-    expect(getMd3StyleCount()).toBe(7);
+    expect(exterayondSettings.OEAppearanceMd3Dialogs).toBe(true);
+    expect(exterayondSettings.OEAppearanceMd3QrScanner).toBe(true);
+    expect(getMd3StyleCount()).toBe(9);
+    setExterayondSetting('OEAppearanceMd3Dialogs', false);
+    expect(getMd3StyleCount()).toBe(8);
 
-    // * reset restores it like any setting
     resetExterayondSettings();
     expect(exterayondSettings.OEAppearanceMd3Dialogs).toBe(false);
+    expect(exterayondSettings.OEAppearanceMd3QrScanner).toBe(false);
   });
 
   test('boolean settings reject non-boolean values', async() => {
