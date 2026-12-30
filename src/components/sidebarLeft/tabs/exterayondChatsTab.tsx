@@ -664,6 +664,9 @@ const ExterayondChats = () => {
         </div>
       </Section>
       <Section name="Exterayond.SplitView.Label">
+        <ToggleRow settingKey="OEChatsShowSpoilersDirectly" title="Exterayond.Chats.ShowSpoilersDirectly" />
+        <ToggleRow settingKey="OEChatsSendCommentAfterForward" title="Exterayond.Chats.SendCommentAfterForward" />
+        <ToggleRow settingKey="OEChatsIgnoreBlocked" title="Exterayond.Chats.IgnoreBlocked" />
         <Row>
           <Row.CheckboxFieldToggle>
             <CheckboxFieldTsx

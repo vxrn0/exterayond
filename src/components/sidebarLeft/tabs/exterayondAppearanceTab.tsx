@@ -1089,6 +1089,78 @@ const ExterayondAppearance = () => {
         />
       </Section>
       <Section name="Exterayond.Appearance.Navigation">
+        <ExterayondSelectRow
+          title="Exterayond.Appearance.EventType"
+          value={exterayondSettings.OEAppearanceEventType}
+          options={[
+            {value: 0, label: 'Exterayond.EventType.Default'},
+            {value: 1, label: 'Exterayond.EventType.Winter'},
+            {value: 2, label: 'Exterayond.EventType.NewYear'},
+            {value: 3, label: 'Exterayond.EventType.Spring'},
+            {value: 4, label: 'Exterayond.EventType.Autumn'}
+          ]}
+          onChange={(value) => setExterayondSetting('OEAppearanceEventType', value)}
+        />
+        <ExterayondSelectRow
+          title="Exterayond.Appearance.HeaderBlurStyle"
+          value={exterayondSettings.OEAppearanceHeaderBlurStyle}
+          options={[
+            {value: 0, label: 'Exterayond.HeaderBlur.Default'},
+            {value: 1, label: 'Exterayond.HeaderBlur.Progressive'}
+          ]}
+          onChange={(value) => setExterayondSetting('OEAppearanceHeaderBlurStyle', value)}
+        />
+        <ExterayondSelectRow
+          title="Exterayond.Appearance.StickerRoundness"
+          value={exterayondSettings.OEAppearanceStickerCornerRoundness}
+          options={[
+            {value: 0, label: 'Exterayond.StickerRoundness.Default'},
+            {value: 1, label: 'Exterayond.StickerRoundness.Slight'},
+            {value: 2, label: 'Exterayond.StickerRoundness.Medium'},
+            {value: 3, label: 'Exterayond.StickerRoundness.Round'}
+          ]}
+          onChange={(value) => setExterayondSetting('OEAppearanceStickerCornerRoundness', value)}
+        />
+        <Row>
+          <Row.CheckboxFieldToggle>
+            <CheckboxFieldTsx
+              toggle
+              checked={exterayondSettings.OEAppearanceShowForwardsCount}
+              onChange={(value) => setExterayondSetting('OEAppearanceShowForwardsCount', value)}
+            />
+          </Row.CheckboxFieldToggle>
+          <Row.Title>{i18n('Exterayond.Appearance.ShowForwardsCount')}</Row.Title>
+        </Row>
+        <Row>
+          <Row.CheckboxFieldToggle>
+            <CheckboxFieldTsx
+              toggle
+              checked={exterayondSettings.OEAppearanceNewFabStyle}
+              onChange={(value) => setExterayondSetting('OEAppearanceNewFabStyle', value)}
+            />
+          </Row.CheckboxFieldToggle>
+          <Row.Title>{i18n('Exterayond.Appearance.NewFabStyle')}</Row.Title>
+        </Row>
+        <Row>
+          <Row.CheckboxFieldToggle>
+            <CheckboxFieldTsx
+              toggle
+              checked={exterayondSettings.OEAppearanceNewProfileActionsStyle}
+              onChange={(value) => setExterayondSetting('OEAppearanceNewProfileActionsStyle', value)}
+            />
+          </Row.CheckboxFieldToggle>
+          <Row.Title>{i18n('Exterayond.Appearance.NewProfileActionsStyle')}</Row.Title>
+        </Row>
+        <Row>
+          <Row.CheckboxFieldToggle>
+            <CheckboxFieldTsx
+              toggle
+              checked={exterayondSettings.OEAppearanceHideNavBarLabels}
+              onChange={(value) => setExterayondSetting('OEAppearanceHideNavBarLabels', value)}
+            />
+          </Row.CheckboxFieldToggle>
+          <Row.Title>{i18n('Exterayond.Appearance.HideNavBarLabels')}</Row.Title>
+        </Row>
         <Row clickable={() => tab.slider.createTab(hotReloadGuard.tabs.AppExterayondPillStackTab).open()}>
           <Row.Icon icon="data_filled" />
           <Row.Title>{i18n('Exterayond.PillStack')}</Row.Title>

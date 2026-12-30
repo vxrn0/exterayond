@@ -402,6 +402,13 @@ export default async function showForwardPopup(
         handle.selector.removeBatch(succeeded.map(({key}) => key));
         throw new Error();
       }
+
+      if(!openChat && !story && exterayondSettings.OEChatsSendCommentAfterForward && succeeded.length === 1) {
+        const dest = succeeded[0];
+        void hotReloadGuard.appImManager.setInnerPeer({peerId: dest.peerId, threadId: dest.threadId}).then(() => {
+          hotReloadGuard.appImManager.chat.input?.messageInput?.focus();
+        });
+      }
     };
   }
 

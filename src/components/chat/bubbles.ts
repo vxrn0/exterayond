@@ -5286,7 +5286,7 @@ export default class ChatBubbles {
           bad = this.isScrolledPast(fullMid, bottomPosition);
         }
 
-        if(bad) {
+        if(bad && !exterayondSettings.OEGeneralRememberAllBackMessages) {
           this.followStack.splice(this.followStack.indexOf(fullMid), 1);
         }
       });
@@ -11244,6 +11244,15 @@ export default class ChatBubbles {
 
     bubbleContainer.prepend(messageDiv);
 
+    if(exterayondSettings.OEChatsIgnoreBlocked && this.chat.isAnyGroup && isMessage && message.fromId?.isUser() && message.fromId !== rootScope.myId) {
+      const fromUserId = message.fromId.toUserId();
+      void this.managers.appProfileManager.getCachedFullUser(fromUserId).then((full) => {
+        if(full?.pFlags?.blocked && bubble.isConnected) {
+          bubble.style.display = 'none';
+        }
+      }).catch(noop);
+    }
+
     let hasBesideButton = false;
     if(isMessage && message.views) {
       bubble.classList.add('channel-post');
@@ -11256,6 +11265,12 @@ export default class ChatBubbles {
         forward.setAttribute('aria-label', I18n.format('Forward', true));
         if(Modes.a11y) forward.tabIndex = 0;
         forward.append(Icon('forward_filled'));
+        if(message.forwards && message.forwards > 0) {
+          const fwdCount = document.createElement('span');
+          fwdCount.className = 'oe-forwards-count';
+          fwdCount.textContent = formatCount(message.forwards, 1);
+          forward.append(fwdCount);
+        }
         bubbleContainer.append(forward);
         bubble.classList.add('with-beside-button');
         hasBesideButton = true;
