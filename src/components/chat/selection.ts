@@ -926,6 +926,7 @@ export default class ChatSelection extends AppSelection {
   public selectionDeleteBtn: HTMLElement;
   public selectionCopyBtn: HTMLElement;
   public selectionSaveBtn: HTMLElement;
+  public selectionExportImageBtn: HTMLElement;
   public selectionReportBtn: HTMLElement;
   private lastSelectionState: {cantForward: boolean, cantDelete: boolean, cantSend: boolean};
 
@@ -1379,6 +1380,14 @@ export default class ChatSelection extends AppSelection {
           this.cancelSelection();
         }, attachClickOptions);
 
+        this.selectionExportImageBtn = ButtonIcon('image selection-container-export-image', {ariaLabel: 'Exterayond.MessageExport.Title'});
+        attachClickEvent(this.selectionExportImageBtn, async() => {
+          const managers = bindManagersToSession(this.managers);
+          const messages = (await this.getSelectedMessages()).filter(Boolean);
+          const {default: openMessageExportPopup} = await import('@components/chat/openMessageExport');
+          await openMessageExportPopup(managers, this.chat.peerId, messages);
+        }, attachClickOptions);
+
         // Right slot — forward (or "send now" for scheduled messages) (+ opt-in save).
         let rightButton: HTMLElement;
         if(this.chat.type === ChatType.Scheduled) {
@@ -1407,7 +1416,7 @@ export default class ChatSelection extends AppSelection {
         const leftSlot = document.createDocumentFragment();
         leftSlot.append(this.selectionDeleteBtn, this.selectionCopyBtn);
         const rightSlot = document.createDocumentFragment();
-        rightSlot.append(this.selectionSaveBtn, rightButton);
+        rightSlot.append(this.selectionExportImageBtn, this.selectionSaveBtn, rightButton);
 
         this.selectionContainer = ChatInputPlate({
           class: 'selection-container',
@@ -1462,6 +1471,7 @@ export default class ChatSelection extends AppSelection {
     this.selectionCopyBtn?.toggleAttribute('disabled', !length);
     this.selectionSaveBtn?.classList.toggle('hide', !exterayondSettings.ActionBarButtonSave);
     this.selectionSaveBtn?.toggleAttribute('disabled', cantForward);
+    this.selectionExportImageBtn?.toggleAttribute('disabled', !length || cantForward);
     this.selectionReportBtn?.toggleAttribute('disabled', !length);
   };
 
@@ -1477,6 +1487,7 @@ export default class ChatSelection extends AppSelection {
       this.selectionDeleteBtn =
       this.selectionCopyBtn =
       this.selectionSaveBtn =
+      this.selectionExportImageBtn =
       this.selectionReportBtn =
       null;
     this.lastSelectionState = undefined;

@@ -1611,6 +1611,15 @@ export default class ChatContextMenu {
       onClick: this.onMessageDetailsClick,
       verify: () => verifyMessageDetailsContext(exterayondSettings.showMessageDetails, this.message)
     }, {
+      icon: 'image',
+      text: 'Exterayond.MessageExport.Title',
+      onClick: this.onExportAsImageClick,
+      verify: () => !this.noForwards && (
+        (this.selectedMessages?.some((m) => m._ === 'message') ?? false) ||
+        (this.message?._ === 'message' && !isAnchoredEphemeralMessage(this.message))
+      ),
+      withSelection: true
+    }, {
       icon: 'forward',
       text: 'Message.Context.Selection.Forward',
       onClick: this.onForwardClick,
@@ -2988,6 +2997,15 @@ export default class ChatContextMenu {
     const peerId = this.messagePeerId;
     const {default: showExterayondMessageDetailsPopup} = await import('@components/popups/exterayondMessageDetails');
     showExterayondMessageDetailsPopup({peerId, message});
+  };
+
+  private onExportAsImageClick = async() => {
+    const list = this.chat.selection.isSelecting && this.selectedMessages?.length ?
+      this.selectedMessages :
+      this.message ? [this.message] : [];
+    if(!list.length) return;
+    const {default: openMessageExportPopup} = await import('@components/chat/openMessageExport');
+    await openMessageExportPopup(this.managers, this.chat.peerId, list);
   };
 
   private onSelectClick = () => {
