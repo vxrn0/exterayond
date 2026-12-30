@@ -328,6 +328,41 @@ const ExterayondChats = () => {
           </Row.CheckboxFieldToggle>
           <Row.Title>{i18n('Exterayond.WideChannelPosts')}</Row.Title>
         </Row>
+        <Row>
+          <Row.CheckboxFieldToggle>
+            <CheckboxFieldTsx
+              toggle
+              checked={exterayondSettings.OEShowFeedTab}
+              onChange={(value) => setExterayondSetting('OEShowFeedTab', value)}
+            />
+          </Row.CheckboxFieldToggle>
+          <Row.Title>{i18n('Exterayond.Feed.ShowTab')}</Row.Title>
+          <Row.Subtitle>{i18n('Exterayond.Feed.ShowTab.Info')}</Row.Subtitle>
+        </Row>
+        <Row>
+          <Row.CheckboxFieldToggle>
+            <CheckboxFieldTsx
+              toggle
+              checked={exterayondSettings.OEShowFeedUnreadCounter}
+              onChange={(value) => setExterayondSetting('OEShowFeedUnreadCounter', value)}
+            />
+          </Row.CheckboxFieldToggle>
+          <Row.Title>{i18n('Exterayond.Feed.ShowUnreadCounter')}</Row.Title>
+        </Row>
+        <Row>
+          <Row.CheckboxFieldToggle>
+            <CheckboxFieldTsx
+              toggle
+              checked={exterayondSettings.OEChatsWideFeedPosts}
+              onChange={(value) => setExterayondSetting('OEChatsWideFeedPosts', value)}
+            />
+          </Row.CheckboxFieldToggle>
+          <Row.Title>{i18n('Exterayond.Feed.WidePosts')}</Row.Title>
+        </Row>
+        <Row clickable={() => tab.slider.createTab(hotReloadGuard.tabs.AppExterayondFeedTab).open()}>
+          <Row.Icon icon="channel" />
+          <Row.Title>{i18n('Exterayond.Feed.Open')}</Row.Title>
+        </Row>
       </Section>
       {/* MENU-03 — the chat menu composition (Android's chatMenu group): the
           web rows only where Web K's header menu carries the item; the rest of
