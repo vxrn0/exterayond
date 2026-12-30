@@ -2,6 +2,7 @@ import {Message, Reaction} from '@layer';
 import type {ReadingManagers} from '@lib/managers';
 import isEphemeralMessage from '@appManagers/utils/messages/isEphemeralMessage';
 import isLocalMessage from '@appManagers/utils/messages/isLocalMessage';
+import {exterayondSettings, parseQuickReactions} from '@stores/exterayondSettings';
 
 export type QuickReaction = {
   // * the message the reaction goes on: an album's first
@@ -36,6 +37,12 @@ export async function getQuickReaction(
   }
 
   const {reactions} = await managers.appReactionsManager.getAvailableReactionsByMessage(message, true);
-  const reaction = reactions.find((reaction) => reaction._ !== 'reactionPaid');
+  const favorites = parseQuickReactions(exterayondSettings.OEChatsQuickReactions);
+  let reaction: Reaction | undefined;
+  for(const emoji of favorites) {
+    reaction = reactions.find((r) => r._ === 'reactionEmoji' && r.emoticon === emoji);
+    if(reaction) break;
+  }
+  reaction ??= reactions.find((r) => r._ !== 'reactionPaid');
   return reaction && {message, reaction};
 }

@@ -22,6 +22,7 @@ import {
   getStickerScale,
   getOpenLinkConfirmation,
   setOpenLinkConfirmation,
+  parseQuickReactions,
   DOUBLE_TAP_ACTIONS,
   DOUBLE_TAP_INCOMING_OPTIONS,
   DOUBLE_TAP_OUTGOING_OPTIONS,
@@ -592,6 +593,49 @@ const ExterayondChats = () => {
             <Row.Title>{i18n(langKey)}</Row.Title>
           </Row>
         ))}
+      </Section>
+      <Section name="Exterayond.QuickReactions" caption="Exterayond.QuickReactions.Info">
+        <div style="padding:8px 16px 12px;display:flex;flex-direction:column;gap:8px;">
+          <input
+            type="text"
+            value={exterayondSettings.OEChatsQuickReactions}
+            placeholder={I18n.format('Exterayond.QuickReactions.Placeholder', true)}
+            style="width:100%;padding:8px 10px;border-radius:10px;border:1px solid var(--border-color);background:var(--background-color);color:var(--primary-text-color);font-size:14px;"
+            onChange={(e) => setExterayondSetting('OEChatsQuickReactions', e.currentTarget.value.trim())}
+          />
+          <div style="display:flex;flex-wrap:wrap;gap:6px;">
+            {['👍', '❤️', '🔥', '😂', '🎉', '😢', '👏', '🤯', '🙏', '👎'].map((emoji) => {
+              const active = () => parseQuickReactions(exterayondSettings.OEChatsQuickReactions).includes(emoji);
+              return (
+                <button
+                  type="button"
+                  style={{
+                    'padding': '4px 10px',
+                    'border-radius': '999px',
+                    'border': active() ? '1px solid var(--primary-color)' : '1px solid var(--border-color)',
+                    'background': active() ? 'var(--light-filled-primary-color)' : 'transparent',
+                    'font-size': '16px',
+                    'cursor': 'pointer'
+                  }}
+                  onClick={() => {
+                    const list = parseQuickReactions(exterayondSettings.OEChatsQuickReactions);
+                    const next = list.includes(emoji) ? list.filter((x) => x !== emoji) : [...list, emoji];
+                    setExterayondSetting('OEChatsQuickReactions', next.join(','));
+                  }}
+                >
+                  {emoji}
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              style="padding:4px 10px;border-radius:999px;border:1px solid var(--border-color);background:transparent;color:var(--secondary-text-color);font-size:12px;cursor:pointer;"
+              onClick={() => setExterayondSetting('OEChatsQuickReactions', '')}
+            >
+              {i18n('Reset')}
+            </button>
+          </div>
+        </div>
       </Section>
       <Section name="Exterayond.SplitView.Label">
         <Row>

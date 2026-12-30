@@ -143,6 +143,7 @@ import blockUserWithConfirmation from '@components/blockUser';
 import {isWalletAvailable, isWalletReleased} from '@lib/wallet/release';
 import {REVERSE_IMAGE_ENGINES, openReverseImageSearch} from '@lib/exterayondReverseImageSearch';
 import {isBookmarked, toggleBookmark} from '@lib/exterayondBookmarks';
+import {extractCustomEmojiIds} from '@components/popups/exterayondMessageEmojiPacks';
 
 let rateTranscriptionTitleId = 0;
 
@@ -1632,6 +1633,11 @@ export default class ChatContextMenu {
       onClick: this.onMessageDetailsClick,
       verify: () => verifyMessageDetailsContext(exterayondSettings.showMessageDetails, this.message)
     }, {
+      icon: 'smile',
+      text: 'Exterayond.MessageEmojiPacks.Title',
+      onClick: this.onMessageEmojiPacksClick,
+      verify: () => extractCustomEmojiIds(this.message).length > 0
+    }, {
       icon: 'image',
       text: 'Exterayond.MessageExport.Title',
       onClick: this.onExportAsImageClick,
@@ -3032,6 +3038,13 @@ export default class ChatContextMenu {
     const peerId = this.messagePeerId;
     const {default: showExterayondMessageDetailsPopup} = await import('@components/popups/exterayondMessageDetails');
     showExterayondMessageDetailsPopup({peerId, message});
+  };
+
+  private onMessageEmojiPacksClick = async() => {
+    const docIds = extractCustomEmojiIds(this.message);
+    if(!docIds.length) return;
+    const {default: showExterayondMessageEmojiPacksPopup} = await import('@components/popups/exterayondMessageEmojiPacks');
+    showExterayondMessageEmojiPacksPopup({docIds});
   };
 
   private createReverseImageSubmenu = () => {

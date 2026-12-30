@@ -433,6 +433,8 @@ export const OE_DEFAULTS = {
   OEChatsHideReactionsChannels: false,
   OEChatsHideReactionsGroups: false,
   OEChatsHideReactionsPrivate: false,
+  /** Comma-separated favorite reaction emojis; empty = stock default. */
+  OEChatsQuickReactions: '',
   OEChatsPauseVoice: false,
   OEChatsPauseRound: false,
   /**
@@ -1737,6 +1739,21 @@ export const setStickerTimeMode = (mode: number, apply: typeof setExterayondSett
 
 /** Android tablet sizing, normalized to Web K's stock size at the default 14. */
 export const getStickerScale = (value = exterayondSettings.stickerSize) => 1 + (value - 14) / 16;
+
+/** Parses comma/whitespace-separated favorite reaction emojis. */
+export const parseQuickReactions = (raw: string = exterayondSettings.OEChatsQuickReactions): string[] => {
+  if(!raw) return [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for(const token of raw.split(/[\s,]+/)) {
+    const emoji = token.trim();
+    if(emoji && !seen.has(emoji)) {
+      seen.add(emoji);
+      out.push(emoji);
+    }
+  }
+  return out;
+};
 
 /**
  * avatarCorners 0..28 → the avatar border-radius percentage: 28 = the stock

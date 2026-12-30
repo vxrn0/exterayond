@@ -8173,6 +8173,11 @@ const lang = {
   'Exterayond.Bookmarks.ClearDesc': 'Remove every locally saved message bookmark from this browser?',
   'Exterayond.Bookmarks.Cleared': 'All bookmarks cleared',
 
+  'Exterayond.MessageEmojiPacks.Title': 'View Emoji Packs',
+  'Exterayond.MessageEmojiPacks.Empty': 'No accessible emoji packs found for this message.',
+  'Exterayond.QuickReactions': 'Quick Reaction Favorites',
+  'Exterayond.QuickReactions.Info': 'Double-tap and hover quick reaction prefers the first emoji available in the chat.',
+  'Exterayond.QuickReactions.Placeholder': '👍, ❤️, 🔥, 😂',
   'Apply': 'Apply'
 };
 
