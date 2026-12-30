@@ -60,7 +60,7 @@ Fix these before tagging Release 1.0:
 | **`inlineTimeZones` / `inlineDigitGrouping` upstream clash** | `true` / `false` | **`false` / `true`** | `true` / `false` *(exteraless defaults)* | **Resolved:** explicit defaults chosen; imported values preserved faithfully. |
 | **`pluginsSafeMode` / `pluginsDevMode` security** | Check before sync | **Excluded from `.extera`** (`PreferencesUtils.java:78-82`) | **Excluded (`EXCLUDED_SECURITY_KEYS`)** | **Resolved:** never exported, applied, or counted. |
 | **`.extera` section casing** | `exteraconfig`, `pillstackconfig`, `mainconfig` | Adds **`aiConfig`** *(camelCase!)* and **`custompills`** *(lowercase!)* | Recognized & reported unsupported | **Resolved:** non-empty `aiConfig`/`custompills` reported in `unsupported`. |
-| **Renamed config keys** | Keeps legacy aliases | `widePostsInChannels` / `widePostsInFeed`, `tabCounterMode`, `transitionAnimation` | Aliases wired (`widePostsInFeed` awaits `FEED`) | **Mostly resolved:** `widePostsInChannels` & `tabCounterMode` bidirectional; `transitionAnimation` recognized. |
+| **Renamed config keys** | Keeps legacy aliases | `widePostsInChannels` / `widePostsInFeed`, `tabCounterMode`, `transitionAnimation` | Aliases wired (bidirectional) | **Resolved:** `widePostsInChannels`, `widePostsInFeed`, `showFeedTab`, and `tabCounterMode` bidirectional; `transitionAnimation` recognized. |
 | **`DOUBLE_TAP_REMAP`** | `COPY=3`, `FORWARD=4` | `COPY=3`, `FORWARD=4` | `COPY (3 <-> 13)`, `FORWARD (4 <-> 11)` | **Resolved:** both directions mapped cleanly. |
 | **Android-only `exteraGram` keys absent in `exteraless`** | Missing | Has `headerBlurStyle`, `newFabStyle`, `newProfileActionsStyle`, `stickerCornerRoundness`, `hideNavigationBarLabels`, `showForwardsCount` | Recognized as unsupported | Track separately as optional P2 items; never fake in backup. |
 | **`exteraless`-only keys absent in `exteraGram`** | Has `iosChatHeader`, `iosNavigationBarStyle`, `profileMusicCard`, `eth`/`eur`/`goldTargetCurrency` | Absent | All promoted to `SUPPORTED` | **Resolved:** full `exteraless` round-trip compatibility. |
@@ -79,7 +79,7 @@ Fix these before tagging Release 1.0:
 | `showReportButton` / `showReport` | `true` | — | `false` |
 | `stickerSize` | `12.0` | — | `14` |
 | `bottomButton` / `OEChatsBottomButton` | `2` | — | `1` |
-| `widePostsInFeed` | `true` | — | `false` *(no-op until `FEED` lands)* |
+| `widePostsInFeed` | `true` | — | `false` *(wired in Channel Feed)* |
 | `OEMapFixCoordinateDrift` | — | `true` | `true` *(aligned)* |
 | `MD3_STYLE_COUNT` | — | `9` (`+ QrScanner`) | `7` (`+ web-only Md3Dialogs`) |
 | `OEAppearanceSectionRadius` / `bubbleRadius` | `20` / `17` dp | `20` / `17` dp | `20` / `17` unset CSS vars (stock fallback), jumping sharply at `19`/`21` and `16` |
@@ -103,7 +103,7 @@ Fix these before tagging Release 1.0:
   - Perceptual OKLCH M3 tonal engine (`src/lib/exterayondOklchPalette.ts`) for Light & Dark themes with WCAG `enforceLinkContrast (>= 4.5)` and `Telemone` / `Classic` styles.
   - Full Web K + `--oe-m3-*` token coverage, `.night` mirror overrides, `:root.oe-monet-active` styling, and zero-leak inline restore on Stock.
   - Unified Appearance Color Engine UI (`Stock` / `Material Dark` / `Material You (Monet)`), Seed Source (`Accent` / `Wallpaper` / `Custom`), live contrast-checked swatch strip, and clean Reset to Stock row.
-- [ ] **Channel Feed (`FEED-01..06`, `THEME-03`, `v13.3.1` Feed Categories):** unified broadcast channels feed tab, feed categories/filtering, unread counter (`showFeedUnreadCounter`), and wire `OEChatsWideFeedPosts` / `widePostsInFeed`.
+- [x] **Channel Feed (`FEED-01..06`, `THEME-03`, `v13.3.1` Feed Categories):** unified broadcast channels feed tab (`src/components/sidebarLeft/tabs/exterayondFeedTab.tsx`, `src/lib/exterayondFeed.ts`) with category chips/manager, unread counter, explicit mark-visible-read (Ghost-safe), sidebar menu entry gated by `OEShowFeedTab`, and `OEChatsWideFeedPosts` / `showFeedTab` / `showFeedUnreadCounter` / `widePostsInFeed` wired in UI + `etgBackup.ts`.
 - [ ] **Custom Translator (`TRANS-01..18` + `TranslateBeforeSend`):** multi-provider translation (Google / Yandex / Microsoft / DeepL / AI / native TG), auto-translate rules, language exclusions, and composer translate-before-send wrapper.
 
 ### 3.2. P1 — High-Value Parity (`exteraless v13.3.1` + `exteraGram v13.2.2`)
