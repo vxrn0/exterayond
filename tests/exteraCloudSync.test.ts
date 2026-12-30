@@ -148,9 +148,9 @@ describe('extera cloud sync & restore contracts', () => {
 
     await syncToCloud();
 
-    expect(storage.get('neko_settings')).toBe('1');
+    expect(storage.get('neko_settings')).toBe('2');
     expect(storage.has('neko_settings_0')).toBe(true);
-    expect(storage.has('neko_settings_1')).toBe(false);
+    expect(storage.has('neko_settings_1')).toBe(true);
     expect(storage.has('neko_settings_2')).toBe(false);
   });
 
