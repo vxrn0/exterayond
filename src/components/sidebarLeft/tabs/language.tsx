@@ -1,4 +1,4 @@
-import {createMemo, createSignal, For, onMount} from 'solid-js';
+import {createMemo, createSignal, For, onMount, Show} from 'solid-js';
 import anchorCallback from '@helpers/dom/anchorCallback';
 import {randomLong} from '@helpers/random';
 import {LangPackLanguage} from '@layer';
@@ -7,14 +7,24 @@ import rootScope from '@lib/rootScope';
 import usePremium from '@stores/premium';
 import {pickLanguage} from '@components/chat/translation';
 import CheckboxFieldTsx from '@components/checkboxFieldTsx';
+import ExterayondSelectRow from '@components/exterayondSelectRow';
 import RadioFieldTsx from '@components/radioFieldTsx';
 import RowTsx from '@components/rowTsx';
 import Section from '@components/section';
+import {toastNew} from '@components/toast';
 import {useAppSettings} from '@stores/appSettings';
+import {useExterayondSettings} from '@stores/exterayondSettings';
 import {useSuperTab} from '@components/solidJsTabs/superTabProvider';
 import {usePromiseCollector} from '@components/solidJsTabs/promiseCollector';
 import {hotReloadGuard} from '@lib/solidjs/hotReloadGuardProvider';
 import getDoNotTranslateLanguages from '@helpers/getDoNotTranslateLanguages';
+import {
+  TRANSLATION_PROVIDER_IDS,
+  TRANSLATION_PROVIDERS,
+  clearTranslatorCache,
+  getDeepLApiKey,
+  setDeepLApiKey
+} from '@lib/exterayondTranslator';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Section 1 — translation toggles + "Do not translate" picker
@@ -150,6 +160,126 @@ const LanguageListSection = () => {
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
+// Section 1b — exterayond Custom Translator (`TRANS-01..18` + TranslateBeforeSend)
+// ─────────────────────────────────────────────────────────────────────────────
+
+const CustomTranslatorSection = () => {
+  const [exterayondSettings, setExterayondSetting] = useExterayondSettings();
+  const [deepLKey, setDeepLKeySignal] = createSignal(getDeepLApiKey());
+
+  return (
+    <Section name="Exterayond.Translator.Title" caption="Exterayond.Translator.Info">
+      <ExterayondSelectRow
+        title="Exterayond.Translator.Provider"
+        value={exterayondSettings.OETransProvider}
+        options={TRANSLATION_PROVIDERS.map((p) => ({value: p.id, label: p.labelKey}))}
+        onChange={(value) => {
+          setExterayondSetting('OETransProvider', Number(value));
+          clearTranslatorCache();
+        }}
+      />
+      <Show when={exterayondSettings.OETransProvider === TRANSLATION_PROVIDER_IDS.DEEPL}>
+        <RowTsx>
+          <RowTsx.Title>{i18n('Exterayond.Translator.DeepLKey')}</RowTsx.Title>
+          <RowTsx.Subtitle>
+            <input
+              type="password"
+              class="input-field-input"
+              value={deepLKey()}
+              onInput={(e) => {
+                const next = e.currentTarget.value;
+                setDeepLKeySignal(next);
+                setDeepLApiKey(next);
+                clearTranslatorCache();
+              }}
+            />
+          </RowTsx.Subtitle>
+        </RowTsx>
+        <RowTsx>
+          <RowTsx.CheckboxFieldToggle>
+            <CheckboxFieldTsx
+              toggle
+              checked={exterayondSettings.OETransDeepLUseFreeApi}
+              onChange={(checked) => setExterayondSetting('OETransDeepLUseFreeApi', checked)}
+            />
+          </RowTsx.CheckboxFieldToggle>
+          <RowTsx.Title>{i18n('Exterayond.Translator.DeepLFree')}</RowTsx.Title>
+        </RowTsx>
+      </Show>
+      <RowTsx>
+        <RowTsx.Title>{i18n('Exterayond.Translator.TargetLang')}</RowTsx.Title>
+        <RowTsx.Subtitle>
+          <input
+            type="text"
+            class="input-field-input"
+            placeholder={I18n.format('Exterayond.Translator.TargetLang.Placeholder', true) as string}
+            value={exterayondSettings.OETransTargetLang}
+            onInput={(e) => {
+              setExterayondSetting('OETransTargetLang', e.currentTarget.value.trim().toLowerCase());
+              clearTranslatorCache();
+            }}
+          />
+        </RowTsx.Subtitle>
+      </RowTsx>
+      <RowTsx>
+        <RowTsx.Title>{i18n('Exterayond.Translator.DoNotTranslate')}</RowTsx.Title>
+        <RowTsx.Subtitle>
+          <input
+            type="text"
+            class="input-field-input"
+            placeholder={I18n.format('Exterayond.Translator.DoNotTranslate.Placeholder', true) as string}
+            value={exterayondSettings.OETransDoNotTranslate}
+            onInput={(e) => setExterayondSetting('OETransDoNotTranslate', e.currentTarget.value)}
+          />
+        </RowTsx.Subtitle>
+      </RowTsx>
+      <RowTsx>
+        <RowTsx.CheckboxFieldToggle>
+          <CheckboxFieldTsx
+            toggle
+            checked={exterayondSettings.OETransKeepOriginal}
+            onChange={(checked) => setExterayondSetting('OETransKeepOriginal', checked)}
+          />
+        </RowTsx.CheckboxFieldToggle>
+        <RowTsx.Title>{i18n('Exterayond.Translator.KeepOriginal')}</RowTsx.Title>
+      </RowTsx>
+      <RowTsx>
+        <RowTsx.CheckboxFieldToggle>
+          <CheckboxFieldTsx
+            toggle
+            checked={exterayondSettings.OETransBeforeSendEnabled}
+            onChange={(checked) => setExterayondSetting('OETransBeforeSendEnabled', checked)}
+          />
+        </RowTsx.CheckboxFieldToggle>
+        <RowTsx.Title>{i18n('Exterayond.Translator.BeforeSend')}</RowTsx.Title>
+        <RowTsx.Subtitle>{i18n('Exterayond.Translator.BeforeSend.Info')}</RowTsx.Subtitle>
+      </RowTsx>
+      <Show when={exterayondSettings.OETransBeforeSendEnabled}>
+        <RowTsx>
+          <RowTsx.Title>{i18n('Exterayond.Translator.BeforeSendLang')}</RowTsx.Title>
+          <RowTsx.Subtitle>
+            <input
+              type="text"
+              class="input-field-input"
+              placeholder="en"
+              value={exterayondSettings.OETransBeforeSendLang}
+              onInput={(e) => setExterayondSetting('OETransBeforeSendLang', e.currentTarget.value.trim().toLowerCase())}
+            />
+          </RowTsx.Subtitle>
+        </RowTsx>
+      </Show>
+      <RowTsx clickable={() => {
+        clearTranslatorCache();
+        toastNew({langPackKey: 'Exterayond.Translator.CacheCleared'});
+      }}>
+        <RowTsx.Icon icon="delete" />
+        <RowTsx.Title>{i18n('Exterayond.Translator.ClearCache')}</RowTsx.Title>
+      </RowTsx>
+    </Section>
+  );
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
 // Tab root
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -164,6 +294,7 @@ const Language = () => {
   return (
     <>
       <TranslateSection />
+      <CustomTranslatorSection />
       <LanguageListSection />
     </>
   );
