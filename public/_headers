@@ -1,0 +1,79 @@
+# Cloudflare Pages caching rules for exterayond.
+# Vite emits hashed chunks at the site root (`assetsDir: ''`). Cache hashed
+# bundles and static assets immutably, and detach (`! Cache-Control`) back to
+# `no-cache, no-store, must-revalidate` for entry HTML, SW, manifest, version,
+# and unhashed worker scripts.
+/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/assets/*
+  ! Cache-Control
+  Cache-Control: public, max-age=31536000, immutable
+
+/
+  ! Cache-Control
+  Cache-Control: no-cache, no-store, must-revalidate
+
+/index.html
+  ! Cache-Control
+  Cache-Control: no-cache, no-store, must-revalidate
+
+/404.html
+  ! Cache-Control
+  Cache-Control: no-cache, no-store, must-revalidate
+
+/sw.js
+  ! Cache-Control
+  Cache-Control: no-cache, no-store, must-revalidate
+
+/sw-*
+  ! Cache-Control
+  Cache-Control: no-cache, no-store, must-revalidate
+
+/version
+  ! Cache-Control
+  Cache-Control: no-cache, no-store, must-revalidate
+
+/site.webmanifest
+  ! Cache-Control
+  Cache-Control: no-cache, no-store, must-revalidate
+
+/site_apple.webmanifest
+  ! Cache-Control
+  Cache-Control: no-cache, no-store, must-revalidate
+
+/browserconfig.xml
+  ! Cache-Control
+  Cache-Control: no-cache, no-store, must-revalidate
+
+/embed.html
+  ! Cache-Control
+  Cache-Control: no-cache, no-store, must-revalidate
+
+/decoderWorker.min.js
+  ! Cache-Control
+  Cache-Control: no-cache, no-store, must-revalidate
+
+/decoderWorker.min.wasm
+  ! Cache-Control
+  Cache-Control: no-cache, no-store, must-revalidate
+
+/encoderWorker.min.js
+  ! Cache-Control
+  Cache-Control: no-cache, no-store, must-revalidate
+
+/encoderWorker.min.wasm
+  ! Cache-Control
+  Cache-Control: no-cache, no-store, must-revalidate
+
+/recorder.min.js
+  ! Cache-Control
+  Cache-Control: no-cache, no-store, must-revalidate
+
+/waveWorker.min.js
+  ! Cache-Control
+  Cache-Control: no-cache, no-store, must-revalidate
+
+/changelogs/*
+  ! Cache-Control
+  Cache-Control: public, max-age=3600

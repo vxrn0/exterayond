@@ -113,11 +113,11 @@ IMAGE_MIME_TYPES_SUPPORTED_PROMISE.then((mimeTypes) => {
 });
 
 // Recover stale tabs after a new production deploy replaces hashed lazy chunks.
-// A 15s cooldown in window.sessionStorage prevents reload loops when offline or
+// A 30s cooldown in window.sessionStorage prevents reload loops when offline or
 // when a chunk genuinely fails to load.
 if(import.meta.env.PROD) {
-  const PRELOAD_RELOAD_KEY = 'exterayond_preload_reload_at';
-  const PRELOAD_RELOAD_COOLDOWN_MS = 15_000;
+  const PRELOAD_RELOAD_KEY = 'oe_preload_reload_ts';
+  const PRELOAD_RELOAD_COOLDOWN_MS = 30_000;
   window.addEventListener('vite:preloadError', (event) => {
     if(navigator.onLine === false) return;
     try {
@@ -127,7 +127,7 @@ if(import.meta.env.PROD) {
       window.sessionStorage.setItem(PRELOAD_RELOAD_KEY, String(now));
     } catch{}
     event.preventDefault();
-    location.reload();
+    window.location.reload();
   });
 }
 
