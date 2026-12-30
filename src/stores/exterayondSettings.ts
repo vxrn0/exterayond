@@ -758,6 +758,8 @@ export const OE_DEFAULTS = {
   OEChatsInlineUnitConversion: true,
   OEChatsInlineTimeZones: true,
   OEChatsInlineDigitGrouping: false,
+  OEChatsInlineAutoTargetCurrency: false,
+  OEChatsInlineGhostPreview: false,
   /**
    * Send locked Premium emoji as sticker fallback (`CHAT-07`).
    */

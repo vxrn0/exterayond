@@ -2,8 +2,8 @@
  * The `.extera` import/export contract, ported from exteraless
  * `backup/EtgBackup.java` and aligned with `exteraGram v13.2.2` / `exteraless v13.3.1`.
  * JSON, top-level sections named after the SharedPreferences files (`exteraconfig`,
- * `pillstackconfig`, `mainconfig`), plus recognition of `aiConfig` (camelCase) and
- * `custompills` (lowercase) as unsupported sections until implemented.
+ * `pillstackconfig`, `mainconfig`), bidirectional sync of `custompills`, plus
+ * recognition of `aiConfig` (camelCase) as unsupported until implemented.
  *
  * Security: `pluginsSafeMode`, `pluginsDevMode`, and `pluginsDisableArtOpts` are
  * strictly excluded from both export and import (matching `PreferencesUtils.java:77-82`).
@@ -13,6 +13,7 @@ import type {ExterayondSettings, ExterayondSettingsKey} from '@stores/exterayond
 import type {FormatterArguments} from '@lib/langPack';
 import {isArchiveHidden, setArchiveHidden} from '@stores/exterayondPreferences';
 import {applyMainMenuHalf, isMainMenuCustomized, resolveMainMenuLayout, isMenuIdArray, remapExteraGramMenuIds} from '@stores/exterayondMenuLayout';
+import {importCustomPillsJson, loadCustomPills, type CustomPillDefinition} from '@lib/exterayondCustomPills';
 import {invisibleEncryptor} from './invisibleEncryptor';
 
 export const EXTENSION = '.extera';
@@ -335,6 +336,34 @@ const sectionOf = (root: Record<string, Record<string, unknown>>, section: strin
 const isNonEmptyObject = (value: unknown): boolean =>
   !!value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length > 0;
 
+const extractBackupCustomPills = (rawSection: unknown): CustomPillDefinition[] => {
+  if(!rawSection) return [];
+  let candidates: unknown[] = [];
+  if(Array.isArray(rawSection)) {
+    candidates = rawSection;
+  } else if(typeof rawSection === 'object') {
+    const obj = rawSection as Record<string, unknown>;
+    if(Array.isArray(obj.pills)) {
+      candidates = obj.pills;
+    } else if(typeof obj.pills === 'string') {
+      try {
+        const parsed = JSON.parse(obj.pills);
+        if(Array.isArray(parsed)) candidates = parsed;
+      } catch{}
+    } else {
+      candidates = Object.values(obj);
+    }
+  }
+  return candidates.filter((item): item is CustomPillDefinition =>
+    !!item &&
+    typeof item === 'object' &&
+    typeof (item as CustomPillDefinition).name === 'string' &&
+    typeof (item as CustomPillDefinition).url === 'string' &&
+    typeof (item as CustomPillDefinition).jsonPath === 'string' &&
+    typeof (item as CustomPillDefinition).template === 'string'
+  );
+};
+
 /** Looks up `entry.key` first, then any legacy aliases in order. */
 const lookupEntryValue = (section: Record<string, unknown>, entry: SupportedEntry): {foundKey: string, value: unknown} | undefined => {
   if(entry.skipIfKeyPresent && section[entry.skipIfKeyPresent] !== undefined) {
@@ -407,6 +436,11 @@ export const etgBackup = {
       (root[entry.section] ??= {})[entry.key] = value;
     }
 
+    const customPills = loadCustomPills();
+    if(customPills.length > 0) {
+      root[SECTION_CUSTOM_PILLS] = {pills: customPills};
+    }
+
     const json = JSON.stringify(root, null, 2);
     return encrypt ? invisibleEncryptor.encode(json) : json;
   },
@@ -468,7 +502,12 @@ export const etgBackup = {
       }
 
       if(isNonEmptyObject(root[SECTION_AI_CONFIG])) unsupportedSet.add(SECTION_AI_CONFIG);
-      if(isNonEmptyObject(root[SECTION_CUSTOM_PILLS])) unsupportedSet.add(SECTION_CUSTOM_PILLS);
+      const customPillsInBackup = extractBackupCustomPills(root[SECTION_CUSTOM_PILLS]);
+      if(customPillsInBackup.length > 0) {
+        knownCount += customPillsInBackup.length;
+      } else if(isNonEmptyObject(root[SECTION_CUSTOM_PILLS])) {
+        unsupportedSet.add(SECTION_CUSTOM_PILLS);
+      }
 
       return {root, knownCount, unsupported: [...unsupportedSet]};
     } catch(e) {
@@ -555,7 +594,18 @@ export const etgBackup = {
     }
 
     if(isNonEmptyObject(root[SECTION_AI_CONFIG])) unsupportedSet.add(SECTION_AI_CONFIG);
-    if(isNonEmptyObject(root[SECTION_CUSTOM_PILLS])) unsupportedSet.add(SECTION_CUSTOM_PILLS);
+    const customPillsInBackup = extractBackupCustomPills(root[SECTION_CUSTOM_PILLS]);
+    if(customPillsInBackup.length > 0) {
+      try {
+        const before = loadCustomPills().length;
+        const after = importCustomPillsJson(JSON.stringify(customPillsInBackup));
+        applied += Math.max(0, after - before) || customPillsInBackup.length;
+      } catch{
+        unsupportedSet.add(SECTION_CUSTOM_PILLS);
+      }
+    } else if(isNonEmptyObject(root[SECTION_CUSTOM_PILLS])) {
+      unsupportedSet.add(SECTION_CUSTOM_PILLS);
+    }
 
     return {applied, unsupported: [...unsupportedSet]};
   }

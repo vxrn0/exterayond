@@ -28,6 +28,7 @@ import {
   buildExteraBackup,
   etgBackup
 } from '@lib/exteraBackup/etgBackup';
+import rootScope from '@lib/rootScope';
 
 /**
  * The Other category of the exteraless Preferences hub: Ghost Mode
@@ -206,6 +207,7 @@ const ExterayondOther = () => {
           }
 
           const result = applyExteraBackup(read.root);
+          rootScope.dispatchEvent('exterayond_custom_pills_updated');
           // * the report carries the applied count plus the unsupported key
           // * names when the file had Android-only settings (packet 080)
           toastNew(backupImportReport(result));
@@ -241,6 +243,10 @@ const ExterayondOther = () => {
         <Row clickable={() => tab.slider.createTab(hotReloadGuard.tabs.AppExterayondAyuMomentsTab).open()}>
           <Row.Icon icon="history_clear" />
           <Row.Title>{i18n('Exterayond.Ayu')}</Row.Title>
+        </Row>
+        <Row clickable={() => tab.slider.createTab(hotReloadGuard.tabs.AppExterayondBookmarksTab).open()}>
+          <Row.Icon icon="favourites" />
+          <Row.Title>{i18n('Exterayond.Bookmarks.Title')}</Row.Title>
         </Row>
       </Section>
       <Section name="Exterayond.Ai" caption="Exterayond.Ai.Info">

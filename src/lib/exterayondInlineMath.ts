@@ -399,6 +399,11 @@ const CURRENCY_SYMBOL_MAP: Record<string, string> = {
 };
 
 const CURRENCY_EXPR_RE = /(?:([$€₽£¥₴₸])\s*)?(\d+(?:[.,]\d+)?)\s*([$€₽£¥₴₸]|[a-zA-Z]{3,4})?\s+(?:to|in|->|→)\s+([$€₽£¥₴₸]|[a-zA-Z]{3,4})$/i;
+const CURRENCY_SINGLE_RE = /^(?:([$€₽£¥₴₸])\s*)?(\d+(?:[.,]\d+)?)\s*([$€₽£¥₴₸]|[a-zA-Z]{3,4})?$/;
+const KNOWN_CURRENCY_CODES = new Set([
+  'USD', 'EUR', 'GBP', 'RUB', 'KZT', 'UAH', 'TRY', 'JPY', 'CNY', 'CHF',
+  'BTC', 'ETH', 'GRAM', 'XAU', 'XTR', 'CAD', 'AUD', 'PLN', 'BRL', 'INR', 'KRW'
+]);
 const XTR_USD_RATE = 0.015; // Approximate reference value per Telegram Star (in USD)
 
 function formatCurrencyAmount(value: number, code: string): string {
@@ -438,9 +443,14 @@ const convertWithXtr = (amount: number, fromCode: string, toCode: string): {valu
 /**
  * Inspects composer text up to `caret` and returns an inline currency conversion
  * suggestion when the text right before `=` matches `<amount> <FROM> to|in|-> <TO>=`
- * (including symbols `$`, `€`, `₽`, `£`, `¥`, `₴`, `₸` and `XTR` Stars).
+ * (including symbols `$`, `€`, `₽`, `£`, `¥`, `₴`, `₸` and `XTR` Stars), or
+ * `<amount> <FROM>=` when `autoTargetCurrency` is provided.
  */
-export function getInlineCurrencySuggestion(text: string, caret: number = text.length): InlineMathSuggestion | null {
+export function getInlineCurrencySuggestion(
+  text: string,
+  caret: number = text.length,
+  autoTargetCurrency?: string
+): InlineMathSuggestion | null {
   const clampedCaret = Math.max(0, Math.min(caret, text.length));
   let equalsIdx = clampedCaret - 1;
   while(equalsIdx >= 0 && (text[equalsIdx] === ' ' || text[equalsIdx] === '\t')) {
@@ -452,12 +462,27 @@ export function getInlineCurrencySuggestion(text: string, caret: number = text.l
 
   const lineStart = text.lastIndexOf('\n', equalsIdx) + 1;
   const line = text.slice(lineStart, equalsIdx).trimEnd();
-  const match = line.match(CURRENCY_EXPR_RE);
-  if(!match) return null;
+  let amount: number;
+  let fromCode: string;
+  let toCode: string;
 
-  const amount = Number(match[2].replace(',', '.'));
-  const fromCode = normalizeCurrencyToken(match[3] || match[1]);
-  const toCode = normalizeCurrencyToken(match[4]);
+  const match = line.match(CURRENCY_EXPR_RE);
+  if(match) {
+    amount = Number(match[2].replace(',', '.'));
+    fromCode = normalizeCurrencyToken(match[3] || match[1]);
+    toCode = normalizeCurrencyToken(match[4]);
+  } else if(autoTargetCurrency) {
+    const singleMatch = line.trimStart().match(CURRENCY_SINGLE_RE);
+    if(!singleMatch) return null;
+    const rawFrom = singleMatch[3] || singleMatch[1];
+    if(!rawFrom) return null;
+    amount = Number(singleMatch[2].replace(',', '.'));
+    fromCode = normalizeCurrencyToken(rawFrom);
+    if(!KNOWN_CURRENCY_CODES.has(fromCode)) return null;
+    toCode = normalizeCurrencyToken(autoTargetCurrency);
+  } else {
+    return null;
+  }
   if(!fromCode || !toCode || !Number.isFinite(amount) || fromCode === toCode) return null;
 
   const converted = convertWithXtr(amount, fromCode, toCode);
@@ -736,7 +761,8 @@ export function getInlineTimeZoneSuggestion(text: string, caret: number = text.l
 export function getInlineMathSuggestion(
   text: string,
   caret: number = text.length,
-  digitGrouping = false
+  digitGrouping = false,
+  angleUnit: 'rad' | 'deg' = 'rad'
 ): InlineMathSuggestion | null {
   const clampedCaret = Math.max(0, Math.min(caret, text.length));
   let equalsIdx = clampedCaret - 1;
@@ -758,7 +784,7 @@ export function getInlineMathSuggestion(
     const candidate = line.slice(offset).trim();
     if(!candidate || looksLikeDate(candidate)) continue;
 
-    const evaluated = evaluateMathExpression(candidate, digitGrouping);
+    const evaluated = evaluateMathExpression(candidate, digitGrouping, angleUnit);
     if(evaluated?.hasOperation) {
       const hasTrailingSpace = equalsIdx < clampedCaret - 1;
       return {
@@ -770,4 +796,51 @@ export function getInlineMathSuggestion(
   }
 
   return null;
+}
+
+export interface InlineGhostPreviewOptions {
+  math?: boolean;
+  currency?: boolean;
+  units?: boolean;
+  timeZones?: boolean;
+  digitGrouping?: boolean;
+  angleUnit?: 'rad' | 'deg';
+  autoTargetCurrency?: string;
+}
+
+/**
+ * Evaluates a live ghost preview while typing `=expr` (prefix `=` before the
+ * expression) without modifying the composer text until accepted.
+ */
+export function getInlineGhostPreviewSuggestion(
+  text: string,
+  caret: number = text.length,
+  options: InlineGhostPreviewOptions = {}
+): InlineMathSuggestion | null {
+  const clampedCaret = Math.max(0, Math.min(caret, text.length));
+  const lineStart = text.lastIndexOf('\n', clampedCaret - 1) + 1;
+  const beforeCaret = text.slice(lineStart, clampedCaret);
+  const trimmedStart = beforeCaret.trimStart();
+  if(!trimmedStart.startsWith('=')) return null;
+  const expr = trimmedStart.slice(1).trim();
+  if(!expr || expr.length > MAX_EXPRESSION_LENGTH) return null;
+
+  const synthetic = `${expr}=`;
+  const syntheticCaret = synthetic.length;
+  const suggestion = (options.currency ?
+    getInlineCurrencySuggestion(synthetic, syntheticCaret, options.autoTargetCurrency) :
+    null) ?? (options.units ?
+    getInlineUnitSuggestion(synthetic, syntheticCaret, options.digitGrouping) :
+    null) ?? (options.timeZones ?
+    getInlineTimeZoneSuggestion(synthetic, syntheticCaret) :
+    null) ?? (options.math ?
+    getInlineMathSuggestion(synthetic, syntheticCaret, options.digitGrouping, options.angleUnit) :
+    null);
+
+  if(!suggestion) return null;
+  return {
+    caret: clampedCaret,
+    insertText: ` = ${suggestion.value}`,
+    value: `= ${suggestion.value}`
+  };
 }

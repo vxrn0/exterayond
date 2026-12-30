@@ -140,6 +140,8 @@ import canDeletePollAnswer from '@appManagers/utils/polls/canDeletePollAnswer';
 import {serverNow} from '@helpers/tsNow';
 import blockUserWithConfirmation from '@components/blockUser';
 import {isWalletAvailable, isWalletReleased} from '@lib/wallet/release';
+import {REVERSE_IMAGE_ENGINES, openReverseImageSearch} from '@lib/exterayondReverseImageSearch';
+import {isBookmarked, toggleBookmark} from '@lib/exterayondBookmarks';
 
 let rateTranscriptionTitleId = 0;
 
@@ -1571,7 +1573,16 @@ export default class ChatContextMenu {
         !this.noForwards &&
         this.message._ === 'message' &&
         canCopyMediaToClipboard(getMediaFromMessage(this.message, true) as CopyableMedia)
-    }, {
+    }, createSubmenuTrigger({
+      options: {
+        icon: 'search',
+        text: 'Exterayond.ReverseImage.Title',
+        verify: () => !this.noForwards &&
+          this.message?._ === 'message' &&
+          getMediaFromMessage(this.message, true)?._ === 'photo'
+      },
+      createSubmenu: this.createReverseImageSubmenu
+    }) as ChatContextMenuButton, {
       // * AYU-02: local edit history captured by AyuMoments for this message
       icon: 'edit',
       text: 'Exterayond.Ayu.EditHistory',
@@ -1610,6 +1621,29 @@ export default class ChatContextMenu {
       text: 'Exterayond.MenuDetails',
       onClick: this.onMessageDetailsClick,
       verify: () => verifyMessageDetailsContext(exterayondSettings.showMessageDetails, this.message)
+    }, {
+      icon: 'image',
+      text: 'Exterayond.MessageExport.Title',
+      onClick: this.onExportAsImageClick,
+      verify: () => !this.noForwards && (
+        (this.selectedMessages?.some((m) => m._ === 'message') ?? false) ||
+        (this.message?._ === 'message' && !isAnchoredEphemeralMessage(this.message))
+      ),
+      withSelection: true
+    }, {
+      icon: 'favourites',
+      text: 'Exterayond.Bookmarks.Add',
+      onClick: this.onToggleBookmarkClick,
+      verify: () => this.message?._ === 'message' &&
+        !isAnchoredEphemeralMessage(this.message) &&
+        !isBookmarked(this.messagePeerId, this.mid)
+    }, {
+      icon: 'favourites',
+      text: 'Exterayond.Bookmarks.Remove',
+      onClick: this.onToggleBookmarkClick,
+      verify: () => this.message?._ === 'message' &&
+        !isAnchoredEphemeralMessage(this.message) &&
+        isBookmarked(this.messagePeerId, this.mid)
     }, {
       icon: 'forward',
       text: 'Message.Context.Selection.Forward',
@@ -2988,6 +3022,49 @@ export default class ChatContextMenu {
     const peerId = this.messagePeerId;
     const {default: showExterayondMessageDetailsPopup} = await import('@components/popups/exterayondMessageDetails');
     showExterayondMessageDetailsPopup({peerId, message});
+  };
+
+  private createReverseImageSubmenu = () => {
+    const publicUrl = this.message?._ === 'message' &&
+      this.message.media?._ === 'messageMediaWebPage' &&
+      this.message.media.webpage._ === 'webPage' &&
+      /^https?:\/\/.+\.(?:png|jpe?g|webp|gif)(?:\?.*)?$/i.test(this.message.media.webpage.url) ?
+      this.message.media.webpage.url :
+      undefined;
+    return ButtonMenu({
+      buttons: REVERSE_IMAGE_ENGINES.map((engine) => ({
+        icon: 'search',
+        regularText: engine.name,
+        onClick: () => openReverseImageSearch(engine.id, publicUrl)
+      }))
+    });
+  };
+
+  private onExportAsImageClick = async() => {
+    const list = this.chat.selection.isSelecting && this.selectedMessages?.length ?
+      this.selectedMessages :
+      this.message ? [this.message] : [];
+    if(!list.length) return;
+    const {default: openMessageExportPopup} = await import('@components/chat/openMessageExport');
+    await openMessageExportPopup(this.managers, this.chat.peerId, list);
+  };
+
+  private onToggleBookmarkClick = async() => {
+    const message = this.message;
+    if(message?._ !== 'message') return;
+    let title = '';
+    try {
+      title = await getPeerTitle({peerId: this.chat.peerId, plainText: true, managers: this.managers});
+    } catch{}
+    const snippet = message.message || (message.media ? '[media]' : '');
+    const added = toggleBookmark({
+      peerId: this.messagePeerId,
+      mid: this.mid,
+      messageDate: message.date,
+      title,
+      snippet
+    });
+    toastNew({langPackKey: added ? 'Exterayond.Bookmarks.Added' : 'Exterayond.Bookmarks.Removed'});
   };
 
   private onSelectClick = () => {

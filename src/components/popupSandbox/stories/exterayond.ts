@@ -141,6 +141,20 @@ defineStories('exterayond', [
     }
   },
   {
+    id: 'exterayondMessageExport',
+    title: 'Export messages as image',
+    open: async() => {
+      const {default: showExterayondMessageExportPopup} = await import('@components/popups/exterayondMessageExport');
+      showExterayondMessageExportPopup({
+        sourceTitle: 'Sample Chat',
+        messages: [
+          {author: 'Alice', text: 'Did you check the latest build?', time: '14:21'},
+          {author: 'Bob', text: 'Yes, the PNG composer renders crisp 2x bubbles right in the browser.', time: '14:22', outgoing: true, replySnippet: 'Did you check the latest build?'}
+        ]
+      });
+    }
+  },
+  {
     id: 'exterayondUserCss',
     title: 'User CSS',
     open: async() => {

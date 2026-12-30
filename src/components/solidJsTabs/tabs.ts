@@ -428,6 +428,12 @@ export const AppExterayondFeedTab =
     getComponentModule: () => import('../sidebarLeft/tabs/exterayondFeedTab')
   });
 
+export const AppExterayondBookmarksTab =
+  scaffoldSolidJSTab({
+    title: 'Exterayond.Bookmarks.Title',
+    getComponentModule: () => import('../sidebarLeft/tabs/exterayondBookmarksTab')
+  });
+
 
 export const AppChatBackgroundTab =
   scaffoldSolidJSTab({

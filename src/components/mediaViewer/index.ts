@@ -19,6 +19,11 @@ import {MediaSearchContext} from '@components/appMediaPlaybackController';
 import AppMediaViewerBase, {MEDIA_VIEWER_CLASSNAME} from '@components/mediaViewer/base';
 import overlayAvatarVideoOnMover from '@components/mediaViewer/avatarVideo';
 import {ButtonMenuItemOptionsVerifiable} from '@components/buttonMenu';
+import ButtonMenu from '@components/buttonMenu';
+import createSubmenuTrigger from '@components/createSubmenuTrigger';
+import {toastNew} from '@components/toast';
+import {REVERSE_IMAGE_ENGINES, openReverseImageSearch} from '@lib/exterayondReverseImageSearch';
+import {clearVideoSubtitles, pickAndAttachSubtitles} from '@lib/exterayondSubtitles';
 import showDeleteMessagesPopup from '@components/popups/deleteMessages';
 import Scrollable from '@components/scrollable';
 import AppSharedMediaTab from '@components/sidebarRight/tabs/sharedMediaTab';
@@ -97,6 +102,9 @@ export default class AppMediaViewer extends AppMediaViewerBase<'caption', 'delet
   protected btnMenuShareAtTime: ButtonMenuItemOptionsVerifiable;
   protected btnMenuSetMainPhoto: ButtonMenuItemOptionsVerifiable;
   protected btnMenuReportPhoto: ButtonMenuItemOptionsVerifiable;
+  protected btnMenuReverseImage: ButtonMenuItemOptionsVerifiable;
+  protected btnMenuLoadSubtitles: ButtonMenuItemOptionsVerifiable;
+  protected btnMenuClearSubtitles: ButtonMenuItemOptionsVerifiable;
   private deleteAsChatPhoto = false;
   private btnMenuEditText = new I18n.IntlElement({key: 'EditThisPhoto'});
   private btnMenuCopyText = new I18n.IntlElement({key: 'MediaViewer.Context.Copy'});
@@ -248,6 +256,30 @@ export default class AppMediaViewer extends AppMediaViewerBase<'caption', 'delet
       text: 'ReportChat',
       onClick: this.onReportPhotoClick,
       verify: () => false
+    }, this.btnMenuReverseImage = createSubmenuTrigger({
+      options: {
+        icon: 'search',
+        text: 'Exterayond.ReverseImage.Title',
+        verify: this.verifyReverseImage
+      },
+      direction: 'left-start',
+      createSubmenu: () => ButtonMenu({
+        buttons: REVERSE_IMAGE_ENGINES.map((engine) => ({
+          icon: 'search',
+          regularText: engine.name,
+          onClick: () => openReverseImageSearch(engine.id, this.getPublicImageUrl())
+        }))
+      })
+    }), this.btnMenuLoadSubtitles = {
+      icon: 'text',
+      text: 'Exterayond.Subtitles.Load',
+      onClick: this.onLoadSubtitlesClick,
+      verify: () => !!this.getShownVideo()
+    }, this.btnMenuClearSubtitles = {
+      icon: 'close',
+      text: 'Exterayond.Subtitles.Clear',
+      onClick: this.onClearSubtitlesClick,
+      verify: () => !!this.getShownVideo()?.querySelector('track[data-oe-custom-subtitle]')
     }, this.btnMenuDelete = {
       icon: 'delete',
       className: 'danger',
@@ -255,7 +287,14 @@ export default class AppMediaViewer extends AppMediaViewerBase<'caption', 'delet
       onClick: this.onDeleteClick
     }];
 
-    this.setBtnMenuToggle(buttons, [this.btnMenuShareAtTime, this.btnMenuSetMainPhoto, this.btnMenuReportPhoto]);
+    this.setBtnMenuToggle(buttons, [
+      this.btnMenuShareAtTime,
+      this.btnMenuReverseImage,
+      this.btnMenuLoadSubtitles,
+      this.btnMenuClearSubtitles,
+      this.btnMenuSetMainPhoto,
+      this.btnMenuReportPhoto
+    ]);
 
     // * constructing html end
 
@@ -446,6 +485,45 @@ export default class AppMediaViewer extends AppMediaViewerBase<'caption', 'delet
       args: [toHHMMSS(this.shareAtTime)]
     });
     return true;
+  };
+
+  private verifyReverseImage = () => {
+    if(this.lastActionVisibility?.cantDownload || !this.target?.message) return false;
+    const media = getMediaFromMessageOrRich(this.target.message, this.target.index);
+    return media?._ === 'photo';
+  };
+
+  private getPublicImageUrl = (): string | undefined => {
+    const message = this.target?.message;
+    if(message?._ !== 'message') return undefined;
+    if(message.media?._ === 'messageMediaWebPage' && message.media.webpage._ === 'webPage') {
+      const url = message.media.webpage.url;
+      if(url && /^https?:\/\/.+\.(?:png|jpe?g|webp|gif)(?:\?.*)?$/i.test(url)) {
+        return url;
+      }
+    }
+    return undefined;
+  };
+
+  private onLoadSubtitlesClick = () => {
+    const video = this.getShownVideo();
+    if(!video) return;
+    void pickAndAttachSubtitles(video).then((filename) => {
+      if(filename) {
+        toastNew({langPackKey: 'Exterayond.Subtitles.Loaded', langPackArguments: [filename]});
+        this.updateMoreMenu();
+      }
+    }).catch(() => {
+      toastNew({langPackKey: 'Exterayond.Subtitles.LoadFailed'});
+    });
+  };
+
+  private onClearSubtitlesClick = () => {
+    const video = this.getShownVideo();
+    if(!video) return;
+    clearVideoSubtitles(video);
+    toastNew({langPackKey: 'Exterayond.Subtitles.Cleared'});
+    this.updateMoreMenu();
   };
 
   // * the actions only the menus have act on the slide their menu was opened on (`getMenuTarget`)

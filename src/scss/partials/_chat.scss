@@ -353,6 +353,14 @@
   line-height: 1;
   white-space: nowrap;
 
+  &.is-ghost {
+    background-color: transparent;
+    border: 1px dashed var(--border-color);
+    color: var(--secondary-text-color) !important;
+    font-weight: var(--font-weight-normal);
+    opacity: .85;
+  }
+
   &.hide {
     display: none !important;
   }
