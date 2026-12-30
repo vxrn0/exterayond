@@ -241,6 +241,10 @@ export const OE_DEFAULTS = {
    * menu's linked-chat item (the web's own "View Discussion" row).
    */
   ChatMenuItemLinkedChat: true,
+  ChatMenuItemToBeginning: false,
+  ChatMenuItemGoToMessage: false,
+  ChatMenuItemHideTitle: false,
+  ChatMenuItemDeleteOwnMessages: false,
   /**
    * Android NaConfig.MediaViewerMenuItemForward ("Forward", default true):
    * the media viewer menu's Forward item (PhotoViewer:6175). The web gates
@@ -253,6 +257,9 @@ export const OE_DEFAULTS = {
   MediaViewerMenuItemEdit: true,
   MediaViewerMenuItemDelete: true,
   MediaViewerMenuItemRotate: true,
+  MediaViewerMenuItemNoQuoteForward: false,
+  MediaViewerMenuItemScanQRCode: false,
+  MediaViewerMenuItemSetProfilePhoto: true,
   /**
    * Android NaConfig.ActionBarButtonForward ("Forward", default true): the
    * forward button of the selection action bar (ChatActivity:11327), plus
@@ -264,6 +271,18 @@ export const OE_DEFAULTS = {
   ActionBarButtonSendNow: true,
   ActionBarButtonCopy: false,
   ActionBarButtonSave: false,
+  ActionBarButtonEdit: false,
+  ActionBarButtonReply: false,
+  ActionBarButtonSelectBetween: false,
+  ShowCopyAsSticker: false,
+  ShowReplyInPrivate: false,
+  ShowRepeatAsCopy: false,
+  ShowShareMessages: true,
+  ShowAdminActions: true,
+  ShowChangePermissions: true,
+  DefaultDeleteMenuBanUsers: false,
+  DefaultDeleteMenuReportSpam: false,
+  DefaultDeleteMenuDeleteAll: false,
   /**
    * Android NaConfig's text-style menu keys (`TextBold`, `TextItalic`,
    * `TextUnderline`, `TextStrikethrough`, `TextQuote`, `TextSpoiler`,

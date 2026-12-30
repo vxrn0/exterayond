@@ -500,9 +500,12 @@ const ExterayondChats = () => {
           <ToggleRow settingKey="MediaViewerMenuItemEdit" title="Edit" />
           <ToggleRow settingKey="MediaViewerMenuItemDelete" title="Delete" />
           <ToggleRow settingKey="MediaViewerMenuItemRotate" title="MediaEditor.RotateLeft" />
+          <ToggleRow settingKey="MediaViewerMenuItemNoQuoteForward" title="Exterayond.MediaMenu.NoQuoteForward" />
+          <ToggleRow settingKey="MediaViewerMenuItemScanQRCode" title="Exterayond.MediaMenu.ScanQRCode" />
+          <ToggleRow settingKey="MediaViewerMenuItemSetProfilePhoto" title="SetAsMain" />
         </details>
       </Section>
-      {/* MENU-08 — all 5/5 selection action bar controls */}
+      {/* MENU-08 — selection action bar controls */}
       <Section name="Exterayond.ActionBarButtons">
         <details class="exterayond-options-reveal">
           <summary>{i18n('Exterayond.ActionBarButtons.Customize')}</summary>
@@ -511,7 +514,30 @@ const ExterayondChats = () => {
           <ToggleRow settingKey="ActionBarButtonSendNow" title="MessageScheduleSend" />
           <ToggleRow settingKey="ActionBarButtonCopy" title="Copy" />
           <ToggleRow settingKey="ActionBarButtonSave" title="SavedMessages" />
+          <ToggleRow settingKey="ActionBarButtonEdit" title="Edit" />
+          <ToggleRow settingKey="ActionBarButtonReply" title="Reply" />
+          <ToggleRow settingKey="ActionBarButtonSelectBetween" title="Exterayond.ActionBarButtons.SelectBetween" />
         </details>
+      </Section>
+      <Section name="Exterayond.ChatMenu.Extras">
+        <details class="exterayond-options-reveal">
+          <summary>{i18n('Exterayond.ChatMenu.Customize')}</summary>
+          <ToggleRow settingKey="ChatMenuItemToBeginning" title="Exterayond.ChatMenu.ToBeginning" />
+          <ToggleRow settingKey="ChatMenuItemGoToMessage" title="Exterayond.ChatMenu.GoToMessage" />
+          <ToggleRow settingKey="ChatMenuItemHideTitle" title="Exterayond.ChatMenu.HideTitle" />
+          <ToggleRow settingKey="ChatMenuItemDeleteOwnMessages" title="Exterayond.ChatMenu.DeleteOwnMessages" />
+          <ToggleRow settingKey="ShowCopyAsSticker" title="Exterayond.Menu.CopyAsSticker" />
+          <ToggleRow settingKey="ShowReplyInPrivate" title="Exterayond.Menu.ReplyInPrivate" />
+          <ToggleRow settingKey="ShowRepeatAsCopy" title="Exterayond.Menu.RepeatAsCopy" />
+          <ToggleRow settingKey="ShowShareMessages" title="Exterayond.Menu.ShareMessages" />
+          <ToggleRow settingKey="ShowAdminActions" title="Exterayond.Menu.AdminActions" />
+          <ToggleRow settingKey="ShowChangePermissions" title="Exterayond.Menu.ChangePermissions" />
+        </details>
+      </Section>
+      <Section name="Exterayond.DefaultDeleteMenu">
+        <ToggleRow settingKey="DefaultDeleteMenuBanUsers" title="Exterayond.DefaultDeleteMenu.BanUsers" />
+        <ToggleRow settingKey="DefaultDeleteMenuReportSpam" title="Exterayond.DefaultDeleteMenu.ReportSpam" />
+        <ToggleRow settingKey="DefaultDeleteMenuDeleteAll" title="Exterayond.DefaultDeleteMenu.DeleteAll" />
       </Section>
       {doubleTapSection}
       <Section name="Exterayond.StickerSize" caption="Exterayond.StickerSize.Info">
