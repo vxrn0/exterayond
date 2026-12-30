@@ -6,10 +6,18 @@
  * `OEPlayerLrclibAllowed` or an explicit user button click).
  */
 
+export type LyricWord = {
+  time: number;
+  endTime?: number;
+  text: string;
+};
+
 export type LyricLine = {
   /** Timestamp in milliseconds, or `-1` for plain unsynced lyrics. */
   time: number;
   text: string;
+  /** Optional word-by-word timestamps (ELRC `<mm:ss.xx>`, TTML `<span>`, or `yrc`). */
+  words?: LyricWord[];
 };
 
 export type LyricsSource = 'file' | 'online';
@@ -36,7 +44,9 @@ export type LyricsFetchResult = {
 };
 
 const TIME_RE = /\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?]/g;
-const WORD_TIME_RE = /<\d{1,3}:\d{1,2}(?:[.:]\d{1,3})?>/g;
+const WORD_TAG_RE = /<(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?>/g;
+const YRC_LINE_RE = /^\[(\d+),(\d+)](.+)$/;
+const YRC_WORD_RE = /\((\d+),(\d+),\d+\)([^(]*)/g;
 const OFFSET_RE = /^\[offset:\s*([+-]?\d+)\s*]/i;
 const META_RE = /^\[[a-zA-Z#]+:.*]$/;
 const AUDIO_EXT_RE = /\.(mp3|m4a|flac|ogg|oga|opus|wav|aac|alac|wma)$/i;
@@ -44,6 +54,7 @@ const DECORATION_RE = /\s*[([][^)\]]*(official|lyric|video|audio|visualizer|rema
 
 const LRCLIB_BASE = 'https://lrclib.net/api/';
 const LRCLIB_PROVIDER = 'LRCLIB';
+const LYRICS_OVH_BASE = 'https://api.lyrics.ovh/v1/';
 const CACHE_PREFIX = 'oe_lyrics_v1:';
 const MAX_CACHE_ENTRIES = 40;
 const MAX_DURATION_DIFF = 3;
@@ -62,12 +73,92 @@ function toMillis(min: string, sec: string, frac?: string): number {
   return ms;
 }
 
+function parseTtmlTimestamp(raw: string | null): number {
+  if(!raw) return -1;
+  const trimmed = raw.trim();
+  const hms = /^(\d+):(\d{1,2}):(\d{1,2})(?:[.,](\d{1,3}))?$/.exec(trimmed);
+  if(hms) {
+    return Number.parseInt(hms[1], 10) * 3_600_000 + toMillis(hms[2], hms[3], hms[4]);
+  }
+  const msMatch = /^(\d{1,3}):(\d{1,2})(?:[.,](\d{1,3}))?$/.exec(trimmed);
+  if(msMatch) {
+    return toMillis(msMatch[1], msMatch[2], msMatch[3]);
+  }
+  const secMatch = /^(\d+(?:\.\d+)?)s$/i.exec(trimmed);
+  if(secMatch) return Math.round(Number.parseFloat(secMatch[1]) * 1000);
+  return -1;
+}
+
+function parseTtmlLyrics(xml: string, source: LyricsSource, provider?: string): LyricsData | undefined {
+  if(typeof DOMParser === 'undefined') return undefined;
+  try {
+    const doc = new DOMParser().parseFromString(xml, 'application/xml');
+    if(doc.querySelector('parsererror')) return undefined;
+    const paragraphs = Array.from(doc.getElementsByTagName('p'));
+    const lines: LyricLine[] = [];
+    for(const p of paragraphs) {
+      const startMs = parseTtmlTimestamp(p.getAttribute('begin'));
+      if(startMs < 0) continue;
+      const spans = Array.from(p.getElementsByTagName('span'));
+      const words: LyricWord[] = [];
+      for(const span of spans) {
+        const wStart = parseTtmlTimestamp(span.getAttribute('begin'));
+        const wEnd = parseTtmlTimestamp(span.getAttribute('end'));
+        const wText = span.textContent || '';
+        if(wStart >= 0 && wText.trim()) {
+          words.push({time: wStart, endTime: wEnd >= 0 ? wEnd : undefined, text: wText});
+        }
+      }
+      const text = (p.textContent || '').replace(/\s+/g, ' ').trim();
+      if(!text) continue;
+      lines.push(words.length ? {time: startMs, text, words} : {time: startMs, text});
+    }
+    if(!lines.length) return undefined;
+    lines.sort((a, b) => a.time - b.time);
+    return {lines, synced: true, instrumental: false, source, provider};
+  } catch{
+    return undefined;
+  }
+}
+
+function parseEnhancedWords(rawContent: string, offset: number): {text: string; words?: LyricWord[]} {
+  WORD_TAG_RE.lastIndex = 0;
+  const words: LyricWord[] = [];
+  let lastEnd = 0;
+  let pendingTime: number | null = null;
+  let match: RegExpExecArray | null;
+  let plain = '';
+
+  while((match = WORD_TAG_RE.exec(rawContent))) {
+    const seg = rawContent.slice(lastEnd, match.index);
+    plain += seg;
+    if(pendingTime !== null && seg) {
+      words.push({time: Math.max(0, pendingTime - offset), text: seg});
+    }
+    pendingTime = toMillis(match[1], match[2], match[3]);
+    lastEnd = match.index + match[0].length;
+  }
+  const tail = rawContent.slice(lastEnd);
+  plain += tail;
+  if(pendingTime !== null && tail) {
+    words.push({time: Math.max(0, pendingTime - offset), text: tail});
+  }
+  const text = plain.trim();
+  return words.length ? {text, words} : {text};
+}
+
 /**
- * Parses `.lrc` (synced with `[mm:ss.xx]`, multi-timestamps, `[offset:+/-ms]`,
- * stripped `<mm:ss.xx>` word tags) or falls back to plain multi-line lyrics.
+ * Parses `.lrc` (including enhanced `<mm:ss.xx>` word-by-word tags), `yrc`
+ * karaoke lines, TTML XML (`<p begin="..." end="...">`), or plain lyrics.
  */
 export function parseLyrics(text: string | undefined | null, source: LyricsSource = 'file', provider?: string): LyricsData | undefined {
   if(!text) return undefined;
+  const trimmedStart = text.trimStart();
+  if(trimmedStart.startsWith('<?xml') || trimmedStart.startsWith('<tt')) {
+    const ttml = parseTtmlLyrics(text, source, provider);
+    if(ttml) return ttml;
+  }
+
   const normalized = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
   const raw = normalized.split('\n');
   let offset = 0;
@@ -82,6 +173,29 @@ export function parseLyrics(text: string | undefined | null, source: LyricsSourc
       continue;
     }
 
+    const yrcMatch = YRC_LINE_RE.exec(line);
+    if(yrcMatch) {
+      const startMs = Number.parseInt(yrcMatch[1], 10);
+      const body = yrcMatch[3];
+      const words: LyricWord[] = [];
+      let plain = '';
+      YRC_WORD_RE.lastIndex = 0;
+      let wm: RegExpExecArray | null;
+      while((wm = YRC_WORD_RE.exec(body))) {
+        const wStart = Number.parseInt(wm[1], 10);
+        const wDur = Number.parseInt(wm[2], 10);
+        const wText = wm[3] || '';
+        plain += wText;
+        if(wText) {
+          words.push({time: Math.max(0, wStart - offset), endTime: Math.max(0, wStart + wDur - offset), text: wText});
+        }
+      }
+      if(plain.trim()) {
+        timed.push({time: Math.max(0, startMs - offset), text: plain.trim(), words: words.length ? words : undefined});
+        continue;
+      }
+    }
+
     TIME_RE.lastIndex = 0;
     const times: number[] = [];
     let end = 0;
@@ -92,9 +206,9 @@ export function parseLyrics(text: string | undefined | null, source: LyricsSourc
     }
 
     if(!times.length) continue;
-    const content = line.slice(end).replace(WORD_TIME_RE, '').trim();
+    const {text: content, words} = parseEnhancedWords(line.slice(end), offset);
     for(const t of times) {
-      timed.push({time: Math.max(0, t - offset), text: content});
+      timed.push(words ? {time: Math.max(0, t - offset), text: content, words} : {time: Math.max(0, t - offset), text: content});
     }
   }
 
@@ -319,6 +433,20 @@ export async function fetchOnlineLyrics(query: LyricsQuery, signal?: AbortSignal
     if(best) {
       rememberLyrics(query.key, best, true);
       return {lyrics: best, status: 'ok'};
+    }
+
+    if(query.artist) {
+      const ovh = await fetchJson(
+        `${LYRICS_OVH_BASE}${encodeURIComponent(query.artist)}/${encodeURIComponent(query.title)}`,
+        signal
+      );
+      if(ovh.ok && typeof ovh.data?.lyrics === 'string') {
+        const parsed = parseLyrics(ovh.data.lyrics, 'online', 'lyrics.ovh');
+        if(parsed) {
+          rememberLyrics(query.key, parsed, true);
+          return {lyrics: parsed, status: 'ok'};
+        }
+      }
     }
 
     missingKeys.add(query.key);

@@ -262,6 +262,24 @@ class MathParser {
 
   private parseNumber(): ExprNodeResult | null {
     const start = this.pos;
+
+    // Radix literals: 0xFF, 0b1010, 0o77
+    if(this.src[this.pos] === '0' && this.pos + 1 < this.src.length) {
+      const prefix = this.src[this.pos + 1].toLowerCase();
+      if(prefix === 'x' || prefix === 'b' || prefix === 'o') {
+        const digitRe = prefix === 'x' ? /[0-9a-fA-F]/ : prefix === 'b' ? /[01]/ : /[0-7]/;
+        let idx = this.pos + 2;
+        while(idx < this.src.length && digitRe.test(this.src[idx])) idx++;
+        if(idx > this.pos + 2) {
+          const radix = prefix === 'x' ? 16 : prefix === 'b' ? 2 : 8;
+          const num = Number.parseInt(this.src.slice(this.pos + 2, idx), radix);
+          if(!Number.isFinite(num)) return null;
+          this.pos = idx;
+          return {value: num, hasOperation: true, isPercent: false};
+        }
+      }
+    }
+
     let hasDigit = false;
     let hasDecimal = false;
 
@@ -327,7 +345,10 @@ class MathParser {
         this.fnArgDepth--;
       }
       if(args.length < fn.min || args.length > fn.max) return null;
-      return {value: fn.apply(args), hasOperation: true, isPercent: false};
+      const adjustedArgs = this.angleUnit === 'deg' && (name === 'sin' || name === 'cos' || name === 'tan') ?
+        [args[0] * (Math.PI / 180)] :
+        args;
+      return {value: fn.apply(adjustedArgs), hasOperation: true, isPercent: false};
     }
 
     if(name in CONSTANTS) {
@@ -336,17 +357,25 @@ class MathParser {
 
     return null;
   }
+
+  public angleUnit: 'rad' | 'deg' = 'rad';
 }
 
 /**
  * Evaluates a single arithmetic expression without `eval()`. Returns `null` on
  * syntax errors, non-finite results, or inputs exceeding `MAX_EXPRESSION_LENGTH`.
  */
-export function evaluateMathExpression(input: string, digitGrouping = false): MathEvalResult | null {
+export function evaluateMathExpression(
+  input: string,
+  digitGrouping = false,
+  angleUnit: 'rad' | 'deg' = 'rad'
+): MathEvalResult | null {
   const trimmed = input.trim();
   if(!trimmed || trimmed.length > MAX_EXPRESSION_LENGTH) return null;
 
-  const parsed = new MathParser(trimmed).parse();
+  const parser = new MathParser(trimmed);
+  parser.angleUnit = angleUnit;
+  const parsed = parser.parse();
   if(!parsed) return null;
 
   const formatted = formatMathResult(parsed.value, digitGrouping);
@@ -359,15 +388,26 @@ export function evaluateMathExpression(input: string, digitGrouping = false): Ma
   };
 }
 
-const CURRENCY_EXPR_RE = /(\d+(?:[.,]\d+)?)\s*([a-zA-Z]{3,4})\s+(?:to|in|->|→)\s+([a-zA-Z]{3,4})$/i;
+const CURRENCY_SYMBOL_MAP: Record<string, string> = {
+  '$': 'USD',
+  '€': 'EUR',
+  '₽': 'RUB',
+  '£': 'GBP',
+  '¥': 'JPY',
+  '₴': 'UAH',
+  '₸': 'KZT'
+};
+
+const CURRENCY_EXPR_RE = /(?:([$€₽£¥₴₸])\s*)?(\d+(?:[.,]\d+)?)\s*([$€₽£¥₴₸]|[a-zA-Z]{3,4})?\s+(?:to|in|->|→)\s+([$€₽£¥₴₸]|[a-zA-Z]{3,4})$/i;
+const XTR_USD_RATE = 0.015; // Approximate reference value per Telegram Star (in USD)
 
 function formatCurrencyAmount(value: number, code: string): string {
   const upper = code.toUpperCase();
   if(upper === 'BTC' || upper === 'ETH') {
     return value >= 1 ? value.toFixed(4) : value.toPrecision(4);
   }
-  if(Math.abs(value) >= 100) {
-    return value.toFixed(2);
+  if(upper === 'XTR') {
+    return Math.round(value).toString();
   }
   if(Math.abs(value) >= 1) {
     return value.toFixed(2);
@@ -375,9 +415,30 @@ function formatCurrencyAmount(value: number, code: string): string {
   return value.toPrecision(4);
 }
 
+const normalizeCurrencyToken = (raw: string | undefined): string => {
+  if(!raw) return '';
+  return CURRENCY_SYMBOL_MAP[raw] ?? raw.toUpperCase();
+};
+
+const convertWithXtr = (amount: number, fromCode: string, toCode: string): {value: number; isLive: boolean} | null => {
+  if(fromCode === 'XTR') {
+    const usdAmount = amount * XTR_USD_RATE;
+    if(toCode === 'USD') return {value: usdAmount, isLive: false};
+    const converted = convertCurrency(usdAmount, 'USD', toCode);
+    return converted ? {value: converted.value, isLive: false} : null;
+  }
+  if(toCode === 'XTR') {
+    const usd = fromCode === 'USD' ? {value: amount, isLive: false} : convertCurrency(amount, fromCode, 'USD');
+    if(!usd) return null;
+    return {value: usd.value / XTR_USD_RATE, isLive: false};
+  }
+  return convertCurrency(amount, fromCode, toCode);
+};
+
 /**
  * Inspects composer text up to `caret` and returns an inline currency conversion
- * suggestion when the text right before `=` matches `<amount> <FROM> to|in|-> <TO>=`.
+ * suggestion when the text right before `=` matches `<amount> <FROM> to|in|-> <TO>=`
+ * (including symbols `$`, `€`, `₽`, `£`, `¥`, `₴`, `₸` and `XTR` Stars).
  */
 export function getInlineCurrencySuggestion(text: string, caret: number = text.length): InlineMathSuggestion | null {
   const clampedCaret = Math.max(0, Math.min(caret, text.length));
@@ -394,12 +455,12 @@ export function getInlineCurrencySuggestion(text: string, caret: number = text.l
   const match = line.match(CURRENCY_EXPR_RE);
   if(!match) return null;
 
-  const amount = Number(match[1].replace(',', '.'));
-  const fromCode = match[2].toUpperCase();
-  const toCode = match[3].toUpperCase();
-  if(!Number.isFinite(amount) || fromCode === toCode) return null;
+  const amount = Number(match[2].replace(',', '.'));
+  const fromCode = normalizeCurrencyToken(match[3] || match[1]);
+  const toCode = normalizeCurrencyToken(match[4]);
+  if(!fromCode || !toCode || !Number.isFinite(amount) || fromCode === toCode) return null;
 
-  const converted = convertCurrency(amount, fromCode, toCode);
+  const converted = convertWithXtr(amount, fromCode, toCode);
   if(!converted) return null;
 
   const formatted = `${converted.isLive ? '' : '~'}${formatCurrencyAmount(converted.value, toCode)} ${toCode}`;
@@ -544,7 +605,37 @@ const TIME_ZONE_ALIASES: Record<string, string> = {
   shanghai: 'Asia/Shanghai',
   tokyo: 'Asia/Tokyo',
   seoul: 'Asia/Seoul',
-  sydney: 'Australia/Sydney'
+  sydney: 'Australia/Sydney',
+  'san francisco': 'America/Los_Angeles',
+  sf: 'America/Los_Angeles',
+  seattle: 'America/Los_Angeles',
+  miami: 'America/New_York',
+  boston: 'America/New_York',
+  vancouver: 'America/Vancouver',
+  'mexico city': 'America/Mexico_City',
+  'sao paulo': 'America/Sao_Paulo',
+  'buenos aires': 'America/Argentina/Buenos_Aires',
+  amsterdam: 'Europe/Amsterdam',
+  zurich: 'Europe/Zurich',
+  vienna: 'Europe/Vienna',
+  prague: 'Europe/Prague',
+  stockholm: 'Europe/Stockholm',
+  oslo: 'Europe/Oslo',
+  helsinki: 'Europe/Helsinki',
+  lisbon: 'Europe/Lisbon',
+  athens: 'Europe/Athens',
+  cairo: 'Africa/Cairo',
+  lagos: 'Africa/Lagos',
+  johannesburg: 'Africa/Johannesburg',
+  riyadh: 'Asia/Riyadh',
+  tehran: 'Asia/Tehran',
+  karachi: 'Asia/Karachi',
+  jakarta: 'Asia/Jakarta',
+  manila: 'Asia/Manila',
+  'hong kong': 'Asia/Hong_Kong',
+  taipei: 'Asia/Taipei',
+  melbourne: 'Australia/Melbourne',
+  auckland: 'Pacific/Auckland'
 };
 
 const formatTimeInZone = (date: Date, timeZone: string): string | null => {
