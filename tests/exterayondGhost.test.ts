@@ -583,7 +583,7 @@ describe('the manager gates (source contracts)', () => {
 
   it('the hook reads the worker flags live and carries both consumers (packet 084)', () => {
     expect(messagesSource).toContain('const flags = getExterayondGhostFlags();');
-    expect(messagesSource).toContain('if(ghostReadAfterSendApplies(method, flags)) {');
+    expect(messagesSource).toContain('if(ghostReadAfterSendApplies(method, flags) && !isGhostScheduledGuardActive(peerId)) {');
     expect(messagesSource).toContain('if(ghostOfflineAfterSendApplies(method, flags)) {');
     expect(messagesSource).toContain('GHOST_OFFLINE_AFTER_SEND_DELAY);');
     expect(messagesSource).toContain('this.appUsersManager.updateMyOnlineStatus(true)');
@@ -651,7 +651,7 @@ describe('the manager gates (source contracts)', () => {
     expect(helper).not.toBe('');
     expect(helper).toContain('if(options.scheduleDate || excluded)');
     expect(helper).toContain('ghostScheduledSendApplies(getExterayondGhostFlags(), !!options.stars)');
-    expect(helper).toContain('peerId === this.appPeersManager.peerId || this.appPeersManager.isBot(peerId)');
+    expect(helper).toContain('markGhostScheduledGuard(peerId);');
     expect(helper).toContain('getServerTime() + GHOST_SCHEDULED_SEND_DELAY_SECONDS');
   });
 
