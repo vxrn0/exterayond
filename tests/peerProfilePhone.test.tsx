@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => ({
 vi.hoisted(() => {
   Object.defineProperty(HTMLCanvasElement.prototype, 'toDataURL', {configurable: true, value: () => 'data:image/webp;base64,'});
   Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {configurable: true, value: (): null => null});
+  vi.stubGlobal('fetch', vi.fn(async() => new Response('', {status: 404})));
 });
 
 vi.mock('@lib/rootScope', () => ({default: {
@@ -30,7 +31,7 @@ vi.mock('@lib/rootScope', () => ({default: {
 }}));
 vi.mock('@stores/peers', () => ({usePeer: () => mocks.peer, useChat: vi.fn()}));
 vi.mock('@stores/fullPeers', () => ({useFullPeer: () => () => ({})}));
-vi.mock('@stores/appState', () => ({appState: {}, useAppConfig: () => ({fragment_prefixes: ['888']})}));
+vi.mock('@stores/appState', () => ({appState: {}, useAppState: () => [{}], useAppConfig: () => ({fragment_prefixes: ['888']})}));
 vi.mock('@lib/solidjs/hotReloadGuard', () => ({
   useHotReloadGuard: () => ({
     i18n: (key: string, args: any[] = []) => [key, ...args].join(' '),
