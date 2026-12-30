@@ -80,6 +80,73 @@ defineStories('exterayond', [
         showExterayondMessageDetailsPopup({peerId, message});
       }
     }
+  },
+  {
+    id: 'exterayondAiAssistant',
+    title: 'AI assistant',
+    open: async() => {
+      const {default: showExterayondAiAssistantPopup} = await import('@components/popups/exterayondAiAssistant');
+      showExterayondAiAssistantPopup({
+        initialMode: 'rewrite',
+        initialText: 'Can we move tomorrow morning meeting to 11am?'
+      });
+    }
+  },
+  {
+    id: 'exterayondAiSettings',
+    title: 'AI settings',
+    open: async() => {
+      const {default: showExterayondAiSettingsPopup} = await import('@components/popups/exterayondAiSettings');
+      showExterayondAiSettingsPopup();
+    }
+  },
+  {
+    id: 'exterayondCallDiagnostics',
+    title: 'Call diagnostics',
+    open: async() => {
+      const {default: showExterayondCallDiagnosticsPopup} = await import('@components/popups/exterayondCallDiagnostics');
+      showExterayondCallDiagnosticsPopup();
+    }
+  },
+  {
+    id: 'exterayondCommandPalette',
+    title: 'Command palette',
+    open: async() => {
+      const {default: showExterayondCommandPalette} = await import('@components/popups/exterayondCommandPalette');
+      showExterayondCommandPalette();
+    }
+  },
+  {
+    id: 'exterayondEmojiPacks',
+    title: 'Emoji packs',
+    open: async() => {
+      const {default: showExterayondEmojiPacksPopup} = await import('@components/popups/exterayondEmojiPacks');
+      showExterayondEmojiPacksPopup();
+    }
+  },
+  {
+    id: 'exterayondExport',
+    title: 'Export chat',
+    open: async(ctx) => {
+      const {default: showExterayondExportPopup} = await import('@components/popups/exterayondExport');
+      showExterayondExportPopup({peerId: ctx.peer('private')});
+    }
+  },
+  {
+    id: 'exterayondPushDiagnostics',
+    title: 'Push diagnostics',
+    open: async() => {
+      const {default: showExterayondPushDiagnosticsPopup} = await import('@components/popups/exterayondPushDiagnostics');
+      showExterayondPushDiagnosticsPopup();
+    }
+  },
+  {
+    id: 'exterayondUserCss',
+    title: 'User CSS',
+    open: async() => {
+      const {default: showExterayondUserCssPopup} = await import('@components/popups/exterayondUserCss');
+      showExterayondUserCssPopup();
+    }
   }
 ]);
 
