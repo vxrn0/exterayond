@@ -8231,6 +8231,13 @@ const lang = {
   'Exterayond.General.NameOrder.FirstLast': 'First Last',
   'Exterayond.General.NameOrder.LastFirst': 'Last First',
   'Exterayond.General.RememberAllBackMessages': 'Remember All Back Messages',
+  'Exterayond.Plugins.SortMode': 'Sort Plugins By',
+  'Exterayond.Plugins.Sort.Name': 'Name',
+  'Exterayond.Plugins.Sort.Enabled': 'Enabled First',
+  'Exterayond.Plugins.Sort.Recent': 'Recently Installed',
+  'Exterayond.Plugins.NewBadge': 'New',
+  'Exterayond.Plugins.DepsTitle': 'Plugin Dependencies Declared',
+  'Exterayond.Plugins.DepsDesc': '%s declares external dependencies (%s). Packages cannot be installed automatically in the browser.',
   'Apply': 'Apply'
 };
 

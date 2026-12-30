@@ -3,6 +3,8 @@ import RadioFieldTsx from '@components/radioFieldTsx';
 import Row from '@components/rowTsx';
 import Section from '@components/section';
 import CheckboxFieldTsx from '@components/checkboxFieldTsx';
+import ExterayondSelectRow from '@components/exterayondSelectRow';
+import {useExterayondSettings} from '@stores/exterayondSettings';
 import {I18n, i18n, LangPackKey} from '@lib/langPack';
 import findUpClassName from '@helpers/dom/findUpClassName';
 import {ROW_CHECKBOX_FIELD_TOGGLE_CLASS} from '@components/rowFieldClasses';
@@ -398,7 +400,9 @@ const PluginRow = (props: {
     <>
       <Row clickable={(e) => {
         if(findUpClassName(e.target as HTMLElement, ROW_CHECKBOX_FIELD_TOGGLE_CLASS)) return;
+        pluginsManager.clearNewBadge(record().id);
         props.onToggleExpand();
+        props.onChanged();
       }}>
         <Row.CheckboxFieldToggle>
           <CheckboxFieldTsx
@@ -414,6 +418,9 @@ const PluginRow = (props: {
         </Row.CheckboxFieldToggle>
         <Row.Title titleRight={`${record().version}${record().beta ? ' β' : ''}`} titleRightSecondary>
           {record().name}
+          <Show when={record().isNew}>
+            <span class={styles.newBadge}>{i18n('Exterayond.Plugins.NewBadge')}</span>
+          </Show>
         </Row.Title>
         <Row.Subtitle>{
           record().engine === ENGINE_PYTHON ?
@@ -463,6 +470,7 @@ const PluginRow = (props: {
 };
 
 const ExterayondPlugins = () => {
+  const [exterayondSettings, setExterayondSetting] = useExterayondSettings();
   const [recordsVersion, bumpRecordsVersion] = createSignal(0);
   const [safeMode, setSafeMode] = createSignal(pluginsManager.isSafeMode());
   const [expandedIds, setExpandedIds] = createSignal<Record<string, boolean>>({});
@@ -470,7 +478,16 @@ const ExterayondPlugins = () => {
 
   const allRecords = createMemo(() => {
     recordsVersion();
-    return pluginsManager.getRecords();
+    const list = pluginsManager.getRecords().slice();
+    const sortMode = exterayondSettings.OEPluginsSortMode;
+    if(sortMode === 1) {
+      list.sort((a, b) => Number(pluginsManager.isEnabled(b.id)) - Number(pluginsManager.isEnabled(a.id)) || a.name.localeCompare(b.name));
+    } else if(sortMode === 2) {
+      list.sort((a, b) => (b.installedAt ?? 0) - (a.installedAt ?? 0) || a.name.localeCompare(b.name));
+    } else {
+      list.sort((a, b) => a.name.localeCompare(b.name));
+    }
+    return list;
   });
 
   const filteredRecords = createMemo(() => {
@@ -515,8 +532,19 @@ const ExterayondPlugins = () => {
             return;
           }
 
-          toastNew({langPackKey: 'Exterayond.Plugins.Installed', langPackArguments: [result.record!.name]});
-          reloadPlugin(result.record!);
+          const installed = result.record!;
+          toastNew({langPackKey: 'Exterayond.Plugins.Installed', langPackArguments: [installed.name]});
+          if(installed.requirements?.length) {
+            const managers = bindManagersToSession(rootScope.managers);
+            const list = installed.requirements.join(', ');
+            void confirmationPopup({
+              managers,
+              titleLangKey: 'Exterayond.Plugins.DepsTitle',
+              description: I18n.format('Exterayond.Plugins.DepsDesc', true, [installed.name, list]),
+              button: {langKey: 'OK', isCancel: true}
+            }).catch(noop);
+          }
+          reloadPlugin(installed);
           bumpRecordsVersion();
         };
         reader.readAsArrayBuffer(file);
@@ -535,6 +563,18 @@ const ExterayondPlugins = () => {
         </Row>
       </Section>
       <Show when={allRecords().length > 0}>
+        <Section>
+          <ExterayondSelectRow
+            title="Exterayond.Plugins.SortMode"
+            value={exterayondSettings.OEPluginsSortMode}
+            options={[
+              {value: 0, label: 'Exterayond.Plugins.Sort.Name'},
+              {value: 1, label: 'Exterayond.Plugins.Sort.Enabled'},
+              {value: 2, label: 'Exterayond.Plugins.Sort.Recent'}
+            ]}
+            onChange={(value) => setExterayondSetting('OEPluginsSortMode', value)}
+          />
+        </Section>
         <div class={styles.searchWrap}>
           <input
             type="search"

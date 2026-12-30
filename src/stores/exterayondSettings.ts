@@ -828,7 +828,9 @@ export const OE_DEFAULTS = {
    */
   OEGeneralBotPrivacyEnabled: false,
   OEGeneralBotPrivacyAlwaysAsk: true,
-  OEGeneralBotPrivacyUserId: ''
+  OEGeneralBotPrivacyUserId: '',
+  /** Plugin list sort mode: 0 Name, 1 Enabled, 2 Recent. */
+  OEPluginsSortMode: 0
 } as const;
 
 export type ExterayondSettingsKey = keyof typeof OE_DEFAULTS;
@@ -915,7 +917,9 @@ const NUMERIC_RANGES: {[K in NumericKey]: readonly [min: number, max: number]} =
   /** Pill stack weather unit (`PILLS-05`): 0 Celsius, 1 Fahrenheit. */
   OEPillWeatherUnit: [0, 1],
   /** Map preview provider (`MAP-02`): 0 Telegram, 1 Yandex, 2 Off. */
-  OEMapPreviewProvider: [0, 2]
+  OEMapPreviewProvider: [0, 2],
+  /** Plugin list sort mode: 0 Name, 1 Enabled, 2 Recent. */
+  OEPluginsSortMode: [0, 2]
 };
 
 /** A value of the wrong type or out of range falls back like an untrusted import. */

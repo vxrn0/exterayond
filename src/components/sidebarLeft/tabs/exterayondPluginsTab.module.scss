@@ -138,3 +138,15 @@
   font-size: 0.75rem;
   color: var(--secondary-text-color);
 }
+
+.newBadge {
+  display: inline-block;
+  margin-inline-start: 0.4rem;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 0.6875rem;
+  font-weight: var(--font-weight-bold);
+  color: #fff;
+  background: var(--primary-color);
+  vertical-align: middle;
+}
