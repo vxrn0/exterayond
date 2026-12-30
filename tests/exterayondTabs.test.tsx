@@ -301,7 +301,8 @@ describe('the exteraless Appearance tab', () => {
       {name: 'Exterayond.Player.Cover.Radius', value: 28, min: 0, max: 48},
       {name: 'Exterayond.AvatarCorners', value: OE_DEFAULTS.OEAppearanceAvatarCorners, min: 0, max: 28},
       {name: 'Exterayond.BubbleRadius', value: OE_DEFAULTS.bubbleRadius, min: 0, max: 17},
-      {name: 'Exterayond.SectionRadius', value: OE_DEFAULTS.OEAppearanceSectionRadius, min: 0, max: 28}
+      {name: 'Exterayond.SectionRadius', value: OE_DEFAULTS.OEAppearanceSectionRadius, min: 0, max: 28},
+      {name: 'Exterayond.Desktop.ChatColumnWidth', value: OE_DEFAULTS.OEDesktopChatColumnWidth, min: 600, max: 1600}
     ]);
   });
 
@@ -316,6 +317,7 @@ describe('the exteraless Appearance tab', () => {
       title: selectRowTitle(row),
       value: selectRowValue(row)
     }))).toEqual([
+      {title: 'Exterayond.ColorEngine', value: 'Exterayond.ColorEngine.Stock'},
       {title: 'Exterayond.Player.Cover.Style', value: 'Exterayond.Player.Cover.Card'},
       {title: 'Exterayond.Player.Colors', value: 'Exterayond.Player.Colors.Cover'},
       {title: 'Exterayond.Player.Background', value: 'Exterayond.Player.Background.Solid'},
@@ -330,7 +332,10 @@ describe('the exteraless Appearance tab', () => {
       {title: 'Exterayond.Player.Mini.Colors', value: 'Exterayond.Player.Colors.Theme'},
       {title: 'Exterayond.TabTitleStyle', value: 'Exterayond.TabTitleStyle.TextOnly'},
       {title: 'Exterayond.TabCounter', value: 'Exterayond.TabCounter.Unmuted'},
-      {title: 'Exterayond.GlassOutline', value: 'Exterayond.GlassOutline.Glare'}
+      {title: 'Exterayond.DividerStyle', value: 'Exterayond.DividerStyle.Stock'},
+      {title: 'Exterayond.GlassOutline', value: 'Exterayond.GlassOutline.Glare'},
+      {title: 'Exterayond.Seasonal.Effect', value: 'Exterayond.Seasonal.Effect.Off'},
+      {title: 'Exterayond.Seasonal.Scope', value: 'Exterayond.Seasonal.Scope.Header'}
     ]);
 
     const glassOutlineRow = selectRows.find((row) => selectRowTitle(row) === 'Exterayond.GlassOutline')!;
@@ -459,14 +464,35 @@ describe('the exteraless Appearance tab', () => {
     setExterayondSetting('OEAppearanceSingleCornerRadius', OE_DEFAULTS.OEAppearanceSingleCornerRadius);
   });
 
-  it('the theme palette is a single toggle that flips the store', () => {
+  it('the color engine selector switches between Stock, Material Dark, and Monet', async() => {
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
+      callback(0);
+      return 1;
+    });
     expect(useExterayondSettings()[0].OEAppearanceThemePalette).toBe(false);
+    expect(useExterayondSettings()[0].OEAppearancePaletteMode).toBe(0);
 
-    const row = [...document.querySelectorAll<HTMLElement>('.row')].find((row) => row.textContent.includes('Exterayond.ThemePalette'));
-    row.querySelector<HTMLInputElement>('input').click();
+    const row = [...document.querySelectorAll<HTMLElement>('.exterayond-select-row')]
+    .find((el) => selectRowTitle(el) === 'Exterayond.ColorEngine');
+    expect(row).toBeTruthy();
+    row.click();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    const menu = document.querySelector<HTMLElement>('.btn-menu-select.active');
+    expect(menu).toBeTruthy();
+    const options = [...menu.querySelectorAll<HTMLElement>('.btn-menu-item')];
+    expect(options.map((item) => item.querySelector('.btn-menu-item-text')?.textContent)).toEqual([
+      'Exterayond.ColorEngine.Stock',
+      'Exterayond.ColorEngine.MaterialDark',
+      'Exterayond.ColorEngine.Monet'
+    ]);
+    dispatchMenuClick(options[1]);
     expect(useExterayondSettings()[0].OEAppearanceThemePalette).toBe(true);
+    expect(useExterayondSettings()[0].OEAppearancePaletteMode).toBe(0);
 
     setExterayondSetting('OEAppearanceThemePalette', OE_DEFAULTS.OEAppearanceThemePalette);
+    setExterayondSetting('OEAppearancePaletteMode', OE_DEFAULTS.OEAppearancePaletteMode);
   });
 
   it('the custom themes toggle flips OEAppearanceCustomThemes (LOOK-10)', () => {
@@ -566,7 +592,16 @@ describe('the exteraless Chats tab', () => {
       'Exterayond.ReplyColors',
       'Exterayond.ReplyEmoji',
       'Exterayond.ReplyBackground',
+      'Exterayond.InlineResults',
       'Exterayond.InlineMath',
+      'Exterayond.InlineCurrency',
+      'Exterayond.InlineUnits',
+      'Exterayond.InlineTimeZones',
+      'Exterayond.InlineDigitGrouping',
+      'Exterayond.PremiumEmojiFallback',
+      'Exterayond.ClickToggleRecordMode',
+      'Exterayond.VoiceNoiseSuppression',
+      'Exterayond.VoiceGainBoost',
       'Exterayond.DisableGreetingSticker',
       'Exterayond.DisableTrending',
       'Exterayond.HideGroupSticker',
@@ -594,6 +629,9 @@ describe('the exteraless Chats tab', () => {
       'Exterayond.StripTrackingOnOpen',
       'Exterayond.StripTrackingOnPaste',
       'Exterayond.WideChannelPosts',
+      'Exterayond.Feed.ShowTab',
+      'Exterayond.Feed.ShowUnreadCounter',
+      'Exterayond.Feed.WidePosts',
       'BoostGroup',
       'ViewDiscussion',
       'Exterayond.MenuRepeat',
@@ -613,15 +651,30 @@ describe('the exteraless Chats tab', () => {
       'KeyboardShortcuts.Action.Spoiler',
       'KeyboardShortcuts.Action.Link',
       'AddDate',
+      'KeyboardShortcuts.Action.Monospace',
+      'Chat.Input.Editor.Format.Highlight',
+      'Chat.Input.Editor.Format.Subscript',
+      'Chat.Input.Editor.Format.Superscript',
+      'Chat.Input.Editor.Toolbar.AI',
       'Exterayond.MediaViewerMenu.Forward',
+      'MediaViewer.Context.Download',
+      'Copy',
+      'Edit',
+      'Delete',
+      'MediaEditor.RotateLeft',
       'Exterayond.ActionBarButtons.Forward',
+      'Delete',
+      'MessageScheduleSend',
+      'Copy',
+      'SavedMessages',
       'Exterayond.ShowSmallGIF',
       'Exterayond.PauseVideo',
       'Exterayond.PauseVoice',
       'Exterayond.PauseRound',
       'Exterayond.HideReactions.Channels',
       'Exterayond.HideReactions.Groups',
-      'Exterayond.HideReactions.Private'
+      'Exterayond.HideReactions.Private',
+      'Exterayond.SplitView.Enable'
     ]);
 
     const messageMenuTitles = [...document.querySelectorAll<HTMLElement>('.section[data-name="Exterayond.MessageMenu"] .row-title')]
@@ -838,7 +891,9 @@ describe('the Translation and General select rows (packet 085, TRANS-05)', () =>
       value: selectRowValue(row)
     }))).toEqual([
       {title: 'Exterayond.IdDcType', value: 'Exterayond.IdDcType.TelegramApi'},
-      {title: 'Exterayond.MapProvider', value: 'Exterayond.MapProvider.Google'}
+      {title: 'Exterayond.MapProvider', value: 'Exterayond.MapProvider.Google'},
+      {title: 'Exterayond.MapPreviewProvider', value: 'Exterayond.MapPreviewProvider.Telegram'},
+      {title: 'Exterayond.BossLock.IdleTimeout', value: 'Exterayond.BossLock.Idle.Off'}
     ]);
   });
 
