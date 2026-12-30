@@ -10,6 +10,7 @@ import ChatBubbles, {FullMid, splitFullMid} from '@components/chat/bubbles';
 import ChatContextMenu from '@components/chat/contextMenu';
 import ChatInput, {CHAT_INPUT_BASE_HEIGHT} from '@components/chat/input';
 import ChatSelection from '@components/chat/selection';
+import {createForumSidebar, type ForumSidebarController} from '@components/chat/exterayondForumSidebar';
 import ChatTopbar from '@components/chat/topbar';
 import {NULL_PEER_ID, REPLIES_PEER_ID, SEND_PAID_WITH_STARS_DELAY, VERIFICATION_CODES_BOT_ID} from '@appManagers/constants';
 import getAutoDeleteUnavailablePeerIds from '@appManagers/utils/peers/getAutoDeleteUnavailablePeerIds';
@@ -256,6 +257,7 @@ export default class Chat extends EventListenerBase<{
   public fullPeer: Accessor<PeerFull>;
 
   public staticMessages: MyMessage[] = [];
+  private forumSidebar?: ForumSidebarController;
 
   // public requestHistoryOptionsPart: RequestHistoryOptions;
 
@@ -914,6 +916,14 @@ export default class Chat extends EventListenerBase<{
     this.bubblesViewport.classList.add('bubbles-viewport', 'disable-hover');
 
     this.container.append(this.topbar.container, this.bubbles.container, this.bubblesViewport, this.input.chatInput);
+    if(!this.isPreview && this.isMainChat) {
+      this.forumSidebar = createForumSidebar({
+        managers: this.managers,
+        appImManager: this.appImManager,
+        chatContainer: this.container
+      });
+      this.container.append(this.forumSidebar.element);
+    }
 
     this.bubbles.listenerSetter.add(rootScope)('dialog_migrate', ({migrateFrom, migrateTo}) => {
       if(this.peerId === migrateFrom) {
@@ -1131,6 +1141,8 @@ export default class Chat extends EventListenerBase<{
     this.input?.destroy();
     this.contextMenu?.destroy();
     this.selection?.attachListeners(undefined, undefined);
+    this.forumSidebar?.destroy();
+    this.forumSidebar = undefined;
     this.destroyMiddlewareHelper.destroy();
     // * The per-peer helper too, not just the destroy-scoped one: the roots hung off it - the
     // * theme_changed subscription among them - are disposed by its clean/destroy, and nothing else
@@ -1603,6 +1615,7 @@ export default class Chat extends EventListenerBase<{
         this.container.dataset.type = this.type === ChatType.Search ? 'chat' : this.type;
         this.container.classList.toggle('can-click-date', [ChatType.Chat, ChatType.Discussion, ChatType.Saved].includes(this.type));
       }
+      this.forumSidebar?.update(this.peerId, this.threadId);
 
       this.log.setPrefix('CHAT-' + peerId + '-' + this.type);
 
