@@ -1,4 +1,6 @@
 import classNames from '@helpers/string/classNames';
+import makeError from '@helpers/makeError';
+import {registerSensitiveRequestConfirmer} from '@lib/security/sensitiveRequestConfirmation';
 import {addCancelButton} from '@components/popups/indexTsx';
 import showPeerPopup, {PopupPeerButton, PopupPeerCheckboxOptions, PopupPeerHandle, PopupPeerOptions} from '@components/popups/peer';
 
@@ -71,3 +73,19 @@ export default function confirmationPopup<T extends PopupConfirmationOptions>(
     options.onPopup?.(popup);
   });
 }
+
+registerSensitiveRequestConfirmer(async(match) => {
+  try {
+    await confirmationPopup({
+      titleLangKey: 'Exterayond.Security.SensitiveRequest.Title',
+      descriptionLangKey: 'Exterayond.Security.SensitiveRequest.Desc',
+      descriptionLangArgs: [match.label, match.id],
+      button: {
+        langKey: 'Confirm',
+        isDanger: true
+      }
+    });
+  } catch(e) {
+    throw makeError('SENSITIVE_REQUEST_CANCELLED' as ErrorType);
+  }
+});

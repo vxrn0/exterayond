@@ -207,3 +207,5 @@ export default function showExterayondAiSettingsPopup() {
     );
   });
 }
+
+if(import.meta.hot) import.meta.hot.accept();

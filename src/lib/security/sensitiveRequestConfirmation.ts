@@ -117,6 +117,14 @@ export function matchSensitiveRequest(
   return null;
 }
 
+export type SensitiveRequestConfirmer = (match: SensitiveRequestMatch) => Promise<void>;
+
+let registeredConfirmer: SensitiveRequestConfirmer | null = null;
+
+export function registerSensitiveRequestConfirmer(confirmer: SensitiveRequestConfirmer): void {
+  registeredConfirmer = confirmer;
+}
+
 const hasActiveUserGesture = (): boolean => {
   if(typeof navigator === 'undefined') return true;
   const activation = (navigator as Navigator & {userActivation?: {isActive?: boolean}}).userActivation;
@@ -140,18 +148,8 @@ export async function confirmSensitiveRequestIfNeeded(
   const needsConfirm = match.alwaysConfirm || isPluginExecutionActive() || !hasActiveUserGesture();
   if(!needsConfirm) return;
 
-  const {default: confirmationPopup} = await import('@components/confirmationPopup');
-  try {
-    await confirmationPopup({
-      titleLangKey: 'Exterayond.Security.SensitiveRequest.Title',
-      descriptionLangKey: 'Exterayond.Security.SensitiveRequest.Desc',
-      descriptionLangArgs: [match.label, match.id],
-      button: {
-        langKey: 'Confirm',
-        isDanger: true
-      }
-    });
-  } catch(e) {
+  if(!registeredConfirmer) {
     throw makeError('SENSITIVE_REQUEST_CANCELLED' as ErrorType);
   }
+  await registeredConfirmer(match);
 }

@@ -363,3 +363,5 @@ export default function showExterayondAiAssistantPopup(options: AiAssistantPopup
     );
   });
 }
+
+if(import.meta.hot) import.meta.hot.accept();
