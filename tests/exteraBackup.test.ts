@@ -180,18 +180,16 @@ describe('exteraless .extera backup (EtgBackup contract)', () => {
     expect(applyExteraBackup({[SECTION_EXTERA]: {hideStories: 'off'}}).applied).toBe(0);
   });
 
-  it('round trips hideCameraTile even though the web attach menu has no camera tile', async() => {
-    // * Android exports ChatsConfig.hideCameraTile as "hideCameraTile"; on the
-    // * web the flag is a documented no-op (the attach menu has no camera
-    // * tile), so the alias applies silently instead of reporting unsupported
+  it('treats hideCameraTile as unsupported since the web attach menu has no camera tile', async() => {
+    // * No-op keys are kept in KNOWN_UNSUPPORTED_KEYS so they never report as applied
     const parsed = JSON.parse(etgBackup.buildBackup(false, exterayondSettings));
-    expect(parsed.exteraconfig.hideCameraTile).toBe(false);
+    expect(parsed.exteraconfig.hideCameraTile).toBeUndefined();
 
+    const before = exterayondSettings.OEChatsHideCameraTile;
     const result = applyExteraBackup({[SECTION_EXTERA]: {hideCameraTile: true}});
-    expect(result.applied).toBe(1);
-    expect(result.unsupported).toEqual([]);
-    expect(exterayondSettings.OEChatsHideCameraTile).toBe(true);
-    expect(applyExteraBackup({[SECTION_EXTERA]: {hideCameraTile: 1}}).applied).toBe(0);
+    expect(result.applied).toBe(0);
+    expect(result.unsupported).toEqual(['hideCameraTile']);
+    expect(exterayondSettings.OEChatsHideCameraTile).toBe(before);
   });
 
   it('round trips hideAllChats as the Android all-chats-tab alias', async() => {
@@ -224,21 +222,20 @@ describe('exteraless .extera backup (EtgBackup contract)', () => {
     expect(applyExteraBackup({[SECTION_EXTERA]: {useSystemFonts: 1}}).applied).toBe(0);
   });
 
-  it('round trips the wide posts aliases the way Android exports them', async() => {
-    // * Android exports ChatsConfig.wideChannelPosts/wideFeedPosts
-    // * (EtgBackup.java:365-366); the web has no feed, so wideFeedPosts is a
-    // * documented no-op that still round-trips
+  it('round trips the wide posts keys and accepts the legacy aliases on import', async() => {
+    // * Canonical v13.2.2 export keys are widePostsInChannels / widePostsInFeed;
+    // * legacy wideChannelPosts / wideFeedPosts are accepted on import.
     setExterayondSetting('OEChatsWideChannelPosts', true);
     const parsed = JSON.parse(etgBackup.buildBackup(false, exterayondSettings));
-    expect(parsed.exteraconfig.wideChannelPosts).toBe(true);
-    expect(parsed.exteraconfig.wideFeedPosts).toBe(false);
+    expect(parsed.exteraconfig.widePostsInChannels).toBe(true);
+    expect(parsed.exteraconfig.widePostsInFeed).toBe(false);
 
     const result = applyExteraBackup({[SECTION_EXTERA]: {wideChannelPosts: false, wideFeedPosts: true}});
     expect(result.applied).toBe(2);
     expect(result.unsupported).toEqual([]);
     expect(exterayondSettings.OEChatsWideChannelPosts).toBe(false);
     expect(exterayondSettings.OEChatsWideFeedPosts).toBe(true);
-    expect(applyExteraBackup({[SECTION_EXTERA]: {wideChannelPosts: 'yes'}}).applied).toBe(0);
+    expect(applyExteraBackup({[SECTION_EXTERA]: {widePostsInChannels: 'yes'}}).applied).toBe(0);
   });
 
   it('round trips showRepeatMessageButton as the Android repeat-menu alias', async() => {
@@ -256,12 +253,13 @@ describe('exteraless .extera backup (EtgBackup contract)', () => {
     expect(applyExteraBackup({[SECTION_EXTERA]: {showRepeatMessageButton: 'on'}}).applied).toBe(0);
   });
 
-  it('round trips the tab counter alias the way Android exports it', async() => {
-    // * Android's alias is a boolean: true = counters on (maps to default
-    // * mode 1, "Except muted"), false = off (mode 2)
+  it('exports tabCounterMode and accepts the legacy tabCounter bool alias on import', async() => {
+    // * Canonical v13.2.2 export key is integer tabCounterMode (0..2);
+    // * legacy boolean tabCounter maps true -> 1, false -> 2 on import only.
     setExterayondSetting('IgnoreUnreadCount', 1);
     const exported = JSON.parse(etgBackup.buildBackup(false, exterayondSettings));
-    expect(exported.exteraconfig.tabCounter).toBe(true);
+    expect(exported.exteraconfig.tabCounterMode).toBe(1);
+    expect(exported.exteraconfig.tabCounter).toBeUndefined();
 
     const result = applyExteraBackup({[SECTION_EXTERA]: {tabCounter: false}});
     expect(result.applied).toBe(1);
@@ -430,8 +428,10 @@ describe('exteraless .extera backup (EtgBackup contract)', () => {
     // * common actions enter the format — a web-only value exports nothing
     const incomingPairs: Array<[number, number | undefined]> = [
       [0, 0], [1, 1], [2, 1], [3, 8], [4, 2], [5, 5], [6, 6], [10, 7],
-      // * repeat-as-copy, edit, the LLM translate, forward, download
-      [7, undefined], [8, undefined], [9, undefined], [11, undefined], [12, undefined]
+      // * COPY (13 -> etg 3), FORWARD (11 -> etg 4)
+      [11, 4], [13, 3],
+      // * repeat-as-copy, edit, the LLM translate, download
+      [7, undefined], [8, undefined], [9, undefined], [12, undefined]
     ];
     for(const [ours, etg] of incomingPairs) {
       setExterayondSetting('DoubleTapAction', ours);
@@ -441,7 +441,9 @@ describe('exteraless .extera backup (EtgBackup contract)', () => {
     // * the outgoing table keeps edit (ours 8 ↔ etg 5) and save (ours 5 ↔ etg 6) distinct
     const outgoingPairs: Array<[number, number | undefined]> = [
       [0, 0], [1, 1], [2, 1], [3, 9], [4, 2], [5, 6], [6, 7], [8, 5], [10, 8],
-      [7, undefined], [9, undefined], [11, undefined], [12, undefined]
+      // * COPY (13 -> etg 3), FORWARD (11 -> etg 4)
+      [11, 4], [13, 3],
+      [7, undefined], [9, undefined], [12, undefined]
     ];
     for(const [ours, etg] of outgoingPairs) {
       setExterayondSetting('DoubleTapActionOut', ours);
@@ -468,17 +470,16 @@ describe('exteraless .extera backup (EtgBackup contract)', () => {
       expect(result.applied).toBe(1);
       expect(exterayondSettings.DoubleTapActionOut).toBe(ours);
     }
-    // * etg 3/4 have no Nagram counterpart (Android's -1 "nothing to
-    // * transfer"): the web reports them unsupported instead of Android's
-    // * silent drop, and the stored action never moves
+    // * etg 3 maps to COPY (13) and etg 4 maps to FORWARD (11)
     setExterayondSetting('DoubleTapAction', 4);
     setExterayondSetting('DoubleTapActionOut', 8);
     const result = applyExteraBackup({[SECTION_EXTERA]: {doubleTapAction: 3, doubleTapActionOutOwner: 4}});
-    expect(result.applied).toBe(0);
-    expect(exterayondSettings.DoubleTapAction).toBe(4);
-    expect(exterayondSettings.DoubleTapActionOut).toBe(8);
-    expect(result.unsupported).toContain('doubleTapAction');
-    expect(result.unsupported).toContain('doubleTapActionOutOwner');
+    expect(result.applied).toBe(2);
+    expect(exterayondSettings.DoubleTapAction).toBe(13);
+    expect(exterayondSettings.DoubleTapActionOut).toBe(11);
+    expect(result.unsupported).toEqual([]);
+    setExterayondSetting('DoubleTapAction', 4);
+    setExterayondSetting('DoubleTapActionOut', 8);
     // * outside exteraGram's own ranges (0..8 / 0..9), or a wrong shape:
     // * rejected like an untrusted file, before the remap runs
     for(const bad of [-1, 9, 1.5, '2', null]) {
@@ -499,12 +500,11 @@ describe('exteraless .extera backup (EtgBackup contract)', () => {
     expect(read!.knownCount).toBe(2);
     expect(read!.unsupported).toEqual([]);
 
-    // * unmapped -1 entries are skipped by applyBackup, so readBackup must not
-    // * count them in knownCount and must surface them in unsupported
-    const unmapped = etgBackup.readBackup(JSON.stringify({[SECTION_EXTERA]: {doubleTapAction: 3, doubleTapActionOutOwner: 4}}));
-    expect(unmapped).not.toBeNull();
-    expect(unmapped!.knownCount).toBe(0);
-    expect(unmapped!.unsupported).toEqual(['doubleTapAction', 'doubleTapActionOutOwner']);
+    // * etg 3 (COPY) and 4 (FORWARD) are now mapped and counted as known
+    const mapped = etgBackup.readBackup(JSON.stringify({[SECTION_EXTERA]: {doubleTapAction: 3, doubleTapActionOutOwner: 4}}));
+    expect(mapped).not.toBeNull();
+    expect(mapped!.knownCount).toBe(2);
+    expect(mapped!.unsupported).toEqual([]);
   });
 
   it('leaves the ChatsConfig toggles EtgBackup never carries out of the format', () => {
@@ -553,15 +553,18 @@ describe('exteraless .extera backup (EtgBackup contract)', () => {
     expect(result.unsupported).not.toContain('formatTimeWithSeconds');
   });
 
-  it('carries the plugin flags with web targets', () => {
+  it('excludes plugin security flags from export and import (P0 security)', () => {
     const backup = etgBackup.buildBackup(false, exterayondSettings as typeof OE_DEFAULTS & Record<string, boolean | number>);
     const parsed = JSON.parse(backup);
-    expect(typeof parsed.exteraconfig.pluginsSafeMode).toBe('boolean');
-    expect(typeof parsed.exteraconfig.pluginsDevMode).toBe('boolean');
+    expect(parsed.exteraconfig.pluginsSafeMode).toBeUndefined();
+    expect(parsed.exteraconfig.pluginsDevMode).toBeUndefined();
 
+    localStorage.removeItem('pluginsSafeMode');
+    localStorage.removeItem('pluginsDevMode');
     const result = applyExteraBackup({exteraconfig: {pluginsSafeMode: true, pluginsDevMode: true}});
-    expect(result.applied).toBe(2);
-    expect(localStorage.getItem('pluginsSafeMode')).toBe('true');
+    expect(result.applied).toBe(0);
+    expect(localStorage.getItem('pluginsSafeMode')).toBeNull();
+    expect(localStorage.getItem('pluginsDevMode')).toBeNull();
   });
 
   it('names exterayond exports with the compatible .extera extension', () => {
@@ -571,25 +574,29 @@ describe('exteraless .extera backup (EtgBackup contract)', () => {
 });
 
 describe('the full Android key-set sweep (packet 079)', () => {
-  it('reports the Android-only keys with no web target as unsupported, including the 079 finds', () => {
-    // * customSavePath, the six pill currency targets and springAnimations are
-    // * real EtgBackup entries (EtgBackup.java:436-443, :475) with no web
-    // * surface: the download path, the crypto pills and the back-animation
-    // * style do not exist here — recognized, reported, never applied
-    const androidOnly = [
-      'customSavePath',
+  it('reports unsupported Android-only keys and applies promoted pill currency targets', () => {
+    // * customSavePath and springAnimations remain unsupported; the six pill
+    // * currency target keys are now supported and validated.
+    const androidOnly = ['customSavePath', 'springAnimations'];
+    const currencyKeys = [
       'gramTargetCurrency', 'btcTargetCurrency', 'usdTargetCurrency',
-      'ethTargetCurrency', 'eurTargetCurrency', 'goldTargetCurrency',
-      'springAnimations'
+      'ethTargetCurrency', 'eurTargetCurrency', 'goldTargetCurrency'
     ];
-    const root = {exteraconfig: Object.fromEntries(androidOnly.map((key) => [key, key.endsWith('TargetCurrency') ? 'USD' : true]))};
+    const root = {exteraconfig: {
+      ...Object.fromEntries(androidOnly.map((key) => [key, true])),
+      ...Object.fromEntries(currencyKeys.map((key) => [key, 'USD']))
+    }};
     const read = etgBackup.readBackup(JSON.stringify(root));
     expect(read).not.toBeNull();
     const result = applyExteraBackup(root as Record<string, Record<string, unknown>>);
-    expect(result.applied).toBe(0);
+    expect(result.applied).toBe(currencyKeys.length);
     for(const key of androidOnly) {
       expect(read!.unsupported).toContain(key);
       expect(result.unsupported).toContain(key);
+    }
+    for(const key of currencyKeys) {
+      expect(read!.unsupported).not.toContain(key);
+      expect(result.unsupported).not.toContain(key);
     }
   });
 
@@ -604,12 +611,10 @@ describe('the full Android key-set sweep (packet 079)', () => {
     expect(exterayondSettings.bubbleRadius).toBe(8);
   });
 
-  it('counts the plugin flags it exports as known keys, like countKnownKeys does', () => {
-    // * every build carries pluginsSafeMode/pluginsDevMode; Android's
-    // * countKnownKeys counts them, so a flags-only backup is a backup
+  it('does not count excluded plugin security flags as known keys', () => {
     const read = etgBackup.readBackup(JSON.stringify({exteraconfig: {pluginsSafeMode: true, pluginsDevMode: false}}));
     expect(read).not.toBeNull();
-    expect(read!.knownCount).toBe(2);
+    expect(read!.knownCount).toBe(0);
   });
 });
 
