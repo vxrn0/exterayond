@@ -8110,6 +8110,20 @@ const lang = {
   'Exterayond.Subtitles.LoadFailed': 'Could not load subtitles file',
   'Exterayond.Subtitles.Cleared': 'Subtitles cleared',
 
+  'Exterayond.Bookmarks.Title': 'Bookmarks',
+  'Exterayond.Bookmarks.Info': 'Saved locally in your browser without modifying Telegram servers.',
+  'Exterayond.Bookmarks.Search': 'Search bookmarks…',
+  'Exterayond.Bookmarks.Empty': 'No bookmarks yet',
+  'Exterayond.Bookmarks.NoMatches': 'No matching bookmarks',
+  'Exterayond.Bookmarks.Add': 'Add Bookmark',
+  'Exterayond.Bookmarks.Remove': 'Remove Bookmark',
+  'Exterayond.Bookmarks.Added': 'Message bookmarked',
+  'Exterayond.Bookmarks.Removed': 'Bookmark removed',
+  'Exterayond.Bookmarks.ClearAll': 'Clear All Bookmarks',
+  'Exterayond.Bookmarks.ClearTitle': 'Clear all bookmarks?',
+  'Exterayond.Bookmarks.ClearDesc': 'Remove every locally saved message bookmark from this browser?',
+  'Exterayond.Bookmarks.Cleared': 'All bookmarks cleared',
+
   'Apply': 'Apply'
 };
 

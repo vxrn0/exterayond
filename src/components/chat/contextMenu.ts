@@ -141,6 +141,7 @@ import {serverNow} from '@helpers/tsNow';
 import blockUserWithConfirmation from '@components/blockUser';
 import {isWalletAvailable, isWalletReleased} from '@lib/wallet/release';
 import {REVERSE_IMAGE_ENGINES, openReverseImageSearch} from '@lib/exterayondReverseImageSearch';
+import {isBookmarked, toggleBookmark} from '@lib/exterayondBookmarks';
 
 let rateTranscriptionTitleId = 0;
 
@@ -1630,6 +1631,20 @@ export default class ChatContextMenu {
       ),
       withSelection: true
     }, {
+      icon: 'favourites',
+      text: 'Exterayond.Bookmarks.Add',
+      onClick: this.onToggleBookmarkClick,
+      verify: () => this.message?._ === 'message' &&
+        !isAnchoredEphemeralMessage(this.message) &&
+        !isBookmarked(this.messagePeerId, this.mid)
+    }, {
+      icon: 'favourites',
+      text: 'Exterayond.Bookmarks.Remove',
+      onClick: this.onToggleBookmarkClick,
+      verify: () => this.message?._ === 'message' &&
+        !isAnchoredEphemeralMessage(this.message) &&
+        isBookmarked(this.messagePeerId, this.mid)
+    }, {
       icon: 'forward',
       text: 'Message.Context.Selection.Forward',
       onClick: this.onForwardClick,
@@ -3032,6 +3047,24 @@ export default class ChatContextMenu {
     if(!list.length) return;
     const {default: openMessageExportPopup} = await import('@components/chat/openMessageExport');
     await openMessageExportPopup(this.managers, this.chat.peerId, list);
+  };
+
+  private onToggleBookmarkClick = async() => {
+    const message = this.message;
+    if(message?._ !== 'message') return;
+    let title = '';
+    try {
+      title = await getPeerTitle({peerId: this.chat.peerId, plainText: true, managers: this.managers});
+    } catch{}
+    const snippet = message.message || (message.media ? '[media]' : '');
+    const added = toggleBookmark({
+      peerId: this.messagePeerId,
+      mid: this.mid,
+      messageDate: message.date,
+      title,
+      snippet
+    });
+    toastNew({langPackKey: added ? 'Exterayond.Bookmarks.Added' : 'Exterayond.Bookmarks.Removed'});
   };
 
   private onSelectClick = () => {
