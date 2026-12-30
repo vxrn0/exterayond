@@ -94,7 +94,7 @@ import AutocompleteHelperController from '@components/chat/autocompleteHelperCon
 import AutocompleteHelper from '@components/chat/autocompleteHelper';
 import MentionsHelper from '@components/chat/mentionsHelper';
 import {exterayondSettings} from '@stores/exterayondSettings';
-import {getInlineCurrencySuggestion, getInlineMathSuggestion, getInlineTimeZoneSuggestion, getInlineUnitSuggestion, InlineMathSuggestion} from '@lib/exterayondInlineMath';
+import {getInlineCurrencySuggestion, getInlineGhostPreviewSuggestion, getInlineMathSuggestion, getInlineTimeZoneSuggestion, getInlineUnitSuggestion, InlineMathSuggestion} from '@lib/exterayondInlineMath';
 import {resolveLockedCustomEmojiDocs} from '@lib/exterayondPremiumEmojiFallback';
 import confirmationPopup from '@components/confirmationPopup';
 import {applyPagePreviewRules} from '@lib/linkCleaner/pagePreviewRules';
@@ -4596,29 +4596,48 @@ export default class ChatInput {
     if(!exterayondSettings.OEChatsInlineResults) {
       this.inlineMathSuggestion = null;
       this.inlineMathBtn.classList.add('hide');
+      this.inlineMathBtn.classList.remove('is-ghost');
       this.inlineMathBtn.textContent = '';
       return;
     }
     const effectiveCaret = caret >= 0 ? caret : text.length;
     const digitGrouping = exterayondSettings.OEChatsInlineDigitGrouping;
-    const suggestion = (exterayondSettings.OEChatsInlineCurrency ?
-      getInlineCurrencySuggestion(text, effectiveCaret) :
+    const angleUnit: 'rad' | 'deg' = exterayondSettings.OEChatsInlineAngleUnit === 1 ? 'deg' : 'rad';
+    const autoTargetCurrency = exterayondSettings.OEChatsInlineAutoTargetCurrency ?
+      (exterayondSettings.OEPillUsdTargetCurrency || 'EUR') :
+      undefined;
+    const primary = (exterayondSettings.OEChatsInlineCurrency ?
+      getInlineCurrencySuggestion(text, effectiveCaret, autoTargetCurrency) :
       null) ?? (exterayondSettings.OEChatsInlineUnitConversion ?
       getInlineUnitSuggestion(text, effectiveCaret, digitGrouping) :
       null) ?? (exterayondSettings.OEChatsInlineTimeZones ?
       getInlineTimeZoneSuggestion(text, effectiveCaret) :
       null) ?? (exterayondSettings.OEChatsInlineMathResult ?
-      getInlineMathSuggestion(text, effectiveCaret, digitGrouping) :
+      getInlineMathSuggestion(text, effectiveCaret, digitGrouping, angleUnit) :
       null);
+    const ghost = !primary && exterayondSettings.OEChatsInlineGhostPreview ?
+      getInlineGhostPreviewSuggestion(text, effectiveCaret, {
+        math: exterayondSettings.OEChatsInlineMathResult,
+        currency: exterayondSettings.OEChatsInlineCurrency,
+        units: exterayondSettings.OEChatsInlineUnitConversion,
+        timeZones: exterayondSettings.OEChatsInlineTimeZones,
+        digitGrouping,
+        angleUnit,
+        autoTargetCurrency
+      }) :
+      null;
+    const suggestion = primary ?? ghost;
     this.inlineMathSuggestion = suggestion;
     if(!suggestion) {
       this.inlineMathBtn.classList.add('hide');
+      this.inlineMathBtn.classList.remove('is-ghost');
       this.inlineMathBtn.textContent = '';
       return;
     }
 
     this.inlineMathBtn.textContent = suggestion.value;
     this.inlineMathBtn.setAttribute('aria-label', suggestion.value);
+    this.inlineMathBtn.classList.toggle('is-ghost', !!ghost);
     this.inlineMathBtn.classList.remove('hide');
   }
 
@@ -4627,6 +4646,7 @@ export default class ChatInput {
     if(!suggestion) return;
     this.inlineMathSuggestion = null;
     this.inlineMathBtn?.classList.add('hide');
+    this.inlineMathBtn?.classList.remove('is-ghost');
     this.insertAtCaret(suggestion.insertText, undefined, false);
   }
 

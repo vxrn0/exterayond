@@ -173,13 +173,31 @@ const ExterayondChats = () => {
         <ToggleRow settingKey="OEChatsReplyEmoji" title="Exterayond.ReplyEmoji" />
         <ToggleRow settingKey="OEChatsReplyBackground" title="Exterayond.ReplyBackground" />
       </Section>
-      <Section name="Exterayond.Chats.StickersAndInput">
+      <Section name="Exterayond.InlineResults" caption="Exterayond.InlineResults.Info">
         <ToggleRow settingKey="OEChatsInlineResults" title="Exterayond.InlineResults" subtitle="Exterayond.InlineResults.Info" />
-        <ToggleRow settingKey="OEChatsInlineMathResult" title="Exterayond.InlineMath" subtitle="Exterayond.InlineMath.Info" />
-        <ToggleRow settingKey="OEChatsInlineCurrency" title="Exterayond.InlineCurrency" subtitle="Exterayond.InlineCurrency.Info" />
-        <ToggleRow settingKey="OEChatsInlineUnitConversion" title="Exterayond.InlineUnits" subtitle="Exterayond.InlineUnits.Info" />
-        <ToggleRow settingKey="OEChatsInlineTimeZones" title="Exterayond.InlineTimeZones" subtitle="Exterayond.InlineTimeZones.Info" />
-        <ToggleRow settingKey="OEChatsInlineDigitGrouping" title="Exterayond.InlineDigitGrouping" subtitle="Exterayond.InlineDigitGrouping.Info" />
+        <details open={exterayondSettings.OEChatsInlineResults}>
+          <summary style={{padding: '0.375rem 1rem', cursor: 'pointer', 'font-size': '0.8125rem', color: 'var(--secondary-text-color)'}}>
+            {i18n('Exterayond.InlineResults.Options')}
+          </summary>
+          <ToggleRow settingKey="OEChatsInlineMathResult" title="Exterayond.InlineMath" subtitle="Exterayond.InlineMath.Info" />
+          <ToggleRow settingKey="OEChatsInlineCurrency" title="Exterayond.InlineCurrency" subtitle="Exterayond.InlineCurrency.Info" />
+          <ToggleRow settingKey="OEChatsInlineAutoTargetCurrency" title="Exterayond.InlineAutoTargetCurrency" subtitle="Exterayond.InlineAutoTargetCurrency.Info" />
+          <ToggleRow settingKey="OEChatsInlineUnitConversion" title="Exterayond.InlineUnits" subtitle="Exterayond.InlineUnits.Info" />
+          <ToggleRow settingKey="OEChatsInlineTimeZones" title="Exterayond.InlineTimeZones" subtitle="Exterayond.InlineTimeZones.Info" />
+          <ToggleRow settingKey="OEChatsInlineDigitGrouping" title="Exterayond.InlineDigitGrouping" subtitle="Exterayond.InlineDigitGrouping.Info" />
+          <ToggleRow settingKey="OEChatsInlineGhostPreview" title="Exterayond.InlineGhostPreview" subtitle="Exterayond.InlineGhostPreview.Info" />
+          <ExterayondSelectRow
+            title="Exterayond.InlineAngleUnit"
+            value={exterayondSettings.OEChatsInlineAngleUnit}
+            options={[
+              {value: 0, label: 'Exterayond.InlineAngleUnit.Rad'},
+              {value: 1, label: 'Exterayond.InlineAngleUnit.Deg'}
+            ]}
+            onChange={(value) => setExterayondSetting('OEChatsInlineAngleUnit', value)}
+          />
+        </details>
+      </Section>
+      <Section name="Exterayond.Chats.StickersAndInput">
         <ToggleRow settingKey="OEChatsSendPremiumEmojiAsSticker" title="Exterayond.PremiumEmojiFallback" subtitle="Exterayond.PremiumEmojiFallback.Info" />
         <ToggleRow settingKey="OEChatsClickToggleRecordMode" title="Exterayond.ClickToggleRecordMode" subtitle="Exterayond.ClickToggleRecordMode.Info" />
         <ToggleRow settingKey="OEMediaVoiceNoiseSuppression" title="Exterayond.VoiceNoiseSuppression" subtitle="Exterayond.VoiceNoiseSuppression.Info" />
