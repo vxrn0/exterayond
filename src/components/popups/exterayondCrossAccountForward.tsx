@@ -147,7 +147,7 @@ export default function showExterayondCrossAccountForwardPopup(props: Exterayond
             when={!loadingDialogs() && dialogs().length > 0}
             fallback={
               <div class={styles.empty}>
-                {i18n(loadingDialogs() ? 'Loading' : 'NothingFound')}
+                {i18n(loadingDialogs() ? 'Loading' : 'Exterayond.CrossForward.NoDialogs')}
               </div>
             }
           >
@@ -160,7 +160,7 @@ export default function showExterayondCrossAccountForwardPopup(props: Exterayond
                     disabled={sending() || Boolean(payload()?.mediaOnlyNoLink)}
                     onClick={() => { void onSelectDialog(dialog); }}
                   >
-                    <IconTsx icon={dialog.isSaved ? 'savedmessages' : 'chats'} />
+                    <IconTsx icon={dialog.isSaved ? 'savedmessages' : 'message'} />
                     <span class={styles.dialogTitle} dir="auto">{dialog.title}</span>
                   </button>
                 )}

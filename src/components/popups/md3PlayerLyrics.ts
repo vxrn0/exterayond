@@ -524,7 +524,7 @@ export async function fetchOnlineLyrics(query: LyricsQuery, signal?: AbortSignal
           rememberLyrics(query.key, found, true);
           return {lyrics: found, status: 'ok'};
         }
-      } else if(exact.networkError) {
+      } else if(exact.ok === false && exact.networkError) {
         lrclibNetworkError = true;
       }
     }
@@ -554,7 +554,7 @@ export async function fetchOnlineLyrics(query: LyricsQuery, signal?: AbortSignal
           rememberLyrics(query.key, best, true);
           return {lyrics: best, status: 'ok'};
         }
-      } else if(search.networkError) {
+      } else if(search.ok === false && search.networkError) {
         lrclibNetworkError = true;
       }
     }
