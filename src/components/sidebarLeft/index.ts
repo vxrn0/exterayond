@@ -192,6 +192,54 @@ export class AppSidebarLeft extends SidebarSlider {
     const sidebarHeader = this.sidebarEl.querySelector('.item-main .sidebar-header');
     sidebarHeader.append(this.inputSearch.container);
 
+    const customTitleEl = document.createElement('div');
+    customTitleEl.className = 'oe-sidebar-title hide';
+    sidebarHeader.before(customTitleEl);
+
+    const updateSidebarTitle = async() => {
+      const mode = exterayondSettings.OEAppearanceTitleText;
+      if(!mode) {
+        customTitleEl.classList.add('hide');
+        customTitleEl.textContent = '';
+        return;
+      }
+
+      let label = '';
+      if(mode === 3) {
+        label = 'exterayond';
+      } else if(mode === 4) {
+        label = exterayondSettings.OEAppearanceTitleCustomText.trim() || 'exterayond';
+      } else {
+        try {
+          const self = await bindManagersToSession(this.managers).appUsersManager.getSelf();
+          if(mode === 1) {
+            label = [self?.first_name, self?.last_name].filter(Boolean).join(' ') || 'Telegram';
+          } else if(mode === 2) {
+            label = self?.username ? `@${self.username}` : (self?.first_name || 'Telegram');
+          }
+        } catch{
+          label = 'Telegram';
+        }
+      }
+
+      customTitleEl.textContent = label;
+      customTitleEl.classList.toggle('hide', !label);
+    };
+    void updateSidebarTitle();
+    rootScope.addEventListener('exterayond_settings_updated', ({key}) => {
+      if(key === 'OEAppearanceTitleText' || key === 'OEAppearanceTitleCustomText') {
+        void updateSidebarTitle();
+      }
+    });
+    rootScope.addEventListener('user_auth', () => {
+      void updateSidebarTitle();
+    });
+    rootScope.addEventListener('peer_title_edit', ({peerId}) => {
+      if(peerId === rootScope.myId) {
+        void updateSidebarTitle();
+      }
+    });
+
     this.backBtn = this.sidebarEl.querySelector('.sidebar-back-button') as HTMLButtonElement;
     this.backBtn.setAttribute('aria-label', I18n.format('StarsRating.Back', true));
 
@@ -764,6 +812,7 @@ export class AppSidebarLeft extends SidebarSlider {
       text: 'MultiAccount.AddAccount',
       onClick: this.addAccount,
       verify: async() => {
+        if(exterayondSettings.OEAppearanceHideAccountsSection) return false;
         const totalAccounts = await AccountController.getTotalAccounts();
         return totalAccounts < MAX_ACCOUNTS && !!(await AccountController.getFreeAccountNumber());
       }
@@ -933,58 +982,60 @@ export class AppSidebarLeft extends SidebarSlider {
         buttons.splice(targetIdx, 0, ...attachMenuBotsButtons);
         buttons[targetIdx].separator = true;
 
-        const [accountNumbers, notificationsCount] = await Promise.all([
-          AccountController.getAccountNumbers(),
-          uiNotificationsManager.getNotificationsCountForAllAccounts()
-        ]);
         const accountButtons: typeof buttons = [];
-        for(const accountNumber of accountNumbers) {
-          if(accountNumber === getCurrentAccount()) {
-            const user = await managers.appUsersManager.getSelf();
-            accountButtons.push({
-              avatarInfo: {
-                accountNumber: getCurrentAccount(),
-                peerId: rootScope.myId.toPeerId(),
-                active: true
-              },
-              regularText: wrapUserName(user),
-              onClick: () => {
-                closeTabsBefore(() => {
-                  this.createTab(AppSettingsTab).open();
-                });
-              }
-            });
-          } else {
-            const otherManagers = createProxiedManagersForAccount(accountNumber);
-            const accountData = await AccountController.get(accountNumber);
-            const peerId = accountData.userId?.toPeerId();
-            const user = await otherManagers.appUsersManager.getSelf();
-
-            const content = document.createElement('span');
-            content.append(wrapUserName(user || peerId));
-
-            if(notificationsCount[accountNumber]) {
-              const badge = createBadge('span', 20, 'primary');
-              setBadgeContent(badge, '' + notificationsCount[accountNumber]);
-              content.append(badge);
-            }
-
-            accountButtons.push({
-              avatarInfo: {
-                accountNumber,
-                peerId,
-                peer: user
-              },
-              className: 'btn-menu-account-item',
-              regularText: content,
-              onClick: (e) => {
-                if(e.ctrlKey || e.metaKey) {
-                  changeAccount(accountNumber, true);
-                } else {
-                  switchAccount(accountNumber);
+        if(!exterayondSettings.OEAppearanceHideAccountsSection) {
+          const [accountNumbers, notificationsCount] = await Promise.all([
+            AccountController.getAccountNumbers(),
+            uiNotificationsManager.getNotificationsCountForAllAccounts()
+          ]);
+          for(const accountNumber of accountNumbers) {
+            if(accountNumber === getCurrentAccount()) {
+              const user = await managers.appUsersManager.getSelf();
+              accountButtons.push({
+                avatarInfo: {
+                  accountNumber: getCurrentAccount(),
+                  peerId: rootScope.myId.toPeerId(),
+                  active: true
+                },
+                regularText: wrapUserName(user),
+                onClick: () => {
+                  closeTabsBefore(() => {
+                    this.createTab(AppSettingsTab).open();
+                  });
                 }
+              });
+            } else {
+              const otherManagers = createProxiedManagersForAccount(accountNumber);
+              const accountData = await AccountController.get(accountNumber);
+              const peerId = accountData.userId?.toPeerId();
+              const user = await otherManagers.appUsersManager.getSelf();
+
+              const content = document.createElement('span');
+              content.append(wrapUserName(user || peerId));
+
+              if(notificationsCount[accountNumber]) {
+                const badge = createBadge('span', 20, 'primary');
+                setBadgeContent(badge, '' + notificationsCount[accountNumber]);
+                content.append(badge);
               }
-            });
+
+              accountButtons.push({
+                avatarInfo: {
+                  accountNumber,
+                  peerId,
+                  peer: user
+                },
+                className: 'btn-menu-account-item',
+                regularText: content,
+                onClick: (e) => {
+                  if(e.ctrlKey || e.metaKey) {
+                    changeAccount(accountNumber, true);
+                  } else {
+                    switchAccount(accountNumber);
+                  }
+                }
+              });
+            }
           }
         }
 
