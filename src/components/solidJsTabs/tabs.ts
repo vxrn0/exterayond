@@ -422,6 +422,12 @@ export const AppExterayondAyuMomentsTab =
     getComponentModule: () => import('../sidebarLeft/tabs/exterayondAyuMomentsTab')
   });
 
+export const AppExterayondFeedTab =
+  scaffoldSolidJSTab({
+    title: 'Exterayond.Feed',
+    getComponentModule: () => import('../sidebarLeft/tabs/exterayondFeedTab')
+  });
+
 
 export const AppChatBackgroundTab =
   scaffoldSolidJSTab({

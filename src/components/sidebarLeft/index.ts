@@ -18,7 +18,7 @@ import {AppDataAndStorageTab, AppNewChannelTab} from '@components/solidJsTabs/ta
 import {AppContactsTab} from '@components/solidJsTabs/tabs';
 import {AppCallsTab} from '@components/solidJsTabs/tabs';
 import {AppArchivedTab} from '@components/solidJsTabs/tabs';
-import {AppExterayondOtherTab} from '@components/solidJsTabs/tabs';
+import {AppExterayondFeedTab, AppExterayondOtherTab} from '@components/solidJsTabs/tabs';
 import {createGhostIcon} from '@components/exterayondGhostIcon';
 import createNewGroupTab from '@components/sidebarLeft/tabs/createNewGroupTab';
 import I18n, {i18n, LangPackKey} from '@lib/langPack';
@@ -824,6 +824,16 @@ export class AppSidebarLeft extends SidebarSlider {
         });
       },
       verify: () => IS_CALL_SUPPORTED || IS_CONFERENCE_CALL_SUPPORTED
+    }, {
+      icon: 'channel',
+      id: 'extera-feed',
+      text: 'Exterayond.Feed',
+      onClick: () => {
+        closeTabsBefore(() => {
+          this.createTab(AppExterayondFeedTab).open();
+        });
+      },
+      verify: () => !!exterayondSettings.OEShowFeedTab
     }, {
       // * GHOST-10 (packet 087): Android's drawer item (DialogsActivity) —
       // * shown while `showGhostInDrawer` is on, sitting fixed right before
