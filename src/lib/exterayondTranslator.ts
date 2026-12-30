@@ -1,4 +1,4 @@
-import I18n from '@lib/langPack';
+import I18n, {type LangPackKey} from '@lib/langPack';
 import {exterayondSettings} from '@stores/exterayondSettings';
 
 /**
@@ -82,7 +82,7 @@ export const getEffectiveTargetLang = (requestedLang?: string): string => {
   const configured = exterayondSettings.OETransTargetLang.trim().toLowerCase();
   if(configured) return configured;
   if(requestedLang && requestedLang.trim()) return requestedLang.trim().toLowerCase();
-  return (I18n.langCode || 'en').toLowerCase();
+  return (I18n.getLastRequestedLangCode() || 'en').toLowerCase();
 };
 
 export const isLanguageExcluded = (langCode: string): boolean => {
