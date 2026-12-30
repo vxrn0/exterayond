@@ -67,10 +67,10 @@ export const parseFeedCategories = (raw = exterayondSettings.OEFeedCategories): 
       const id = typeof item.id === 'string' ? item.id.trim() : '';
       const name = typeof item.name === 'string' ? item.name.trim().slice(0, 32) : '';
       if(!id || !name) continue;
-      const peerIds = Array.isArray(item.peerIds) ?
+      const peerIds: string[] = Array.isArray(item.peerIds) ?
         item.peerIds.filter((p: unknown): p is string => typeof p === 'string' && /^-?\d+$/.test(p)) :
         [];
-      out.push({id, name, peerIds: [...new Set(peerIds)]});
+      out.push({id, name, peerIds: [...new Set<string>(peerIds)]});
       if(out.length >= MAX_CATEGORIES) break;
     }
     return out;
@@ -202,6 +202,7 @@ export const loadFeedChannels = async(limit = 200): Promise<FeedChannelInfo[]> =
 
   const channels: FeedChannelInfo[] = [];
   for(const dialog of result.dialogs) {
+    if(dialog._ !== 'dialog') continue;
     const peerId = dialog.peerId;
     if(!peerId || !peerId.isAnyChat()) continue;
     const peer = await managers.appPeersManager.getPeer(peerId) as Chat | undefined;
@@ -342,7 +343,7 @@ export const markFeedChannelsRead = async(peerIds: PeerId[]): Promise<void> => {
         });
         const maxId = history.history?.[0];
         if(maxId) {
-          await managers.appMessagesManager.readHistory(peerId, maxId);
+          await managers.appMessagesManager.readHistory({peerId, maxId});
         }
       } catch{
         // Skip channels that fail to mark read.
