@@ -107,23 +107,23 @@ Fix these before tagging Release 1.0:
 - [x] **Custom Translator (`TRANS-01..18` + `TranslateBeforeSend`):** multi-provider browser-only engine (`src/lib/exterayondTranslator.ts`: Telegram Native / Google GTX / Yandex / MyMemory / DeepL Free-or-Pro with local-only key / AI Assistant) with LRU cache, `targetLang` & `translationProvider` `.extera` backup sync, keep-original option, language exclusions, composer `TranslateBeforeSend` (`chat/input.ts`), and settings UI in `language.tsx`. *(Browser CORS applies to third-party public endpoints.)*
 
 ### 3.2. P1 — High-Value Parity (`exteraless v13.3.1` + `exteraGram v13.2.2`)
-- [ ] **Full `InlineResults` (`=`):** units (`InlineUnits`), time zones / 50+ cities (`InlineTime`), radix (`0x`/`0b`), Telegram Stars (`XTR`), `$`/`€`/`₽` symbols, auto target currency, digit grouping, degrees/radians, ghost preview text, and dedicated settings screen (`InlineResultsActivity`).
-- [ ] **`MessageExport` (PNG screenshot composer, from `exteraGram`):** render up to 100 selected messages to Canvas/SVG → PNG with blur/hide text & replies, theme presets, and `watermark`/`source`/`authors`/`time` toggles.
-- [ ] **`CustomPillStore` (`custompills`, from `exteraGram`):** up to 50 user-defined HTTPS REST/JSONPath pills (IDs `10000..10999`) with templates, conditional color rules, tap actions, editor, and import/export.
-- [ ] **MD3 Player & Lyrics upgrade:** word-by-word `<mm:ss.xx>` + TTML/YAML/`yrc` parsing (stop stripping `WORD_TIME_RE` in `md3PlayerLyrics.ts`), extra providers (`Better Lyrics`, `Paxsenix`, `Binimum`, `LyricsPlus`, `LrcMux`, plus Deezer/NetEase/QQ where CORS permits), Apple Music/iTunes cover fallback, `OEPlayerActionsStyle` (`ACTIONS_ISLAND`), `OEPlayerMiniTop`, Web Audio `AnalyserNode` rhythm background (`playerRhythmBackground`), and independent `SpeedPitch` (`preservesPitch = false`).
+- [ ] **Full `InlineResults` (`=`):** *Engine upgraded (`ba8aa64`):* `0x`/`0b`/`0o` radix literals, `$`/`€`/`₽`/`£`/`¥`/`₴`/`₸` symbols, `XTR` Telegram Stars, 65+ cities, and `angleUnit` deg/rad param in `exterayondInlineMath.ts`. *Remaining:* wire `OEChatsInlineAngleUnit` toggle in UI, auto target currency, ghost preview text, and dedicated settings screen (`InlineResultsActivity`).
+- [ ] **`MessageExport` (PNG screenshot composer, from `exteraGram`):** *Engine shipped (`d1d9402`):* `src/lib/exterayondMessageExport.ts` renders up to 100 messages to Canvas PNG with light/dark presets, `showAuthors`/`showTime`/`showSource`/`blurText`/`watermark`. *Remaining:* context menu trigger & preview modal.
+- [ ] **`CustomPillStore` (`custompills`, from `exteraGram`):** *Store shipped (`W3A-3`):* `src/lib/exterayondCustomPills.ts` (up to 50 HTTPS JSON pills, IDs `10000..10999`, safe JSONPath-lite, `{value}` templates, color rules, import/export). *Remaining:* editor UI in Pill Stack tab & `.extera` `custompills` sync.
+- [ ] **MD3 Player & Lyrics upgrade:** *Shipped:* word-by-word `<mm:ss.xx>` + TTML + `yrc` parsing & `lyrics.ovh` fallback (`md3PlayerLyrics.ts`), plus `OEPlayerIndependentPitch` (`preservesPitch = false` in `appMediaPlaybackController.ts`). *Remaining:* UI toggle for `SpeedPitch`, karaoke word-highlight rendering, extra lyrics providers, Apple Music/iTunes cover fallback, `ACTIONS_ISLAND`, `OEPlayerMiniTop`, Web Audio `AnalyserNode` rhythm background.
 - [ ] **Multi-account routing (`v13.3.1`):** `CrossAccountForwardHelper` (forward messages to chats on another signed-in account) and `BotAccountRouter` (`OEGeneralBotPrivacyEnabled`, `AlwaysAsk`, `UserId`).
 - [ ] **Chat, Folder & Media utilities:**
   - `StartupFolder` (`MODE_FIRST`, `MODE_LAST`, specific `filterId`).
   - `LocalPremiumFolderIcons` (`OEAppearanceLocalPremiumFolderIcons`).
   - `FORUM_MODE_SIDEBAR` (`3`) per-forum view mode in context menu.
-  - `ReverseImageSearch` (Yandex / Google / Bing / TinEye on photos).
-  - `VideoSubtitlesHelper` (local `.srt` / `.vtt` subtitles overlay on `<video>`).
+  - `ReverseImageSearch` — *helper shipped (`src/lib/exterayondReverseImageSearch.ts`: Google Lens, Yandex, Bing, TinEye); remaining: photo context menu wiring.*
+  - `VideoSubtitlesHelper` — *helper shipped (`src/lib/exterayondSubtitles.ts`: `.srt`/`.vtt` -> `<track>` injector); remaining: video viewer button wiring.*
   - `OEChatsKeepAttachButton`, `OEChatsHideMoneyButton`, `OEChatsUnreadCapsule`, `OEChatsDontAutoplayWidgets`, `DisableMarkdown` + `TextStyleOrder`, `HideAccountsSection`, `OEAppearanceTitleText`, `OEAppearanceHideIvSummary`, `OEAppearanceMd3QrScanner` (bringing MD3 count to `9/9`).
 - [ ] **AyuMoments Phase 2:** `AyuFilter` (Regex filters), `MessageSavingSaveMedia` (+ 5 chat types), persistent pre-cache so deleted messages not currently in RAM are not lost, dedicated `AyuViewDeleted` viewer modal, `ForwardProtectedAsCopy`.
 - [ ] **AI Assistant Phase 2:** multi-provider list, custom `roles` (matching `aiConfig.roles` schema), conversation history, `temperature` (`0.0..2.0`), `insertAsQuote`, `showResponseOnly`.
 
 ### 3.3. P2 — Polish & Secondary Parity
-- [ ] **Bookmarks (`BookmarksActivity` / `ShowAddToBookmark`).**
+- [ ] **Bookmarks (`BookmarksActivity` / `ShowAddToBookmark`):** *local store shipped (`src/lib/exterayondBookmarks.ts`); remaining: message context menu action & viewer tab.*
 - [ ] **Full `OEOtherLocalPremium` depth:** local emoji status, local profile colors/patterns (`LocalPeerColorHelper`), and `tg://emoji?id=` fallback (or rename honestly to "Local Premium Badge").
 - [ ] **Quick/favorite reactions editor (`reactions/`), `profilecolor/` OKLCH palette, `MessageEmojiPacks`.**
 - [ ] **Context/action menu extras:** `ActionBarButton{Edit,Reply,SelectBetween}`, `MediaViewerMenuItem{NoQuoteForward,ScanQRCode,SetProfilePhoto}`, `ChatMenuItem{ToBeginning,GoToMessage,HideTitle,DeleteOwnMessages}`, `ShowCopyAsSticker`, `ShowReplyInPrivate`, `ShowRepeatAsCopy`, `ShowShareMessages`, `ShowAdminActions`, `ShowChangePermissions`, `DefaultDeleteMenu*`.
