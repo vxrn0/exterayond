@@ -2,7 +2,7 @@ import {createEffect, createSignal, For, onCleanup, Show} from 'solid-js';
 import {render} from 'solid-js/web';
 import type {ForumTopic} from '@layer';
 import type {AppManagers} from '@lib/managers';
-import type AppImManager from '@lib/appImManager';
+import type {AppImManager} from '@lib/appImManager';
 import {isForumSidebarMode, FORUM_MODE_TOPICS, setForumViewMode} from '@lib/exterayondForumMode';
 import apiManagerProxy from '@lib/apiManagerProxy';
 import {i18n} from '@lib/langPack';
