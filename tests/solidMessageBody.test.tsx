@@ -70,6 +70,8 @@ vi.mock('@stores/peerLanguage', () => ({
 }));
 vi.mock('@lib/rootScope', () => ({
   default: {
+    addEventListener: () => {},
+    removeEventListener: () => {},
     managers: {
       acknowledged: {
         appTranslationsManager: {

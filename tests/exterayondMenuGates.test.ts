@@ -48,6 +48,11 @@ vi.mock('@components/popups/exterayondMessageDetails', () => ({
   default: openDetailsPopupMock
 }));
 
+// * avoid awaiting DeferredIsUsingPasscode via AccountController.getTotalAccounts()
+vi.mock('@lib/exterayondCrossAccountForward', () => ({
+  hasMultipleSignedInAccounts: () => Promise.resolve(false)
+}));
+
 // * the reactions strip component is stubbed; the strip's creation CONDITION
 // * (the MENU-05 gate under test) lives in contextMenu.ts itself
 vi.mock('@components/chat/reactionsMenu', () => ({
