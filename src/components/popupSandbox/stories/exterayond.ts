@@ -183,6 +183,59 @@ defineStories('exterayond', [
         ]
       });
     }
+  },
+  {
+    id: 'exterayondDeletedMessages',
+    title: 'Deleted messages',
+    open: async(ctx) => {
+      const {default: showExterayondDeletedMessagesPopup} = await import('@components/popups/exterayondDeletedMessages');
+      const peerId = ctx.peer('private');
+      const now = Math.floor(Date.now() / 1000);
+      showExterayondDeletedMessagesPopup({
+        previewPeerTitles: {
+          [peerId]: 'Alice',
+          [peerId + 1]: 'Design Team'
+        },
+        previewRecords: [
+          {
+            key: `0:${peerId}:101`,
+            accountId: '0',
+            peerId,
+            mid: 101,
+            date: now - 3600,
+            deletedAt: now - 300,
+            message: {
+              _: 'message',
+              id: 101,
+              mid: 101,
+              peerId,
+              peer_id: {_: 'peerUser', user_id: peerId},
+              date: now - 3600,
+              message: 'Meet me at the cafe at 5pm instead of 4pm.',
+              pFlags: {}
+            } as any
+          },
+          {
+            key: `0:${peerId + 1}:204`,
+            accountId: '0',
+            peerId: peerId + 1,
+            mid: 204,
+            date: now - 7200,
+            deletedAt: now - 900,
+            message: {
+              _: 'message',
+              id: 204,
+              mid: 204,
+              peerId: peerId + 1,
+              peer_id: {_: 'peerChat', chat_id: 204},
+              date: now - 7200,
+              message: 'Uploading the updated Figma specs shortly.',
+              pFlags: {}
+            } as any
+          }
+        ]
+      });
+    }
   }
 ]);
 

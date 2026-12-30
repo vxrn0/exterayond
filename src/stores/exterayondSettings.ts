@@ -630,6 +630,14 @@ export const OE_DEFAULTS = {
   SaveDeletedMessageForBot: false,
   SaveLocalLastSeen: false,
   OEAyuSaveReadDate: false,
+  OEAyuSaveMedia: false,
+  OEAyuSaveMediaPrivate: true,
+  OEAyuSaveMediaGroups: true,
+  OEAyuSaveMediaChannels: false,
+  OEAyuSaveMediaBots: false,
+  OEAyuSaveMediaSaved: false,
+  OEAyuForwardProtectedAsCopy: false,
+  OEAyuFiltersEnabled: false,
   ReplyToDeletedAsQuote: true,
   AskBeforeOpeningStory: false,
   TranslucentDeletedMessages: true,
@@ -715,6 +723,11 @@ export const OE_DEFAULTS = {
   OEAiSystemPrompt: '',
   OEAiReplaceEditor: false,
   OEAiReplaceSummary: false,
+  OEAiTemperature: 0.7,
+  OEAiInsertAsQuote: false,
+  OEAiShowResponseOnly: false,
+  OEAiActiveProviderId: '',
+  OEAiActiveRoleId: '',
   /**
    * Seasonal canvas effects (`LOOK-06` & `W-7`): 0 Off, 1 Snow, 2 Fireworks.
    * Scope: 0 Header, 1 Chat, 2 Both.
@@ -911,7 +924,9 @@ const NUMERIC_RANGES: {[K in NumericKey]: readonly [min: number, max: number]} =
   OEGeneralStartupFolderId: [0, 999999],
   OEGeneralStartupFolderLastId: [0, 999999],
   /** Header title text mode: 0 Stock/Telegram, 1 Name, 2 Username, 3 Exterayond, 4 Custom. */
-  OEAppearanceTitleText: [0, 4]
+  OEAppearanceTitleText: [0, 4],
+  /** Built-in AI Assistant sampling temperature (`0.0..2.0`). */
+  OEAiTemperature: [0, 2]
 };
 
 /** A value of the wrong type or out of range falls back like an untrusted import. */
@@ -923,7 +938,8 @@ const clampAnySetting = (key: ExterayondSettingsKey, value: unknown): boolean | 
       return fallback;
     }
 
-    return Math.max(min, Math.min(max, key === 'stickerSize' ? value : Math.round(value)));
+    const isFloat = key === 'stickerSize' || key === 'OEAiTemperature';
+    return Math.max(min, Math.min(max, isFloat ? Math.round(value * 100) / 100 : Math.round(value)));
   }
 
   if(typeof fallback === 'string') {
@@ -1108,7 +1124,13 @@ const AYU_WORKER_KEYS = [
   'SaveDeletedMessageForBotUser',
   'SaveDeletedMessageForBot',
   'SaveLocalLastSeen',
-  'OEAyuSaveReadDate'
+  'OEAyuSaveReadDate',
+  'OEAyuSaveMedia',
+  'OEAyuSaveMediaPrivate',
+  'OEAyuSaveMediaGroups',
+  'OEAyuSaveMediaChannels',
+  'OEAyuSaveMediaBots',
+  'OEAyuSaveMediaSaved'
 ] as const satisfies readonly (keyof ExterayondAyuFlags)[];
 
 const pushAyuFlags = () => {
@@ -1127,7 +1149,13 @@ const pushAyuFlags = () => {
       SaveDeletedMessageForBotUser: exterayondSettings.SaveDeletedMessageForBotUser as boolean,
       SaveDeletedMessageForBot: exterayondSettings.SaveDeletedMessageForBot as boolean,
       SaveLocalLastSeen: exterayondSettings.SaveLocalLastSeen as boolean,
-      OEAyuSaveReadDate: exterayondSettings.OEAyuSaveReadDate as boolean
+      OEAyuSaveReadDate: exterayondSettings.OEAyuSaveReadDate as boolean,
+      OEAyuSaveMedia: exterayondSettings.OEAyuSaveMedia as boolean,
+      OEAyuSaveMediaPrivate: exterayondSettings.OEAyuSaveMediaPrivate as boolean,
+      OEAyuSaveMediaGroups: exterayondSettings.OEAyuSaveMediaGroups as boolean,
+      OEAyuSaveMediaChannels: exterayondSettings.OEAyuSaveMediaChannels as boolean,
+      OEAyuSaveMediaBots: exterayondSettings.OEAyuSaveMediaBots as boolean,
+      OEAyuSaveMediaSaved: exterayondSettings.OEAyuSaveMediaSaved as boolean
     });
   } catch(e) {
     // * no managers yet (tests, early import): the next auth event pushes it
@@ -1321,6 +1349,9 @@ export const disableAllAyuFeatures = () => {
   setExterayondSetting('SaveDeletedMessageForBot', false);
   setExterayondSetting('SaveLocalLastSeen', false);
   setExterayondSetting('OEAyuSaveReadDate', false);
+  setExterayondSetting('OEAyuSaveMedia', false);
+  setExterayondSetting('OEAyuForwardProtectedAsCopy', false);
+  setExterayondSetting('OEAyuFiltersEnabled', false);
   setExterayondSetting('AskBeforeOpeningStory', false);
   setExterayondSetting('TranslucentDeletedMessages', false);
   setExterayondSetting('UseDeletedIcon', false);

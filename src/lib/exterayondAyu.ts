@@ -28,6 +28,12 @@ export interface ExterayondAyuFlags {
   SaveDeletedMessageForBot: boolean;
   SaveLocalLastSeen: boolean;
   OEAyuSaveReadDate: boolean;
+  OEAyuSaveMedia: boolean;
+  OEAyuSaveMediaPrivate: boolean;
+  OEAyuSaveMediaGroups: boolean;
+  OEAyuSaveMediaChannels: boolean;
+  OEAyuSaveMediaBots: boolean;
+  OEAyuSaveMediaSaved: boolean;
 }
 
 export const DEFAULT_AYU_FLAGS: ExterayondAyuFlags = {
@@ -44,7 +50,13 @@ export const DEFAULT_AYU_FLAGS: ExterayondAyuFlags = {
   SaveDeletedMessageForBotUser: false,
   SaveDeletedMessageForBot: false,
   SaveLocalLastSeen: false,
-  OEAyuSaveReadDate: false
+  OEAyuSaveReadDate: false,
+  OEAyuSaveMedia: false,
+  OEAyuSaveMediaPrivate: true,
+  OEAyuSaveMediaGroups: true,
+  OEAyuSaveMediaChannels: false,
+  OEAyuSaveMediaBots: false,
+  OEAyuSaveMediaSaved: false
 };
 
 let workerAyuFlags: ExterayondAyuFlags = {...DEFAULT_AYU_FLAGS};
@@ -134,6 +146,28 @@ export const shouldSaveDeletedMessage = (
   return flags.SaveDeletedInChannels;
 };
 
+export const shouldSaveMediaForMessage = (
+  flags: ExterayondAyuFlags,
+  ctx: {
+    chatType: AyuChatKind;
+    isBotChat: boolean;
+    isSaved: boolean;
+  }
+): boolean => {
+  if(!flags.OEAyuSaveMedia) {
+    return false;
+  }
+  if(ctx.isSaved) {
+    return flags.OEAyuSaveMediaSaved;
+  }
+  if(ctx.isBotChat) {
+    return flags.OEAyuSaveMediaBots;
+  }
+  if(ctx.chatType === 'private') return flags.OEAyuSaveMediaPrivate;
+  if(ctx.chatType === 'group') return flags.OEAyuSaveMediaGroups;
+  return flags.OEAyuSaveMediaChannels;
+};
+
 export const shouldSaveEditedMessage = (
   flags: ExterayondAyuFlags,
   ctx: {
@@ -211,6 +245,368 @@ export interface AyuDbStats {
   editedCount: number;
   lastSeenCount?: number;
   readDatesCount?: number;
+  mediaCount?: number;
+  precacheCount?: number;
+}
+
+// ── AyuFilter (ReDoS-guarded regex rules) ────────────────────────────────────
+
+export const AYU_FILTERS_STORAGE_KEY = 'exterayond_ayu_filters';
+export const AYU_FILTER_MAX_PATTERN_LENGTH = 200;
+
+export type AyuFilterAction = 'hide' | 'flag';
+
+export interface AyuFilterRule {
+  id: string;
+  pattern: string;
+  caseInsensitive: boolean;
+  action: AyuFilterAction;
+  scopePeerId?: number;
+}
+
+export interface CompiledAyuFilter {
+  rule: AyuFilterRule;
+  regex: RegExp;
+}
+
+/**
+ * Compiles a user-supplied regex filter with ReDoS safety guards:
+ * - Rejects empty patterns or patterns longer than 200 characters.
+ * - Rejects backreferences (`\1`..`\9`).
+ * - Rejects nested quantifiers (e.g. `(a+)+`, `(.*a){2,}`, `([a-z]*)*`) and
+ *   repeated alternations (`(a|aa)+`) using a structural group scanner.
+ */
+export const compileAyuFilterRegex = (
+  pattern: string,
+  caseInsensitive: boolean
+): {regex: RegExp | null; error?: string} => {
+  if(!pattern || !pattern.trim()) {
+    return {regex: null, error: 'Pattern cannot be empty'};
+  }
+  if(pattern.length > AYU_FILTER_MAX_PATTERN_LENGTH) {
+    return {regex: null, error: `Pattern exceeds ${AYU_FILTER_MAX_PATTERN_LENGTH} characters`};
+  }
+
+  const stack: Array<{hasQuantifier: boolean; hasAlternation: boolean}> = [
+    {hasQuantifier: false, hasAlternation: false}
+  ];
+  let inCharClass = false;
+  let lastClosedGroup: {hasQuantifier: boolean; hasAlternation: boolean} | null = null;
+  let lastTokenWasQuantifier = false;
+
+  for(let i = 0; i < pattern.length; i++) {
+    const ch = pattern[i];
+    if(ch === '\\') {
+      const next = pattern[i + 1];
+      if(!next) break;
+      if(!inCharClass && next >= '1' && next <= '9') {
+        return {regex: null, error: 'Backreferences are not allowed in filters'};
+      }
+      i++;
+      lastClosedGroup = null;
+      lastTokenWasQuantifier = false;
+      continue;
+    }
+
+    if(inCharClass) {
+      if(ch === ']') {
+        inCharClass = false;
+      }
+      continue;
+    }
+
+    if(ch === '[') {
+      inCharClass = true;
+      lastClosedGroup = null;
+      lastTokenWasQuantifier = false;
+      continue;
+    }
+
+    if(ch === '(') {
+      stack.push({hasQuantifier: false, hasAlternation: false});
+      if(pattern[i + 1] === '?') {
+        const mod = pattern[i + 2];
+        if(mod === ':' || mod === '=' || mod === '!') {
+          i += 2;
+        } else if(mod === '<' && (pattern[i + 3] === '=' || pattern[i + 3] === '!')) {
+          i += 3;
+        }
+      }
+      lastClosedGroup = null;
+      lastTokenWasQuantifier = false;
+      continue;
+    }
+
+    if(ch === ')') {
+      if(stack.length > 1) {
+        const popped = stack.pop()!;
+        lastClosedGroup = popped;
+        const parent = stack[stack.length - 1];
+        if(popped.hasQuantifier) {
+          parent.hasQuantifier = true;
+        }
+      } else {
+        lastClosedGroup = null;
+      }
+      lastTokenWasQuantifier = false;
+      continue;
+    }
+
+    if(ch === '|') {
+      stack[stack.length - 1].hasAlternation = true;
+      lastClosedGroup = null;
+      lastTokenWasQuantifier = false;
+      continue;
+    }
+
+    let isQuantifier = false;
+    let isUnbounded = false;
+    if(ch === '*' || ch === '+') {
+      isQuantifier = true;
+      isUnbounded = true;
+      if(pattern[i + 1] === '?') {
+        i++;
+      }
+    } else if(ch === '?') {
+      if(lastTokenWasQuantifier) {
+        lastTokenWasQuantifier = false;
+        continue;
+      }
+      isQuantifier = true;
+    } else if(ch === '{') {
+      const rest = pattern.slice(i);
+      const braceMatch = /^\{(\d+)(,(\d*))?\}/.exec(rest);
+      if(braceMatch) {
+        isQuantifier = true;
+        const min = Number(braceMatch[1]);
+        const hasComma = braceMatch[2] !== undefined;
+        const max = braceMatch[3] ? Number(braceMatch[3]) : undefined;
+        isUnbounded = (hasComma && max === undefined) || (max !== undefined && max > 1) || min > 1;
+        i += braceMatch[0].length - 1;
+        if(pattern[i + 1] === '?') {
+          i++;
+        }
+      }
+    }
+
+    if(isQuantifier) {
+      if(lastClosedGroup) {
+        if(lastClosedGroup.hasQuantifier && (isUnbounded || ch !== '?')) {
+          return {regex: null, error: 'Nested quantifiers are rejected for safety (ReDoS protection)'};
+        }
+        if(lastClosedGroup.hasAlternation && isUnbounded) {
+          return {regex: null, error: 'Repeated alternation groups are rejected for safety (ReDoS protection)'};
+        }
+      }
+      stack[stack.length - 1].hasQuantifier = true;
+      lastTokenWasQuantifier = true;
+      lastClosedGroup = null;
+      continue;
+    }
+
+    lastClosedGroup = null;
+    lastTokenWasQuantifier = false;
+  }
+
+  try {
+    const regex = new RegExp(pattern, caseInsensitive ? 'i' : '');
+    return {regex};
+  } catch(err) {
+    return {regex: null, error: err instanceof Error ? err.message : 'Invalid regular expression'};
+  }
+};
+
+const filterListeners = new Set<() => void>();
+let cachedFilterRaw: string | null = null;
+let cachedFilterRules: AyuFilterRule[] = [];
+let cachedCompiledFilters: CompiledAyuFilter[] = [];
+
+const notifyFilterListeners = () => {
+  for(const cb of filterListeners) {
+    try {
+      cb();
+    } catch{}
+  }
+};
+
+export const onAyuFiltersChange = (listener: () => void): (() => void) => {
+  filterListeners.add(listener);
+  return () => {
+    filterListeners.delete(listener);
+  };
+};
+
+const sanitizeAyuFilterRule = (raw: unknown): AyuFilterRule | null => {
+  if(!raw || typeof raw !== 'object') return null;
+  const obj = raw as Record<string, unknown>;
+  if(typeof obj.id !== 'string' || !obj.id.trim()) return null;
+  if(typeof obj.pattern !== 'string') return null;
+  const caseInsensitive = obj.caseInsensitive === true;
+  const action: AyuFilterAction = obj.action === 'flag' ? 'flag' : 'hide';
+  const compiled = compileAyuFilterRegex(obj.pattern, caseInsensitive);
+  if(!compiled.regex) return null;
+  const scopePeerId =
+    typeof obj.scopePeerId === 'number' && Number.isSafeInteger(obj.scopePeerId) && obj.scopePeerId !== 0 ?
+      obj.scopePeerId :
+      undefined;
+  return {
+    id: obj.id.trim(),
+    pattern: obj.pattern,
+    caseInsensitive,
+    action,
+    ...(scopePeerId !== undefined ? {scopePeerId} : {})
+  };
+};
+
+const rebuildCompiledFilters = (rules: AyuFilterRule[]) => {
+  const compiled: CompiledAyuFilter[] = [];
+  for(const rule of rules) {
+    const res = compileAyuFilterRegex(rule.pattern, rule.caseInsensitive);
+    if(res.regex) {
+      compiled.push({rule, regex: res.regex});
+    }
+  }
+  cachedFilterRules = rules;
+  cachedCompiledFilters = compiled;
+};
+
+export const loadAyuFilters = (): AyuFilterRule[] => {
+  try {
+    const raw = globalThis.localStorage?.getItem(AYU_FILTERS_STORAGE_KEY) ?? '';
+    if(raw === cachedFilterRaw) {
+      return cachedFilterRules;
+    }
+    cachedFilterRaw = raw;
+    if(!raw) {
+      rebuildCompiledFilters([]);
+      return cachedFilterRules;
+    }
+    const parsed = JSON.parse(raw);
+    if(!Array.isArray(parsed)) {
+      rebuildCompiledFilters([]);
+      return cachedFilterRules;
+    }
+    const rules: AyuFilterRule[] = [];
+    for(const item of parsed) {
+      const rule = sanitizeAyuFilterRule(item);
+      if(rule) rules.push(rule);
+    }
+    rebuildCompiledFilters(rules);
+    return cachedFilterRules;
+  } catch{
+    return cachedFilterRules;
+  }
+};
+
+export const saveAyuFilters = (rules: AyuFilterRule[]): void => {
+  const sanitized: AyuFilterRule[] = [];
+  for(const rule of rules) {
+    const clean = sanitizeAyuFilterRule(rule);
+    if(clean) sanitized.push(clean);
+  }
+  const serialized = JSON.stringify(sanitized);
+  cachedFilterRaw = serialized;
+  rebuildCompiledFilters(sanitized);
+  try {
+    if(sanitized.length > 0) {
+      globalThis.localStorage?.setItem(AYU_FILTERS_STORAGE_KEY, serialized);
+    } else {
+      globalThis.localStorage?.removeItem(AYU_FILTERS_STORAGE_KEY);
+      cachedFilterRaw = '';
+    }
+  } catch{}
+  notifyFilterListeners();
+};
+
+export const upsertAyuFilter = (rule: AyuFilterRule): {ok: boolean; error?: string; rules: AyuFilterRule[]} => {
+  const check = compileAyuFilterRegex(rule.pattern, rule.caseInsensitive);
+  if(!check.regex) {
+    return {ok: false, error: check.error || 'Invalid pattern', rules: loadAyuFilters()};
+  }
+  const current = loadAyuFilters().slice();
+  const idx = current.findIndex((r) => r.id === rule.id);
+  const clean: AyuFilterRule = {
+    id: rule.id || `flt_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+    pattern: rule.pattern,
+    caseInsensitive: !!rule.caseInsensitive,
+    action: rule.action === 'flag' ? 'flag' : 'hide',
+    ...(typeof rule.scopePeerId === 'number' && Number.isSafeInteger(rule.scopePeerId) && rule.scopePeerId !== 0 ?
+      {scopePeerId: rule.scopePeerId} :
+      {})
+  };
+  if(idx >= 0) current[idx] = clean;
+  else current.push(clean);
+  saveAyuFilters(current);
+  return {ok: true, rules: current};
+};
+
+export const deleteAyuFilter = (id: string): AyuFilterRule[] => {
+  const next = loadAyuFilters().filter((r) => r.id !== id);
+  saveAyuFilters(next);
+  return next;
+};
+
+export const matchAyuFilters = (
+  text: string,
+  peerId?: number
+): {action: AyuFilterAction; rule: AyuFilterRule} | null => {
+  if(!text) return null;
+  loadAyuFilters();
+  if(!cachedCompiledFilters.length) return null;
+
+  let flagged: {action: AyuFilterAction; rule: AyuFilterRule} | null = null;
+  for(const entry of cachedCompiledFilters) {
+    const scope = entry.rule.scopePeerId;
+    if(scope !== undefined && peerId !== undefined && scope !== peerId) {
+      continue;
+    }
+    if(entry.regex.test(text)) {
+      if(entry.rule.action === 'hide') {
+        return {action: 'hide', rule: entry.rule};
+      }
+      if(!flagged) {
+        flagged = {action: 'flag', rule: entry.rule};
+      }
+    }
+  }
+  return flagged;
+};
+
+// ── Pre-cache & media cache records ──────────────────────────────────────────
+
+export interface AyuPrecacheRecord {
+  key: string;
+  accountId: string;
+  peerId: number;
+  mid: number;
+  threadId?: number;
+  chatType: AyuChatKind;
+  isArchived: boolean;
+  isBotChat: boolean;
+  isFromBot: boolean;
+  date: number;
+  editDate?: number;
+  lastAccess: number;
+  message: Message.message;
+}
+
+export interface AyuMediaRecord {
+  key: string;
+  accountId: string;
+  peerId: number;
+  mid: number;
+  mediaType: 'photo' | 'document' | 'sticker' | 'video' | 'voice' | 'audio' | 'other';
+  id?: string;
+  mimeType?: string;
+  fileName?: string;
+  size?: number;
+  width?: number;
+  height?: number;
+  duration?: number;
+  strippedThumb?: number[];
+  blob?: Blob;
+  date: number;
+  lastAccess: number;
 }
 
 export interface AyuDatabaseExport {
@@ -355,6 +751,54 @@ export const getDeletedMessagesForPeer = async(
   } catch{
     return [];
   }
+};
+
+export const getAllDeletedMessages = async(
+  accountId: string
+): Promise<AyuDeletedMessageRecord[]> => {
+  const list = await getAllByAccount<AyuDeletedMessageRecord>(STORE_DELETED, memoryDeleted, accountId);
+  return list.sort((a, b) => b.deletedAt - a.deletedAt || b.mid - a.mid);
+};
+
+export const deleteDeletedMessageRecord = async(
+  accountId: string,
+  peerId: number,
+  mid: number
+): Promise<void> => {
+  const key = makeDeletedKey(accountId, peerId, mid);
+  memoryDeleted.delete(key);
+  const db = await openAyuDb();
+  if(!db) return;
+  try {
+    const tx = db.transaction(STORE_DELETED, 'readwrite');
+    tx.objectStore(STORE_DELETED).delete(key);
+    await txDone(tx);
+  } catch{}
+};
+
+export const clearDeletedMessages = async(
+  accountId: string,
+  peerId?: number
+): Promise<void> => {
+  for(const [key, rec] of memoryDeleted) {
+    if(rec.accountId === accountId && (peerId === undefined || rec.peerId === peerId)) {
+      memoryDeleted.delete(key);
+    }
+  }
+  const db = await openAyuDb();
+  if(!db) return;
+  try {
+    const readTx = db.transaction(STORE_DELETED, 'readonly');
+    const store = readTx.objectStore(STORE_DELETED);
+    const keys = peerId !== undefined ?
+      await reqToPromise(store.index('byAccountPeer').getAllKeys(IDBKeyRange.only([accountId, peerId]))) :
+      await reqToPromise(store.index('byAccount').getAllKeys(IDBKeyRange.only(accountId)));
+    if(!keys.length) return;
+    const writeTx = db.transaction(STORE_DELETED, 'readwrite');
+    const writeStore = writeTx.objectStore(STORE_DELETED);
+    for(const key of keys) writeStore.delete(key);
+    await txDone(writeTx);
+  } catch{}
 };
 
 export const saveEditedMessageRecord = async(record: AyuEditedMessageRecord): Promise<void> => {
@@ -524,18 +968,350 @@ export const getSavedReadDateForMessage = async(
   return earliest;
 };
 
+// ── Persistent bounded LRU caches (`exterayond_ayu_precache`, `exterayond_ayu_media`) ──
+
+export const AYU_PRECACHE_DB_NAME = 'exterayond_ayu_precache';
+export const AYU_PRECACHE_STORE = 'messages';
+export const AYU_PRECACHE_MAX_ENTRIES = 5000;
+
+export const AYU_MEDIA_DB_NAME = 'exterayond_ayu_media';
+export const AYU_MEDIA_STORE = 'media';
+export const AYU_MEDIA_MAX_ENTRIES = 500;
+export const AYU_MEDIA_MAX_BLOB_BYTES = 2 * 1024 * 1024;
+
+const memoryPrecache = new Map<string, AyuPrecacheRecord>();
+const memoryMedia = new Map<string, AyuMediaRecord>();
+
+let precacheDbPromise: Promise<IDBDatabase | null> | undefined;
+let mediaDbPromise: Promise<IDBDatabase | null> | undefined;
+
+const openLruDb = (name: string, storeName: string): Promise<IDBDatabase | null> => {
+  if(typeof indexedDB === 'undefined') {
+    return Promise.resolve(null);
+  }
+  return new Promise<IDBDatabase | null>((resolve) => {
+    try {
+      const req = indexedDB.open(name, 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if(!db.objectStoreNames.contains(storeName)) {
+          const store = db.createObjectStore(storeName, {keyPath: 'key'});
+          store.createIndex('byAccount', 'accountId', {unique: false});
+          store.createIndex('byLastAccess', 'lastAccess', {unique: false});
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => resolve(null);
+    } catch{
+      resolve(null);
+    }
+  });
+};
+
+const openPrecacheDb = (): Promise<IDBDatabase | null> => {
+  if(!precacheDbPromise) {
+    precacheDbPromise = openLruDb(AYU_PRECACHE_DB_NAME, AYU_PRECACHE_STORE);
+  }
+  return precacheDbPromise;
+};
+
+const openMediaDb = (): Promise<IDBDatabase | null> => {
+  if(!mediaDbPromise) {
+    mediaDbPromise = openLruDb(AYU_MEDIA_DB_NAME, AYU_MEDIA_STORE);
+  }
+  return mediaDbPromise;
+};
+
+const evictMemoryLru = <T extends {lastAccess: number}>(
+  map: Map<string, T>,
+  maxEntries: number
+): void => {
+  if(map.size <= maxEntries) return;
+  const entries = Array.from(map.entries()).sort((a, b) => a[1].lastAccess - b[1].lastAccess);
+  const toDelete = entries.length - maxEntries;
+  for(let i = 0; i < toDelete; i++) {
+    map.delete(entries[i][0]);
+  }
+};
+
+const evictIdbLru = async(
+  db: IDBDatabase,
+  storeName: string,
+  maxEntries: number
+): Promise<void> => {
+  try {
+    const countTx = db.transaction(storeName, 'readonly');
+    const count = await reqToPromise(countTx.objectStore(storeName).count());
+    if(count <= maxEntries) return;
+
+    const toEvict = count - maxEntries;
+    const tx = db.transaction(storeName, 'readwrite');
+    const idx = tx.objectStore(storeName).index('byLastAccess');
+    let removed = 0;
+    await new Promise<void>((resolve) => {
+      const cursorReq = idx.openCursor();
+      cursorReq.onsuccess = () => {
+        const cursor = cursorReq.result;
+        if(!cursor || removed >= toEvict) {
+          resolve();
+          return;
+        }
+        cursor.delete();
+        removed++;
+        cursor.continue();
+      };
+      cursorReq.onerror = () => resolve();
+    });
+    await txDone(tx);
+  } catch{}
+};
+
+const countByAccount = async(
+  dbPromiseFn: () => Promise<IDBDatabase | null>,
+  storeName: string,
+  memory: Map<string, {accountId: string}>,
+  accountId: string
+): Promise<number> => {
+  const db = await dbPromiseFn();
+  if(!db) {
+    let count = 0;
+    for(const rec of memory.values()) {
+      if(rec.accountId === accountId) count++;
+    }
+    return count;
+  }
+  try {
+    const tx = db.transaction(storeName, 'readonly');
+    return await reqToPromise(tx.objectStore(storeName).index('byAccount').count(IDBKeyRange.only(accountId)));
+  } catch{
+    return 0;
+  }
+};
+
+const clearLruByAccount = async(
+  dbPromiseFn: () => Promise<IDBDatabase | null>,
+  storeName: string,
+  memory: Map<string, {accountId: string}>,
+  accountId: string
+): Promise<void> => {
+  for(const [key, rec] of memory) {
+    if(rec.accountId === accountId) memory.delete(key);
+  }
+  const db = await dbPromiseFn();
+  if(!db) return;
+  try {
+    const readTx = db.transaction(storeName, 'readonly');
+    const keys = await reqToPromise(readTx.objectStore(storeName).index('byAccount').getAllKeys(IDBKeyRange.only(accountId)));
+    if(!keys.length) return;
+    const writeTx = db.transaction(storeName, 'readwrite');
+    const store = writeTx.objectStore(storeName);
+    for(const key of keys) store.delete(key);
+    await txDone(writeTx);
+  } catch{}
+};
+
+export const precacheAyuMessage = async(record: AyuPrecacheRecord): Promise<void> => {
+  const entry: AyuPrecacheRecord = {
+    ...record,
+    lastAccess: record.lastAccess || Date.now()
+  };
+  const db = await openPrecacheDb();
+  if(!db) {
+    memoryPrecache.set(entry.key, entry);
+    evictMemoryLru(memoryPrecache, AYU_PRECACHE_MAX_ENTRIES);
+    return;
+  }
+  try {
+    const tx = db.transaction(AYU_PRECACHE_STORE, 'readwrite');
+    tx.objectStore(AYU_PRECACHE_STORE).put(entry);
+    await txDone(tx);
+    await evictIdbLru(db, AYU_PRECACHE_STORE, AYU_PRECACHE_MAX_ENTRIES);
+  } catch{
+    memoryPrecache.set(entry.key, entry);
+    evictMemoryLru(memoryPrecache, AYU_PRECACHE_MAX_ENTRIES);
+  }
+};
+
+export const getPrecachedAyuMessage = async(
+  accountId: string,
+  peerId: number,
+  mid: number
+): Promise<AyuPrecacheRecord | undefined> => {
+  const key = makeDeletedKey(accountId, peerId, mid);
+  const db = await openPrecacheDb();
+  if(!db) {
+    const rec = memoryPrecache.get(key);
+    if(rec) rec.lastAccess = Date.now();
+    return rec;
+  }
+  try {
+    const tx = db.transaction(AYU_PRECACHE_STORE, 'readonly');
+    const rec = await reqToPromise(tx.objectStore(AYU_PRECACHE_STORE).get(key)) as AyuPrecacheRecord | undefined;
+    return rec;
+  } catch{
+    return memoryPrecache.get(key);
+  }
+};
+
+export const removePrecachedAyuMessage = async(
+  accountId: string,
+  peerId: number,
+  mid: number
+): Promise<void> => {
+  const key = makeDeletedKey(accountId, peerId, mid);
+  memoryPrecache.delete(key);
+  const db = await openPrecacheDb();
+  if(!db) return;
+  try {
+    const tx = db.transaction(AYU_PRECACHE_STORE, 'readwrite');
+    tx.objectStore(AYU_PRECACHE_STORE).delete(key);
+    await txDone(tx);
+  } catch{}
+};
+
+/**
+ * Extracts lightweight media metadata (and any inline stripped thumbnail bytes)
+ * from a Telegram message without fetching remote network blobs.
+ */
+export const extractAyuMediaMetadata = (
+  accountId: string,
+  peerId: number,
+  message: Message.message
+): AyuMediaRecord | null => {
+  const media = message.media;
+  if(!media) return null;
+  const now = Date.now();
+  const base = {
+    key: makeDeletedKey(accountId, peerId, message.mid),
+    accountId,
+    peerId,
+    mid: message.mid,
+    date: message.date || Math.floor(now / 1000),
+    lastAccess: now
+  };
+
+  if(media._ === 'messageMediaPhoto' && media.photo?._ === 'photo') {
+    const photo = media.photo;
+    const stripped = photo.sizes?.find((s) => s._ === 'photoStrippedSize');
+    const largest = photo.sizes?.reduce<{w?: number; h?: number; size?: number}>((acc, s) => {
+      if(s._ === 'photoSize' || s._ === 'photoSizeProgressive') {
+        const sz = s._ === 'photoSize' ? s.size : (s.sizes?.[s.sizes.length - 1] ?? 0);
+        if(sz >= (acc.size ?? 0)) return {w: s.w, h: s.h, size: sz};
+      }
+      return acc;
+    }, {});
+    return {
+      ...base,
+      mediaType: 'photo',
+      id: String(photo.id),
+      width: largest?.w,
+      height: largest?.h,
+      size: largest?.size,
+      strippedThumb: stripped && stripped.bytes ? Array.from(stripped.bytes) : undefined
+    };
+  }
+
+  if(media._ === 'messageMediaDocument' && media.document?._ === 'document') {
+    const doc = media.document;
+    let mediaType: AyuMediaRecord['mediaType'] = 'document';
+    let fileName: string | undefined;
+    let width: number | undefined;
+    let height: number | undefined;
+    let duration: number | undefined;
+    for(const attr of doc.attributes ?? []) {
+      if(attr._ === 'documentAttributeFilename') fileName = attr.file_name;
+      else if(attr._ === 'documentAttributeSticker') mediaType = 'sticker';
+      else if(attr._ === 'documentAttributeVideo') {
+        mediaType = 'video';
+        width = attr.w;
+        height = attr.h;
+        duration = attr.duration;
+      } else if(attr._ === 'documentAttributeAudio') {
+        mediaType = attr.pFlags?.voice ? 'voice' : 'audio';
+        duration = attr.duration;
+      } else if(attr._ === 'documentAttributeImageSize') {
+        width = attr.w;
+        height = attr.h;
+      }
+    }
+    const stripped = doc.thumbs?.find((s) => s._ === 'photoStrippedSize');
+    return {
+      ...base,
+      mediaType,
+      id: String(doc.id),
+      mimeType: doc.mime_type,
+      fileName,
+      size: typeof doc.size === 'number' ? doc.size : undefined,
+      width,
+      height,
+      duration,
+      strippedThumb: stripped && stripped.bytes ? Array.from(stripped.bytes) : undefined
+    };
+  }
+
+  return null;
+};
+
+export const saveAyuMediaRecord = async(record: AyuMediaRecord): Promise<void> => {
+  const safeBlob = record.blob && record.blob.size <= AYU_MEDIA_MAX_BLOB_BYTES ? record.blob : undefined;
+  const entry: AyuMediaRecord = {
+    ...record,
+    blob: safeBlob,
+    lastAccess: record.lastAccess || Date.now()
+  };
+  const db = await openMediaDb();
+  if(!db) {
+    memoryMedia.set(entry.key, entry);
+    evictMemoryLru(memoryMedia, AYU_MEDIA_MAX_ENTRIES);
+    return;
+  }
+  try {
+    const tx = db.transaction(AYU_MEDIA_STORE, 'readwrite');
+    tx.objectStore(AYU_MEDIA_STORE).put(entry);
+    await txDone(tx);
+    await evictIdbLru(db, AYU_MEDIA_STORE, AYU_MEDIA_MAX_ENTRIES);
+  } catch{
+    memoryMedia.set(entry.key, entry);
+    evictMemoryLru(memoryMedia, AYU_MEDIA_MAX_ENTRIES);
+  }
+};
+
+export const getAyuMediaRecord = async(
+  accountId: string,
+  peerId: number,
+  mid: number
+): Promise<AyuMediaRecord | undefined> => {
+  const key = makeDeletedKey(accountId, peerId, mid);
+  const db = await openMediaDb();
+  if(!db) {
+    const rec = memoryMedia.get(key);
+    if(rec) rec.lastAccess = Date.now();
+    return rec;
+  }
+  try {
+    const tx = db.transaction(AYU_MEDIA_STORE, 'readonly');
+    return await reqToPromise(tx.objectStore(AYU_MEDIA_STORE).get(key)) as AyuMediaRecord | undefined;
+  } catch{
+    return memoryMedia.get(key);
+  }
+};
+
 export const getAyuDbStats = async(accountId: string): Promise<AyuDbStats> => {
-  const [deleted, edited, lastSeen, readDates] = await Promise.all([
+  const [deleted, edited, lastSeen, readDates, mediaCount, precacheCount] = await Promise.all([
     getAllByAccount<AyuDeletedMessageRecord>(STORE_DELETED, memoryDeleted, accountId),
     getAllByAccount<AyuEditedMessageRecord>(STORE_EDITED, memoryEdited, accountId),
     getAllByAccount<AyuLastSeenRecord>(STORE_LAST_SEEN, memoryLastSeen, accountId),
-    getAllByAccount<AyuReadDateRecord>(STORE_READ_DATES, memoryReadDates, accountId)
+    getAllByAccount<AyuReadDateRecord>(STORE_READ_DATES, memoryReadDates, accountId),
+    countByAccount(openMediaDb, AYU_MEDIA_STORE, memoryMedia, accountId),
+    countByAccount(openPrecacheDb, AYU_PRECACHE_STORE, memoryPrecache, accountId)
   ]);
   return {
     deletedCount: deleted.length,
     editedCount: edited.length,
     lastSeenCount: lastSeen.length,
-    readDatesCount: readDates.length
+    readDatesCount: readDates.length,
+    mediaCount,
+    precacheCount
   };
 };
 
@@ -707,6 +1483,11 @@ export const clearAyuDatabase = async(accountId: string): Promise<void> => {
     if(rec.accountId === accountId) memoryReadDates.delete(key);
   }
 
+  await Promise.all([
+    clearLruByAccount(openPrecacheDb, AYU_PRECACHE_STORE, memoryPrecache, accountId),
+    clearLruByAccount(openMediaDb, AYU_MEDIA_STORE, memoryMedia, accountId)
+  ]);
+
   const db = await openAyuDb();
   if(!db) return;
 
@@ -734,5 +1515,10 @@ export const resetAyuMemoryForTests = () => {
   memoryEdited.clear();
   memoryLastSeen.clear();
   memoryReadDates.clear();
+  memoryPrecache.clear();
+  memoryMedia.clear();
+  cachedFilterRaw = null;
+  cachedFilterRules = [];
+  cachedCompiledFilters = [];
   workerAyuFlags = {...DEFAULT_AYU_FLAGS};
 };

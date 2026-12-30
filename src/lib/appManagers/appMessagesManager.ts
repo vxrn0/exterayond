@@ -113,23 +113,33 @@ import {getExterayondGhostFlags, ghostBlocksTyping, ghostOfflineAfterSendApplies
 import type {ExterayondGhostFlags, ExterayondGhostSendMethod} from '@lib/exterayondGhost';
 import {
   clearAyuDatabase as clearAyuDbStorage,
+  clearDeletedMessages as clearDeletedMessagesStorage,
   cloneMessageForAyuStorage,
+  deleteDeletedMessageRecord,
   exportAyuDatabase as exportAyuDbStorage,
+  extractAyuMediaMetadata,
+  getAllDeletedMessages,
   getAyuDbStats as getAyuDbStatsStorage,
+  getAyuMediaRecord as getAyuMediaRecordStorage,
   getDeletedMessagesForPeer,
   getEditHistoryForMessage,
   getExterayondAyuFlags,
+  getPrecachedAyuMessage,
   getSavedReadDateForMessage,
   importAyuDatabase as importAyuDbStorage,
   makeDeletedKey,
   makeEditedKey,
   makeReadDateKey,
+  precacheAyuMessage,
+  removePrecachedAyuMessage,
+  saveAyuMediaRecord,
   saveDeletedMessageRecord,
   saveEditedMessageRecord,
   saveReadDateRecord,
   setExterayondAyuFlags as storeAyuFlags,
   shouldSaveDeletedMessage,
-  shouldSaveEditedMessage
+  shouldSaveEditedMessage,
+  shouldSaveMediaForMessage
 } from '@lib/exterayondAyu';
 import type {AyuChatKind, AyuDeletedMessageRecord, ExterayondAyuFlags} from '@lib/exterayondAyu';
 import formatStarsAmount from '@appManagers/utils/payments/formatStarsAmount';
@@ -7218,7 +7228,21 @@ export class AppMessagesManager extends AppManager {
       });
     }
 
-    return storage?.set(mid, message);
+    const result = storage?.set(mid, message);
+
+    if(
+      storage?.type === 'history' &&
+      storage.peerId !== GLOBAL_HISTORY_PEER_ID &&
+      message._ === 'message' &&
+      !isTempId(mid)
+    ) {
+      const ayuFlags = getExterayondAyuFlags();
+      if(ayuFlags.EnableSaveDeletedMessages || ayuFlags.OEAyuSaveMedia) {
+        this.maybeCacheAyuMessage(message, ayuFlags);
+      }
+    }
+
+    return result;
   }
 
   public deleteMessageFromStorage(storage: MessagesStorage, mid: number) {
@@ -7369,6 +7393,102 @@ export class AppMessagesManager extends AppManager {
   }
 
   private ayuDeletedCache = new Map<PeerId, Promise<AyuDeletedMessageRecord[]>>();
+  private ayuPrecacheSeen = new Map<string, number>();
+
+  private maybeCacheAyuMessage(message: Message.message, ayuFlags: ExterayondAyuFlags) {
+    const peerId = message.peerId;
+    const mid = message.mid;
+    if(!peerId || !mid) return;
+    const accountId = this.getAyuAccountId();
+    const version = message.edit_date || message.date || 0;
+    const seenKey = `${accountId}:${peerId}:${mid}`;
+    const chatType = this.getAyuChatKind(peerId);
+    const isBotChat = peerId.isUser() && this.appUsersManager.isBot(peerId.toUserId());
+    const isSaved = peerId === this.rootScope.myId;
+
+    if(ayuFlags.EnableSaveDeletedMessages && this.ayuPrecacheSeen.get(seenKey) !== version) {
+      if(this.ayuPrecacheSeen.size > 10_000) {
+        this.ayuPrecacheSeen.clear();
+      }
+      this.ayuPrecacheSeen.set(seenKey, version);
+      const isArchived = this.isAyuPeerArchived(peerId);
+      const fromId = message.fromId;
+      const isFromBot = !!fromId && fromId.isUser() && this.appUsersManager.isBot(fromId.toUserId());
+      const isForum = this.appPeersManager.isForum(peerId);
+      const isBotforum = this.appPeersManager.isBotforum(peerId);
+      const threadId = (isForum || isBotforum) ?
+        getMessageThreadId(message, {isForum, isBotforum}) :
+        undefined;
+      try {
+        const snapshot = cloneMessageForAyuStorage(message);
+        delete (snapshot as any).exterayondDeleted;
+        void precacheAyuMessage({
+          key: makeDeletedKey(accountId, peerId, mid),
+          accountId,
+          peerId,
+          mid,
+          threadId,
+          chatType,
+          isArchived,
+          isBotChat,
+          isFromBot,
+          date: message.date || Math.floor(Date.now() / 1000),
+          editDate: message.edit_date,
+          lastAccess: Date.now(),
+          message: snapshot
+        });
+      } catch{}
+    }
+
+    if(ayuFlags.OEAyuSaveMedia && message.media && shouldSaveMediaForMessage(ayuFlags, {
+      chatType,
+      isBotChat,
+      isSaved
+    })) {
+      const mediaRecord = extractAyuMediaMetadata(accountId, peerId, message);
+      if(mediaRecord) {
+        void saveAyuMediaRecord(mediaRecord);
+      }
+    }
+  }
+
+  private async rescueAyuDeletedFromPrecache(
+    peerId: PeerId,
+    missingMids: number[],
+    ayuFlags: ExterayondAyuFlags
+  ) {
+    const accountId = this.getAyuAccountId();
+    for(const mid of missingMids) {
+      const cached = await getPrecachedAyuMessage(accountId, peerId, mid);
+      if(!cached) continue;
+      if(!shouldSaveDeletedMessage(ayuFlags, {
+        peerId,
+        chatType: cached.chatType,
+        isArchived: cached.isArchived,
+        isBotChat: cached.isBotChat,
+        isFromBot: cached.isFromBot,
+        isService: false
+      })) {
+        continue;
+      }
+      const deletedAt = Math.floor(Date.now() / 1000);
+      const msg = cached.message;
+      (msg as any).exterayondDeleted = true;
+      (msg as any).exterayondDeletedAt = deletedAt;
+      this.ayuDeletedCache.delete(peerId);
+      await saveDeletedMessageRecord({
+        key: makeDeletedKey(accountId, peerId, mid),
+        accountId,
+        peerId,
+        mid,
+        threadId: cached.threadId,
+        date: cached.date || deletedAt,
+        deletedAt,
+        message: msg
+      });
+      await removePrecachedAyuMessage(accountId, peerId, mid);
+    }
+  }
 
   private getAyuAccountId(): string {
     return String(this.rootScope.myId || '0');
@@ -7409,6 +7529,32 @@ export class AppMessagesManager extends AppManager {
     return getSavedReadDateForMessage(this.getAyuAccountId(), peerId, mid);
   }
 
+  public getAyuDeletedMessages(peerId?: PeerId) {
+    const accountId = this.getAyuAccountId();
+    if(peerId !== undefined) {
+      return getDeletedMessagesForPeer(accountId, peerId);
+    }
+    return getAllDeletedMessages(accountId);
+  }
+
+  public async deleteAyuDeletedMessage(peerId: PeerId, mid: number) {
+    await deleteDeletedMessageRecord(this.getAyuAccountId(), peerId, mid);
+    this.ayuDeletedCache.delete(peerId);
+  }
+
+  public async clearAyuDeletedMessages(peerId?: PeerId) {
+    await clearDeletedMessagesStorage(this.getAyuAccountId(), peerId);
+    if(peerId !== undefined) {
+      this.ayuDeletedCache.delete(peerId);
+    } else {
+      this.ayuDeletedCache.clear();
+    }
+  }
+
+  public getAyuMediaRecord(peerId: PeerId, mid: number) {
+    return getAyuMediaRecordStorage(this.getAyuAccountId(), peerId, mid);
+  }
+
   public getAyuDbStats() {
     return getAyuDbStatsStorage(this.getAyuAccountId());
   }
@@ -7427,6 +7573,7 @@ export class AppMessagesManager extends AppManager {
   public async clearAyuDatabase() {
     await clearAyuDbStorage(this.getAyuAccountId());
     this.ayuDeletedCache.clear();
+    this.ayuPrecacheSeen.clear();
     this.appUsersManager.clearAyuLastSeenCache();
   }
 
@@ -13263,6 +13410,7 @@ export class AppMessagesManager extends AppManager {
       const isBotforum = this.appPeersManager.isBotforum(peerId);
       const keptMids: number[] = [];
       const remainingMids: number[] = [];
+      const missingMids: number[] = [];
 
       for(const mid of mids) {
         const msg = this.getMessageFromStorage(storage, mid);
@@ -13295,6 +13443,7 @@ export class AppMessagesManager extends AppManager {
               deletedAt,
               message: cloneMessageForAyuStorage(msg)
             });
+            void removePrecachedAyuMessage(this.getAyuAccountId(), peerId, mid);
             this.rootScope.dispatchEvent('message_edit', {
               storageKey: storage.key,
               peerId,
@@ -13303,8 +13452,14 @@ export class AppMessagesManager extends AppManager {
             });
             continue;
           }
+        } else if(!msg) {
+          missingMids.push(mid);
         }
         remainingMids.push(mid);
+      }
+
+      if(missingMids.length) {
+        void this.rescueAyuDeletedFromPrecache(peerId, missingMids, ayuFlags);
       }
 
       if(keptMids.length) {

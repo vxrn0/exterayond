@@ -2,8 +2,8 @@
  * The `.extera` import/export contract, ported from exteraless
  * `backup/EtgBackup.java` and aligned with `exteraGram v13.2.2` / `exteraless v13.3.1`.
  * JSON, top-level sections named after the SharedPreferences files (`exteraconfig`,
- * `pillstackconfig`, `mainconfig`), bidirectional sync of `custompills`, plus
- * recognition of `aiConfig` (camelCase) as unsupported until implemented.
+ * `pillstackconfig`, `mainconfig`), bidirectional sync of `custompills` and `aiConfig`
+ * (roles, active role, temperature, insertAsQuote, showResponseOnly — never API keys).
  *
  * Security: `pluginsSafeMode`, `pluginsDevMode`, and `pluginsDisableArtOpts` are
  * strictly excluded from both export and import (matching `PreferencesUtils.java:77-82`).
@@ -14,6 +14,7 @@ import type {FormatterArguments} from '@lib/langPack';
 import {isArchiveHidden, setArchiveHidden} from '@stores/exterayondPreferences';
 import {applyMainMenuHalf, isMainMenuCustomized, resolveMainMenuLayout, isMenuIdArray, remapExteraGramMenuIds} from '@stores/exterayondMenuLayout';
 import {importCustomPillsJson, loadCustomPills, type CustomPillDefinition} from '@lib/exterayondCustomPills';
+import {countRecognizedAiConfigKeys, exportAiConfigForBackup, importAiConfigFromBackup} from '@lib/exterayondAi';
 import {invisibleEncryptor} from './invisibleEncryptor';
 
 export const EXTENSION = '.extera';
@@ -442,6 +443,11 @@ export const etgBackup = {
       root[SECTION_CUSTOM_PILLS] = {pills: customPills};
     }
 
+    const aiConfig = exportAiConfigForBackup();
+    if(aiConfig) {
+      root[SECTION_AI_CONFIG] = aiConfig as unknown as Record<string, unknown>;
+    }
+
     const json = JSON.stringify(root, null, 2);
     return encrypt ? invisibleEncryptor.encode(json) : json;
   },
@@ -502,7 +508,11 @@ export const etgBackup = {
         }
       }
 
-      if(isNonEmptyObject(root[SECTION_AI_CONFIG])) unsupportedSet.add(SECTION_AI_CONFIG);
+      if(isNonEmptyObject(root[SECTION_AI_CONFIG])) {
+        const aiCount = countRecognizedAiConfigKeys(root[SECTION_AI_CONFIG]);
+        if(aiCount > 0) knownCount += aiCount;
+        else unsupportedSet.add(SECTION_AI_CONFIG);
+      }
       const customPillsInBackup = extractBackupCustomPills(root[SECTION_CUSTOM_PILLS]);
       if(customPillsInBackup.length > 0) {
         knownCount += customPillsInBackup.length;
@@ -594,7 +604,17 @@ export const etgBackup = {
       }
     }
 
-    if(isNonEmptyObject(root[SECTION_AI_CONFIG])) unsupportedSet.add(SECTION_AI_CONFIG);
+    if(isNonEmptyObject(root[SECTION_AI_CONFIG])) {
+      const {appliedCount, settings: aiSettings} = importAiConfigFromBackup(root[SECTION_AI_CONFIG]);
+      if(appliedCount > 0) {
+        for(const [k, v] of Object.entries(aiSettings)) {
+          apply(k as ExterayondSettingsKey, v as boolean | number | string);
+        }
+        applied += appliedCount;
+      } else {
+        unsupportedSet.add(SECTION_AI_CONFIG);
+      }
+    }
     const customPillsInBackup = extractBackupCustomPills(root[SECTION_CUSTOM_PILLS]);
     if(customPillsInBackup.length > 0) {
       try {

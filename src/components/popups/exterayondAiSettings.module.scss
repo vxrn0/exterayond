@@ -156,3 +156,148 @@
   flex: 1;
   min-width: 10rem;
 }
+
+.sectionHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
+}
+
+.sectionTitle {
+  font-size: 0.85rem;
+  font-weight: var(--font-weight-bold);
+  color: var(--primary-color);
+}
+
+.cardList {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.itemCard {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.55rem 0.75rem;
+  border-radius: 0.625rem;
+  border: 1px solid var(--border-color);
+  background: var(--surface-color);
+}
+
+.itemCardActive {
+  border-color: var(--primary-color);
+}
+
+.itemMeta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  min-width: 0;
+  flex: 1;
+}
+
+.itemName {
+  font-size: 0.875rem;
+  font-weight: var(--font-weight-bold);
+  color: var(--primary-text-color);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.itemSub {
+  font-size: 0.75rem;
+  color: var(--secondary-text-color);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.itemActions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  flex: 0 0 auto;
+}
+
+.smallBtn {
+  height: 1.75rem;
+  padding: 0 0.55rem;
+  border-radius: 0.45rem;
+  border: 1px solid var(--border-color);
+  background: var(--background-color-true);
+  color: var(--primary-text-color);
+  font-size: 0.75rem;
+  font-weight: var(--font-weight-bold);
+  cursor: pointer;
+
+  &:hover {
+    background: var(--light-secondary-text-color);
+  }
+}
+
+.smallBtnPrimary {
+  border-color: var(--primary-color);
+  background: var(--primary-color);
+  color: #fff;
+
+  &:hover {
+    background: var(--primary-color);
+    filter: brightness(1.06);
+  }
+}
+
+.smallBtnDanger {
+  color: var(--danger-color);
+}
+
+.editorCard {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  padding: 0.75rem;
+  border-radius: 0.75rem;
+  border: 1px solid var(--border-color);
+  background: var(--surface-color);
+}
+
+.sliderRow {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.slider {
+  flex: 1;
+  accent-color: var(--primary-color);
+}
+
+.sliderValue {
+  min-width: 2.25rem;
+  text-align: right;
+  font-size: 0.85rem;
+  font-weight: var(--font-weight-bold);
+  color: var(--primary-text-color);
+  font-variant-numeric: tabular-nums;
+}
+
+.emojiRow {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.emojiInput {
+  width: 3.75rem;
+  text-align: center;
+  flex: 0 0 auto;
+}
+
+.emptyHint {
+  font-size: 0.78rem;
+  color: var(--secondary-text-color);
+  font-style: italic;
+}

@@ -1,4 +1,4 @@
-import {createSignal, For, onCleanup, onMount, Show} from 'solid-js';
+import {createMemo, createSignal, For, onCleanup, onMount, Show} from 'solid-js';
 import PopupElement, {createPopup, useSnitchedPopupContext} from '@components/popups/indexTsx';
 import I18n, {i18n, type LangPackKey} from '@lib/langPack';
 import {toast, toastNew} from '@components/toast';
@@ -8,10 +8,20 @@ import rootScope from '@lib/rootScope';
 import {bindManagersToSession} from '@lib/accounts/bindManagersToAccount';
 import getPeerTitle from '@components/wrappers/getPeerTitle';
 import {exterayondSettings} from '@stores/exterayondSettings';
+import type {MessageEntity} from '@layer';
 import {
   analyzePluginSecurity,
+  clearAiConversations,
+  createAiConversation,
+  deleteAiConversation,
+  loadAiConversations,
+  loadAiRoles,
+  renameAiConversation,
   runAiTransform,
   summarizeMessages,
+  upsertAiConversation,
+  type AiConversation,
+  type AiRoleConfig,
   type AiTransformMode
 } from '@lib/exterayondAi';
 import styles from './exterayondAiAssistant.module.scss';
@@ -80,12 +90,103 @@ export default function showExterayondAiAssistantPopup(options: AiAssistantPopup
     const [output, setOutput] = createSignal('');
     const [error, setError] = createSignal('');
     const [running, setRunning] = createSignal(false);
+
+    const [roles, setRoles] = createSignal<AiRoleConfig[]>(loadAiRoles());
+    const [activeRoleId, setActiveRoleId] = createSignal(exterayondSettings.OEAiActiveRoleId || '');
+
+    const initialConversations = loadAiConversations();
+    const [conversations, setConversations] = createSignal<AiConversation[]>(initialConversations);
+    const [activeConvId, setActiveConvId] = createSignal<string>(initialConversations[0]?.id ?? '');
+    const [renaming, setRenaming] = createSignal(false);
+    const [renameDraft, setRenameDraft] = createSignal('');
+
     const {SnitchPopupContext, popupContext} = useSnitchedPopupContext();
     let abortController: AbortController | undefined;
 
     onCleanup(() => {
       abortController?.abort();
     });
+
+    const activeConversation = createMemo(() =>
+      conversations().find((c) => c.id === activeConvId()) ?? null
+    );
+
+    const handleNewChat = () => {
+      const conv = createAiConversation('New Chat', activeRoleId() || undefined);
+      const next = upsertAiConversation(conv);
+      setConversations(next);
+      setActiveConvId(conv.id);
+      setOutput('');
+      setError('');
+      setRenaming(false);
+    };
+
+    const handleSwitchChat = (id: string) => {
+      setActiveConvId(id);
+      setRenaming(false);
+      const conv = conversations().find((c) => c.id === id);
+      if(conv) {
+        if(conv.roleId !== undefined) setActiveRoleId(conv.roleId);
+        const lastAssistant = [...conv.messages].reverse().find((m) => m.role === 'assistant');
+        setOutput(lastAssistant?.content ?? '');
+      }
+    };
+
+    const startRename = () => {
+      const conv = activeConversation();
+      if(!conv) return;
+      setRenameDraft(conv.title);
+      setRenaming(true);
+    };
+
+    const commitRename = () => {
+      const conv = activeConversation();
+      if(conv && renameDraft().trim()) {
+        setConversations(renameAiConversation(conv.id, renameDraft()));
+      }
+      setRenaming(false);
+    };
+
+    const handleDeleteChat = () => {
+      const conv = activeConversation();
+      if(!conv) return;
+      const next = deleteAiConversation(conv.id);
+      setConversations(next);
+      setActiveConvId(next[0]?.id ?? '');
+      setRenaming(false);
+    };
+
+    const handleClearChats = () => {
+      clearAiConversations();
+      setConversations([]);
+      setActiveConvId('');
+      setRenaming(false);
+    };
+
+    const persistTurn = (userText: string, assistantText: string, currentMode: AiAssistantMode) => {
+      if(currentMode === 'security') return;
+      const now = Date.now();
+      let conv = activeConversation();
+      if(!conv) {
+        const title = userText.replace(/\s+/g, ' ').slice(0, 40) || 'New Chat';
+        conv = createAiConversation(title, activeRoleId() || undefined);
+      } else if(conv.messages.length === 0 && conv.title === 'New Chat') {
+        conv = {...conv, title: userText.replace(/\s+/g, ' ').slice(0, 40) || 'New Chat'};
+      }
+      const updated: AiConversation = {
+        ...conv,
+        roleId: activeRoleId() || undefined,
+        updatedAt: now,
+        messages: [
+          ...conv.messages,
+          {role: 'user', content: userText, mode: currentMode, createdAt: now},
+          {role: 'assistant', content: assistantText, mode: currentMode, createdAt: now}
+        ]
+      };
+      const next = upsertAiConversation(updated);
+      setConversations(next);
+      setActiveConvId(updated.id);
+    };
 
     const loadRecentChat = async() => {
       try {
@@ -119,9 +220,10 @@ export default function showExterayondAiAssistantPopup(options: AiAssistantPopup
 
       try {
         const currentMode = mode();
+        const roleId = activeRoleId();
         let result = '';
         if(currentMode === 'summarize') {
-          result = await summarizeMessages(text.split('\n'), onChunk, abortController.signal);
+          result = await summarizeMessages(text.split('\n'), onChunk, abortController.signal, {roleId});
         } else if(currentMode === 'security') {
           result = await analyzePluginSecurity(text, onChunk, abortController.signal);
         } else {
@@ -131,10 +233,12 @@ export default function showExterayondAiAssistantPopup(options: AiAssistantPopup
             targetLang(),
             customPrompt(),
             onChunk,
-            abortController.signal
+            abortController.signal,
+            {roleId}
           );
         }
         setOutput(result);
+        persistTurn(text, result, currentMode);
       } catch(err) {
         if((err as Error)?.name !== 'AbortError') {
           setError(err instanceof Error ? err.message : String(err));
@@ -169,11 +273,15 @@ export default function showExterayondAiAssistantPopup(options: AiAssistantPopup
         toastNew({langPackKey: 'Exterayond.Ai.NoActiveChat'});
         return;
       }
-      input.insertAtCaret(text, undefined, false);
+      const quoteEntity: MessageEntity | undefined = exterayondSettings.OEAiInsertAsQuote ?
+        {_: 'messageEntityBlockquote', offset: 0, length: text.length, pFlags: {}} :
+        undefined;
+      input.insertAtCaret(text, quoteEntity, false);
       toastNew({langPackKey: 'Exterayond.Ai.Inserted'});
     };
 
     onMount(() => {
+      setRoles(loadAiRoles());
       if(!options.initialText) {
         if(mode() === 'summarize') {
           void loadRecentChat().then(() => {
@@ -189,6 +297,9 @@ export default function showExterayondAiAssistantPopup(options: AiAssistantPopup
     });
 
     const isSecurityMode = () => mode() === 'security';
+    const openSettings = () => {
+      void import('@components/popups/exterayondAiSettings').then((m) => m.default());
+    };
 
     return (
       <PopupElement class={styles.popup}>
@@ -203,17 +314,67 @@ export default function showExterayondAiAssistantPopup(options: AiAssistantPopup
           <Show when={!exterayondSettings.OEAiEnabled}>
             <div class={styles.notice}>
               {i18n('Exterayond.Ai.DisabledNotice')}{' '}
-              <button
-                type="button"
-                class={styles.btnLink}
-                onClick={() => import('@components/popups/exterayondAiSettings').then((m) => m.default())}
-              >
+              <button type="button" class={styles.btnLink} onClick={openSettings}>
                 {i18n('Exterayond.Ai.OpenSettings')}
               </button>
             </div>
           </Show>
 
           <Show when={!isSecurityMode()}>
+            <div class={styles.historyBar}>
+              <Show
+                when={!renaming()}
+                fallback={
+                  <>
+                    <input
+                      type="text"
+                      class={styles.renameInput}
+                      value={renameDraft()}
+                      onInput={(e) => setRenameDraft(e.currentTarget.value)}
+                      onKeyDown={(e) => {
+                        if(e.key === 'Enter') commitRename();
+                        if(e.key === 'Escape') setRenaming(false);
+                      }}
+                    />
+                    <button type="button" class={styles.btn} onClick={commitRename}>
+                      {i18n('Save')}
+                    </button>
+                  </>
+                }
+              >
+                <select
+                  class={styles.historySelect}
+                  value={activeConvId()}
+                  onChange={(e) => handleSwitchChat(e.currentTarget.value)}
+                >
+                  <Show when={conversations().length === 0}>
+                    <option value="">{I18n.format('Exterayond.Ai.History.Empty', true)}</option>
+                  </Show>
+                  <For each={conversations()}>{(conv) => (
+                    <option value={conv.id}>{conv.title}</option>
+                  )}</For>
+                </select>
+                <button type="button" class={styles.btn} onClick={handleNewChat}>
+                  {i18n('Exterayond.Ai.History.New')}
+                </button>
+                <Show when={activeConversation()}>
+                  <button type="button" class={styles.btn} onClick={startRename}>
+                    {i18n('Exterayond.Ai.History.Rename')}
+                  </button>
+                  <button type="button" class={`${styles.btn} ${styles.btnDanger}`} onClick={handleDeleteChat}>
+                    {i18n('Delete')}
+                  </button>
+                </Show>
+                <Show when={conversations().length > 1}>
+                  <button type="button" class={styles.btnLink} onClick={handleClearChats}>
+                    {i18n('Clear')}
+                  </button>
+                </Show>
+              </Show>
+            </div>
+          </Show>
+
+          <Show when={!isSecurityMode() && !exterayondSettings.OEAiShowResponseOnly}>
             <div class={styles.modeBar}>
               <For each={MODES}>{(item) => (
                 <button
@@ -227,7 +388,29 @@ export default function showExterayondAiAssistantPopup(options: AiAssistantPopup
             </div>
           </Show>
 
-          <Show when={mode() === 'translate'}>
+          <Show when={!isSecurityMode() && roles().length > 0}>
+            <div class={styles.roleBar}>
+              <button
+                type="button"
+                class={`${styles.roleChip} ${activeRoleId() === '' ? styles.roleChipActive : ''}`}
+                onClick={() => setActiveRoleId('')}
+              >
+                {i18n('Exterayond.Ai.Role.Default')}
+              </button>
+              <For each={roles()}>{(role) => (
+                <button
+                  type="button"
+                  class={`${styles.roleChip} ${activeRoleId() === role.id ? styles.roleChipActive : ''}`}
+                  title={role.prompt}
+                  onClick={() => setActiveRoleId(role.id)}
+                >
+                  {role.emoji ? `${role.emoji} ${role.name}` : role.name}
+                </button>
+              )}</For>
+            </div>
+          </Show>
+
+          <Show when={mode() === 'translate' && !exterayondSettings.OEAiShowResponseOnly}>
             <div class={styles.fieldGroup}>
               <label class={styles.label} for="oe-ai-target-lang">{i18n('Exterayond.Ai.TargetLang')}</label>
               <input
@@ -241,7 +424,7 @@ export default function showExterayondAiAssistantPopup(options: AiAssistantPopup
             </div>
           </Show>
 
-          <Show when={mode() === 'custom'}>
+          <Show when={mode() === 'custom' && !exterayondSettings.OEAiShowResponseOnly}>
             <div class={styles.fieldGroup}>
               <label class={styles.label} for="oe-ai-custom-prompt">{i18n('Exterayond.Ai.CustomPrompt')}</label>
               <input
@@ -252,6 +435,19 @@ export default function showExterayondAiAssistantPopup(options: AiAssistantPopup
                 placeholder={I18n.format('Exterayond.Ai.CustomPrompt.Placeholder', true)}
                 onInput={(e) => setCustomPrompt(e.currentTarget.value)}
               />
+            </div>
+          </Show>
+
+          <Show when={!isSecurityMode() && !exterayondSettings.OEAiShowResponseOnly && (activeConversation()?.messages.length ?? 0) > 0}>
+            <div class={styles.threadList}>
+              <For each={activeConversation()!.messages.slice(-8)}>{(msg) => (
+                <div class={`${styles.threadItem} ${msg.role === 'user' ? styles.threadItemUser : ''}`}>
+                  <span class={styles.threadRole}>
+                    {msg.role === 'user' ? i18n('Exterayond.Ai.Input') : i18n('Exterayond.Ai.Output')}
+                  </span>
+                  <span>{msg.content}</span>
+                </div>
+              )}</For>
             </div>
           </Show>
 
@@ -307,11 +503,7 @@ export default function showExterayondAiAssistantPopup(options: AiAssistantPopup
               </button>
             </Show>
             <div class={styles.spacer} />
-            <button
-              type="button"
-              class={styles.btn}
-              onClick={() => import('@components/popups/exterayondAiSettings').then((m) => m.default())}
-            >
+            <button type="button" class={styles.btn} onClick={openSettings}>
               {i18n('Exterayond.Ai.Settings.Short')}
             </button>
           </div>

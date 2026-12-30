@@ -13,6 +13,54 @@ import {exterayondSettings} from '@stores/exterayondSettings';
  */
 
 export const AI_API_KEY_STORAGE_KEY = 'exterayond_ai_api_key';
+export const AI_PROVIDER_KEY_PREFIX = 'exterayond_ai_provider_key_';
+export const AI_PROVIDERS_STORAGE_KEY = 'exterayond_ai_providers';
+export const AI_ROLES_STORAGE_KEY = 'exterayond_ai_roles';
+export const AI_CONVERSATIONS_STORAGE_KEY = 'exterayond_ai_conversations';
+
+export const AI_MAX_PROVIDERS = 20;
+export const AI_MAX_ROLES = 50;
+export const AI_MAX_CONVERSATIONS = 50;
+export const AI_MAX_CONVERSATION_MESSAGES = 100;
+
+export interface AiProviderConfig {
+  id: string;
+  name: string;
+  baseUrl: string;
+  model: string;
+}
+
+/** Matches `exteraGram` `aiConfig.roles` schema. */
+export interface AiRoleConfig {
+  id: string;
+  name: string;
+  prompt: string;
+  emoji?: string;
+}
+
+export interface AiConversationMessage {
+  role: 'user' | 'assistant';
+  content: string;
+  mode?: string;
+  createdAt: number;
+}
+
+export interface AiConversation {
+  id: string;
+  title: string;
+  roleId?: string;
+  messages: AiConversationMessage[];
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface AiBackupConfig {
+  roles: AiRoleConfig[];
+  activeRoleId: string;
+  temperature: number;
+  insertAsQuote: boolean;
+  showResponseOnly: boolean;
+}
 
 export interface AiProviderPreset {
   id: 'openai' | 'openrouter' | 'groq' | 'ollama';
@@ -81,6 +129,404 @@ export function setAiApiKey(apiKey: string): void {
     if(trimmed) globalThis.localStorage?.setItem(AI_API_KEY_STORAGE_KEY, trimmed);
     else globalThis.localStorage?.removeItem(AI_API_KEY_STORAGE_KEY);
   } catch{}
+}
+
+// ── Multi-provider management (keys stay strictly in localStorage) ───────────
+
+export function getAiProviderKeyStorageKey(providerId: string): string {
+  return `${AI_PROVIDER_KEY_PREFIX}${providerId}`;
+}
+
+export function getAiProviderApiKey(providerId: string): string {
+  if(!providerId) return getAiApiKey();
+  try {
+    return globalThis.localStorage?.getItem(getAiProviderKeyStorageKey(providerId)) ?? '';
+  } catch{
+    return '';
+  }
+}
+
+export function setAiProviderApiKey(providerId: string, apiKey: string): void {
+  if(!providerId) {
+    setAiApiKey(apiKey);
+    return;
+  }
+  try {
+    const trimmed = apiKey.trim();
+    const key = getAiProviderKeyStorageKey(providerId);
+    if(trimmed) globalThis.localStorage?.setItem(key, trimmed);
+    else globalThis.localStorage?.removeItem(key);
+  } catch{}
+}
+
+export function removeAiProviderApiKey(providerId: string): void {
+  if(!providerId) return;
+  try {
+    globalThis.localStorage?.removeItem(getAiProviderKeyStorageKey(providerId));
+  } catch{}
+}
+
+function sanitizeProvider(raw: unknown): AiProviderConfig | null {
+  if(!raw || typeof raw !== 'object') return null;
+  const obj = raw as Record<string, unknown>;
+  if(typeof obj.id !== 'string' || !obj.id.trim()) return null;
+  if(typeof obj.name !== 'string' || !obj.name.trim()) return null;
+  if(typeof obj.baseUrl !== 'string' || !obj.baseUrl.trim()) return null;
+  const model = typeof obj.model === 'string' && obj.model.trim() ? obj.model.trim() : 'gpt-4o-mini';
+  return {
+    id: obj.id.trim().slice(0, 80),
+    name: obj.name.trim().slice(0, 80),
+    baseUrl: normalizeBaseUrl(obj.baseUrl),
+    model: model.slice(0, 120)
+  };
+}
+
+export function loadAiProviders(): AiProviderConfig[] {
+  try {
+    const raw = globalThis.localStorage?.getItem(AI_PROVIDERS_STORAGE_KEY);
+    if(!raw) return [];
+    const parsed = JSON.parse(raw);
+    if(!Array.isArray(parsed)) return [];
+    const out: AiProviderConfig[] = [];
+    for(const item of parsed) {
+      const clean = sanitizeProvider(item);
+      if(clean) out.push(clean);
+      if(out.length >= AI_MAX_PROVIDERS) break;
+    }
+    return out;
+  } catch{
+    return [];
+  }
+}
+
+export function saveAiProviders(providers: AiProviderConfig[]): void {
+  const sanitized: AiProviderConfig[] = [];
+  for(const item of providers) {
+    const clean = sanitizeProvider(item);
+    if(clean) sanitized.push(clean);
+    if(sanitized.length >= AI_MAX_PROVIDERS) break;
+  }
+  try {
+    if(sanitized.length) {
+      globalThis.localStorage?.setItem(AI_PROVIDERS_STORAGE_KEY, JSON.stringify(sanitized));
+    } else {
+      globalThis.localStorage?.removeItem(AI_PROVIDERS_STORAGE_KEY);
+    }
+  } catch{}
+}
+
+export function upsertAiProvider(provider: AiProviderConfig, apiKey?: string): AiProviderConfig[] {
+  const clean = sanitizeProvider(provider);
+  if(!clean) return loadAiProviders();
+  const list = loadAiProviders();
+  const idx = list.findIndex((p) => p.id === clean.id);
+  if(idx >= 0) list[idx] = clean;
+  else if(list.length < AI_MAX_PROVIDERS) list.push(clean);
+  saveAiProviders(list);
+  if(apiKey !== undefined) {
+    setAiProviderApiKey(clean.id, apiKey);
+  }
+  return list;
+}
+
+export function deleteAiProvider(providerId: string): AiProviderConfig[] {
+  const next = loadAiProviders().filter((p) => p.id !== providerId);
+  saveAiProviders(next);
+  removeAiProviderApiKey(providerId);
+  return next;
+}
+
+export function getActiveAiProvider(): AiProviderConfig | null {
+  const activeId = exterayondSettings.OEAiActiveProviderId;
+  if(!activeId) return null;
+  return loadAiProviders().find((p) => p.id === activeId) ?? null;
+}
+
+export function resolveActiveAiConnection(): {baseUrl: string; model: string; apiKey: string; providerId: string} {
+  const active = getActiveAiProvider();
+  if(active) {
+    return {
+      providerId: active.id,
+      baseUrl: normalizeBaseUrl(active.baseUrl),
+      model: active.model || 'gpt-4o-mini',
+      apiKey: getAiProviderApiKey(active.id)
+    };
+  }
+  return {
+    providerId: '',
+    baseUrl: normalizeBaseUrl(exterayondSettings.OEAiBaseUrl),
+    model: (exterayondSettings.OEAiModel || '').trim() || 'gpt-4o-mini',
+    apiKey: getAiApiKey()
+  };
+}
+
+// ── Custom Roles (`exteraGram` `aiConfig.roles` schema) ──────────────────────
+
+export function sanitizeAiRoles(raw: unknown): AiRoleConfig[] {
+  if(!Array.isArray(raw)) return [];
+  const out: AiRoleConfig[] = [];
+  const seen = new Set<string>();
+  for(const item of raw) {
+    if(!item || typeof item !== 'object') continue;
+    const obj = item as Record<string, unknown>;
+    const id = typeof obj.id === 'string' && obj.id.trim() ?
+      obj.id.trim().slice(0, 80) :
+      `role_${out.length + 1}`;
+    const name = typeof obj.name === 'string' ? obj.name.trim().slice(0, 80) : '';
+    const prompt = typeof obj.prompt === 'string' ? obj.prompt.trim().slice(0, 4000) : '';
+    if(!name || !prompt || seen.has(id)) continue;
+    seen.add(id);
+    const emoji = typeof obj.emoji === 'string' && obj.emoji.trim() ? obj.emoji.trim().slice(0, 16) : undefined;
+    out.push({
+      id,
+      name,
+      prompt,
+      ...(emoji ? {emoji} : {})
+    });
+    if(out.length >= AI_MAX_ROLES) break;
+  }
+  return out;
+}
+
+export function loadAiRoles(): AiRoleConfig[] {
+  try {
+    const raw = globalThis.localStorage?.getItem(AI_ROLES_STORAGE_KEY);
+    if(!raw) return [];
+    return sanitizeAiRoles(JSON.parse(raw));
+  } catch{
+    return [];
+  }
+}
+
+export function saveAiRoles(roles: AiRoleConfig[]): void {
+  const sanitized = sanitizeAiRoles(roles);
+  try {
+    if(sanitized.length) {
+      globalThis.localStorage?.setItem(AI_ROLES_STORAGE_KEY, JSON.stringify(sanitized));
+    } else {
+      globalThis.localStorage?.removeItem(AI_ROLES_STORAGE_KEY);
+    }
+  } catch{}
+}
+
+export function upsertAiRole(role: AiRoleConfig): AiRoleConfig[] {
+  const cleanList = sanitizeAiRoles([role]);
+  if(!cleanList.length) return loadAiRoles();
+  const clean = cleanList[0];
+  const current = loadAiRoles();
+  const idx = current.findIndex((r) => r.id === clean.id);
+  if(idx >= 0) current[idx] = clean;
+  else if(current.length < AI_MAX_ROLES) current.push(clean);
+  saveAiRoles(current);
+  return current;
+}
+
+export function deleteAiRole(roleId: string): AiRoleConfig[] {
+  const next = loadAiRoles().filter((r) => r.id !== roleId);
+  saveAiRoles(next);
+  return next;
+}
+
+export function getActiveAiRole(roleIdOverride?: string): AiRoleConfig | null {
+  const targetId = roleIdOverride !== undefined ? roleIdOverride : exterayondSettings.OEAiActiveRoleId;
+  if(!targetId) return null;
+  return loadAiRoles().find((r) => r.id === targetId) ?? null;
+}
+
+// ── Persistent bounded conversation history ──────────────────────────────────
+
+function sanitizeConversation(raw: unknown): AiConversation | null {
+  if(!raw || typeof raw !== 'object') return null;
+  const obj = raw as Record<string, unknown>;
+  if(typeof obj.id !== 'string' || !obj.id.trim()) return null;
+  const title = typeof obj.title === 'string' && obj.title.trim() ? obj.title.trim().slice(0, 120) : 'New Chat';
+  const rawMsgs = Array.isArray(obj.messages) ? obj.messages : [];
+  const messages: AiConversationMessage[] = [];
+  for(const m of rawMsgs) {
+    if(!m || typeof m !== 'object') continue;
+    const msg = m as Record<string, unknown>;
+    if((msg.role !== 'user' && msg.role !== 'assistant') || typeof msg.content !== 'string') continue;
+    messages.push({
+      role: msg.role,
+      content: msg.content.slice(0, 32_000),
+      ...(typeof msg.mode === 'string' ? {mode: msg.mode.slice(0, 32)} : {}),
+      createdAt: typeof msg.createdAt === 'number' && Number.isFinite(msg.createdAt) ? msg.createdAt : Date.now()
+    });
+  }
+  const boundedMsgs = messages.length > AI_MAX_CONVERSATION_MESSAGES ?
+    messages.slice(messages.length - AI_MAX_CONVERSATION_MESSAGES) :
+    messages;
+  const createdAt = typeof obj.createdAt === 'number' && Number.isFinite(obj.createdAt) ? obj.createdAt : Date.now();
+  const updatedAt = typeof obj.updatedAt === 'number' && Number.isFinite(obj.updatedAt) ? obj.updatedAt : createdAt;
+  return {
+    id: obj.id.trim().slice(0, 80),
+    title,
+    ...(typeof obj.roleId === 'string' && obj.roleId.trim() ? {roleId: obj.roleId.trim().slice(0, 80)} : {}),
+    messages: boundedMsgs,
+    createdAt,
+    updatedAt
+  };
+}
+
+export function loadAiConversations(): AiConversation[] {
+  try {
+    const raw = globalThis.localStorage?.getItem(AI_CONVERSATIONS_STORAGE_KEY);
+    if(!raw) return [];
+    const parsed = JSON.parse(raw);
+    if(!Array.isArray(parsed)) return [];
+    const out: AiConversation[] = [];
+    for(const item of parsed) {
+      const clean = sanitizeConversation(item);
+      if(clean) out.push(clean);
+    }
+    return out.sort((a, b) => b.updatedAt - a.updatedAt).slice(0, AI_MAX_CONVERSATIONS);
+  } catch{
+    return [];
+  }
+}
+
+export function saveAiConversations(conversations: AiConversation[]): void {
+  const sanitized = conversations
+    .map((c) => sanitizeConversation(c))
+    .filter((c): c is AiConversation => !!c)
+    .sort((a, b) => b.updatedAt - a.updatedAt)
+    .slice(0, AI_MAX_CONVERSATIONS);
+  try {
+    if(sanitized.length) {
+      globalThis.localStorage?.setItem(AI_CONVERSATIONS_STORAGE_KEY, JSON.stringify(sanitized));
+    } else {
+      globalThis.localStorage?.removeItem(AI_CONVERSATIONS_STORAGE_KEY);
+    }
+  } catch{}
+}
+
+export function createAiConversation(title = 'New Chat', roleId?: string): AiConversation {
+  const now = Date.now();
+  return {
+    id: `conv_${now}_${Math.random().toString(36).slice(2, 7)}`,
+    title: title.trim().slice(0, 120) || 'New Chat',
+    ...(roleId ? {roleId} : {}),
+    messages: [],
+    createdAt: now,
+    updatedAt: now
+  };
+}
+
+export function upsertAiConversation(conversation: AiConversation): AiConversation[] {
+  const current = loadAiConversations();
+  const idx = current.findIndex((c) => c.id === conversation.id);
+  const next = idx >= 0 ?
+    current.map((c, i) => (i === idx ? conversation : c)) :
+    [conversation, ...current];
+  saveAiConversations(next);
+  return loadAiConversations();
+}
+
+export function renameAiConversation(id: string, title: string): AiConversation[] {
+  const trimmed = title.trim().slice(0, 120);
+  if(!trimmed) return loadAiConversations();
+  const next = loadAiConversations().map((c) => (c.id === id ? {...c, title: trimmed, updatedAt: Date.now()} : c));
+  saveAiConversations(next);
+  return loadAiConversations();
+}
+
+export function deleteAiConversation(id: string): AiConversation[] {
+  const next = loadAiConversations().filter((c) => c.id !== id);
+  saveAiConversations(next);
+  return next;
+}
+
+export function clearAiConversations(): void {
+  try {
+    globalThis.localStorage?.removeItem(AI_CONVERSATIONS_STORAGE_KEY);
+  } catch{}
+}
+
+// ── Safe `.extera` `aiConfig` backup contract (NEVER includes API keys!) ─────
+
+export function clampAiTemperature(value: number): number {
+  if(!Number.isFinite(value)) return 0.7;
+  return Math.max(0, Math.min(2, Math.round(value * 100) / 100));
+}
+
+export function exportAiConfigForBackup(): AiBackupConfig | null {
+  const roles = loadAiRoles();
+  const activeRoleId = exterayondSettings.OEAiActiveRoleId || '';
+  const temperature = clampAiTemperature(exterayondSettings.OEAiTemperature);
+  const insertAsQuote = !!exterayondSettings.OEAiInsertAsQuote;
+  const showResponseOnly = !!exterayondSettings.OEAiShowResponseOnly;
+  const hasNonDefault =
+    roles.length > 0 ||
+    activeRoleId !== '' ||
+    temperature !== 0.7 ||
+    insertAsQuote ||
+    showResponseOnly;
+  if(!hasNonDefault) return null;
+  return {
+    roles,
+    activeRoleId,
+    temperature,
+    insertAsQuote,
+    showResponseOnly
+  };
+}
+
+export function countRecognizedAiConfigKeys(raw: unknown): number {
+  if(!raw || typeof raw !== 'object' || Array.isArray(raw)) return 0;
+  const obj = raw as Record<string, unknown>;
+  let count = 0;
+  if(Array.isArray(obj.roles)) count++;
+  if(typeof obj.activeRoleId === 'string') count++;
+  if(typeof obj.temperature === 'number' && Number.isFinite(obj.temperature) && obj.temperature >= 0 && obj.temperature <= 2) count++;
+  if(typeof obj.insertAsQuote === 'boolean') count++;
+  if(typeof obj.showResponseOnly === 'boolean') count++;
+  return count;
+}
+
+export function importAiConfigFromBackup(raw: unknown): {
+  appliedCount: number;
+  settings: Partial<{
+    OEAiActiveRoleId: string;
+    OEAiTemperature: number;
+    OEAiInsertAsQuote: boolean;
+    OEAiShowResponseOnly: boolean;
+  }>;
+} {
+  if(!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return {appliedCount: 0, settings: {}};
+  }
+  const obj = raw as Record<string, unknown>;
+  let appliedCount = 0;
+  const settings: Partial<{
+    OEAiActiveRoleId: string;
+    OEAiTemperature: number;
+    OEAiInsertAsQuote: boolean;
+    OEAiShowResponseOnly: boolean;
+  }> = {};
+
+  // Explicitly ignore any secret/key fields even if present in an untrusted backup.
+  if(Array.isArray(obj.roles)) {
+    const roles = sanitizeAiRoles(obj.roles);
+    saveAiRoles(roles);
+    appliedCount++;
+  }
+  if(typeof obj.activeRoleId === 'string') {
+    settings.OEAiActiveRoleId = obj.activeRoleId.trim().slice(0, 80);
+    appliedCount++;
+  }
+  if(typeof obj.temperature === 'number' && Number.isFinite(obj.temperature) && obj.temperature >= 0 && obj.temperature <= 2) {
+    settings.OEAiTemperature = clampAiTemperature(obj.temperature);
+    appliedCount++;
+  }
+  if(typeof obj.insertAsQuote === 'boolean') {
+    settings.OEAiInsertAsQuote = obj.insertAsQuote;
+    appliedCount++;
+  }
+  if(typeof obj.showResponseOnly === 'boolean') {
+    settings.OEAiShowResponseOnly = obj.showResponseOnly;
+    appliedCount++;
+  }
+  return {appliedCount, settings};
 }
 
 export function normalizeBaseUrl(raw: string): string {
@@ -206,11 +652,15 @@ async function readSseStream(
  * to a standard JSON response if the server returns `application/json`.
  */
 export async function requestChatCompletion(options: ChatCompletionOptions): Promise<string> {
-  const baseUrl = normalizeBaseUrl(options.baseUrl ?? exterayondSettings.OEAiBaseUrl);
-  const model = (options.model ?? exterayondSettings.OEAiModel).trim() || 'gpt-4o-mini';
-  const apiKey = (options.apiKey ?? getAiApiKey()).trim();
+  const active = resolveActiveAiConnection();
+  const baseUrl = normalizeBaseUrl(options.baseUrl ?? active.baseUrl);
+  const model = (options.model ?? active.model).trim() || 'gpt-4o-mini';
+  const apiKey = (options.apiKey ?? active.apiKey).trim();
   const endpoint = `${baseUrl}/chat/completions`;
   const wantsStream = !!options.onChunk;
+  const resolvedTemperature = typeof options.temperature === 'number' ?
+    clampAiTemperature(options.temperature) :
+    clampAiTemperature(exterayondSettings.OEAiTemperature);
 
   if(!apiKey && !isLocalEndpoint(baseUrl)) {
     throw new Error('API key is not configured. Open AI Settings to add your key or select a local endpoint.');
@@ -220,9 +670,9 @@ export async function requestChatCompletion(options: ChatCompletionOptions): Pro
     const body: Record<string, unknown> = {
       model,
       messages: options.messages,
-      stream
+      stream,
+      temperature: resolvedTemperature
     };
-    if(typeof options.temperature === 'number') body.temperature = options.temperature;
     if(typeof options.maxTokens === 'number') body.max_tokens = options.maxTokens;
 
     return fetch(endpoint, {
@@ -303,9 +753,20 @@ export async function testAiConnection(override?: {
   }
 }
 
-function withUserSystemPrompt(baseInstruction: string): string {
+function withUserSystemPrompt(baseInstruction: string, rolePrompt?: string): string {
+  const parts: string[] = [];
+  if(rolePrompt?.trim()) {
+    parts.push(rolePrompt.trim());
+  }
+  parts.push(baseInstruction);
+  if(exterayondSettings.OEAiShowResponseOnly) {
+    parts.push('Output only the final response with no preamble, explanation, or surrounding quotes.');
+  }
   const extra = (exterayondSettings.OEAiSystemPrompt || '').trim();
-  return extra ? `${baseInstruction}\n\nAdditional user instructions:\n${extra}` : baseInstruction;
+  if(extra) {
+    parts.push(`Additional user instructions:\n${extra}`);
+  }
+  return parts.join('\n\n');
 }
 
 function getTransformInstruction(mode: AiTransformMode, targetLang?: string, customPrompt?: string): string {
@@ -335,12 +796,17 @@ export async function runAiTransform(
   targetLang?: string,
   customPrompt?: string,
   onChunk?: (delta: string, accumulated: string) => void,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  options?: {roleId?: string; temperature?: number}
 ): Promise<string> {
   const input = text.trim();
   if(!input) throw new Error('Input text is empty.');
 
-  const systemContent = withUserSystemPrompt(getTransformInstruction(mode, targetLang, customPrompt));
+  const activeRole = getActiveAiRole(options?.roleId);
+  const systemContent = withUserSystemPrompt(
+    getTransformInstruction(mode, targetLang, customPrompt),
+    activeRole?.prompt
+  );
   const userContent = mode === 'custom' && customPrompt?.trim() ?
     `${customPrompt.trim()}\n\n${input}` :
     input;
@@ -350,7 +816,7 @@ export async function runAiTransform(
       {role: 'system', content: systemContent},
       {role: 'user', content: userContent}
     ],
-    temperature: mode === 'grammar' || mode === 'translate' ? 0.2 : 0.6,
+    temperature: options?.temperature ?? clampAiTemperature(exterayondSettings.OEAiTemperature),
     onChunk,
     signal
   });
@@ -359,14 +825,17 @@ export async function runAiTransform(
 export async function summarizeMessages(
   lines: string[],
   onChunk?: (delta: string, accumulated: string) => void,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  options?: {roleId?: string; temperature?: number}
 ): Promise<string> {
   const cleaned = lines.map((l) => l.trim()).filter(Boolean);
   if(!cleaned.length) throw new Error('No messages provided to summarize.');
 
+  const activeRole = getActiveAiRole(options?.roleId);
   const transcript = cleaned.join('\n').slice(0, 24000);
   const systemContent = withUserSystemPrompt(
-    'Summarize the following chat messages concisely in clear bullet points. Highlight key topics, decisions, and action items. Do not invent facts.'
+    'Summarize the following chat messages concisely in clear bullet points. Highlight key topics, decisions, and action items. Do not invent facts.',
+    activeRole?.prompt
   );
 
   return requestChatCompletion({
@@ -374,7 +843,7 @@ export async function summarizeMessages(
       {role: 'system', content: systemContent},
       {role: 'user', content: transcript}
     ],
-    temperature: 0.3,
+    temperature: options?.temperature ?? clampAiTemperature(exterayondSettings.OEAiTemperature),
     onChunk,
     signal
   });

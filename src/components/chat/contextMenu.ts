@@ -1319,7 +1319,7 @@ export default class ChatContextMenu {
       verify: async() => {
         if(
           !this.isSelected ||
-          this.noForwards
+          (this.noForwards && !exterayondSettings.OEAyuForwardProtectedAsCopy)
         ) {
           return false;
         }
@@ -2891,7 +2891,7 @@ export default class ChatContextMenu {
   }
 
   private canCopyText() {
-    return !this.contentNoForwards;
+    return !this.contentNoForwards || exterayondSettings.OEAyuForwardProtectedAsCopy;
   }
 
   private onCopyClick = async() => {

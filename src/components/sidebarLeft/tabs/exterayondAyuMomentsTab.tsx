@@ -1,4 +1,4 @@
-import {createMemo, createSignal, onCleanup, onMount, Show} from 'solid-js';
+import {createMemo, createSignal, For, onCleanup, onMount, Show} from 'solid-js';
 import CheckboxFieldTsx from '@components/checkboxFieldTsx';
 import confirmationPopup from '@components/confirmationPopup';
 import ExterayondSelectRow from '@components/exterayondSelectRow';
@@ -8,10 +8,15 @@ import Section from '@components/section';
 import {toastNew} from '@components/toast';
 import noop from '@helpers/noop';
 import {
+  compileAyuFilterRegex,
+  deleteAyuFilter,
+  loadAyuFilters,
+  onAyuFiltersChange,
   parseAyuExceptionPeerIds,
-  serializeAyuExceptionPeerIds
+  serializeAyuExceptionPeerIds,
+  upsertAyuFilter
 } from '@lib/exterayondAyu';
-import type {AyuDbStats} from '@lib/exterayondAyu';
+import type {AyuDbStats, AyuFilterAction, AyuFilterRule} from '@lib/exterayondAyu';
 import I18n, {i18n, LangPackKey} from '@lib/langPack';
 import {bindManagersToSession} from '@lib/accounts/bindManagersToAccount';
 import rootScope from '@lib/rootScope';
@@ -120,6 +125,185 @@ const ExceptionControls = (props: {
         </Row.Subtitle>
       </Row>
     </>
+  );
+};
+
+const AyuFiltersSection = () => {
+  const [exterayondSettings, setExterayondSetting] = useExterayondSettings();
+  const [filters, setFilters] = createSignal<AyuFilterRule[]>(loadAyuFilters());
+  const [editingId, setEditingId] = createSignal<string | null>(null);
+  const [pattern, setPattern] = createSignal('');
+  const [caseInsensitive, setCaseInsensitive] = createSignal(true);
+  const [action, setAction] = createSignal<AyuFilterAction>('hide');
+  const [scopeRaw, setScopeRaw] = createSignal('');
+  const [error, setError] = createSignal('');
+
+  const unsub = onAyuFiltersChange(() => setFilters(loadAyuFilters()));
+  onCleanup(unsub);
+
+  const resetForm = () => {
+    setEditingId(null);
+    setPattern('');
+    setCaseInsensitive(true);
+    setAction('hide');
+    setScopeRaw('');
+    setError('');
+  };
+
+  const startEdit = (rule: AyuFilterRule) => {
+    setEditingId(rule.id);
+    setPattern(rule.pattern);
+    setCaseInsensitive(rule.caseInsensitive);
+    setAction(rule.action);
+    setScopeRaw(rule.scopePeerId !== undefined ? String(rule.scopePeerId) : '');
+    setError('');
+  };
+
+  const handleSave = () => {
+    const check = compileAyuFilterRegex(pattern(), caseInsensitive());
+    if(!check.regex) {
+      setError(check.error || 'Invalid regular expression');
+      return;
+    }
+    let scopePeerId: number | undefined;
+    const trimmedScope = scopeRaw().trim();
+    if(trimmedScope) {
+      const parsed = Number(trimmedScope);
+      if(!Number.isSafeInteger(parsed) || parsed === 0) {
+        setError(I18n.format('Exterayond.Ayu.Filter.InvalidPeerId', true) as string);
+        return;
+      }
+      scopePeerId = parsed;
+    }
+    const res = upsertAyuFilter({
+      id: editingId() ?? `flt_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      pattern: pattern(),
+      caseInsensitive: caseInsensitive(),
+      action: action(),
+      scopePeerId
+    });
+    if(!res.ok) {
+      setError(res.error || 'Invalid regular expression');
+      return;
+    }
+    setFilters(res.rules);
+    resetForm();
+    toastNew({langPackKey: 'Exterayond.Ayu.Filter.Saved'});
+  };
+
+  const handleDelete = (id: string) => {
+    const next = deleteAyuFilter(id);
+    setFilters(next);
+    if(editingId() === id) resetForm();
+  };
+
+  return (
+    <Section name="Exterayond.Ayu.Filters">
+      <ToggleRow settingKey="OEAyuFiltersEnabled" title="Exterayond.Ayu.Filters.Enable" />
+      <Show when={exterayondSettings.OEAyuFiltersEnabled}>
+        <div class="exteraless-ayu-filter-form">
+          <input
+            type="text"
+            class="input-field-input exteraless-ayu-mark-input"
+            dir="ltr"
+            spellcheck={false}
+            placeholder={I18n.format('Exterayond.Ayu.Filter.PatternPlaceholder', true) as string}
+            value={pattern()}
+            onInput={(e) => {
+              setPattern(e.currentTarget.value);
+              setError('');
+            }}
+          />
+          <div class="exteraless-ayu-filter-row">
+            <label class="exteraless-ayu-filter-check">
+              <input
+                type="checkbox"
+                checked={caseInsensitive()}
+                onChange={(e) => setCaseInsensitive(e.currentTarget.checked)}
+              />
+              <span>{i18n('Exterayond.Ayu.Filter.CaseInsensitive')}</span>
+            </label>
+            <select
+              class="exteraless-ayu-filter-select"
+              value={action()}
+              onChange={(e) => setAction(e.currentTarget.value === 'flag' ? 'flag' : 'hide')}
+            >
+              <option value="hide">{I18n.format('Exterayond.Ayu.Filter.ActionHide', true)}</option>
+              <option value="flag">{I18n.format('Exterayond.Ayu.Filter.ActionFlag', true)}</option>
+            </select>
+            <input
+              type="text"
+              class="input-field-input exteraless-ayu-filter-scope"
+              dir="ltr"
+              placeholder={I18n.format('Exterayond.Ayu.Filter.ScopePlaceholder', true) as string}
+              value={scopeRaw()}
+              onInput={(e) => setScopeRaw(e.currentTarget.value)}
+            />
+          </div>
+          <Show when={error()}>
+            <div class="exteraless-ayu-filter-error">{error()}</div>
+          </Show>
+          <div class="exteraless-ayu-filter-actions">
+            <button
+              type="button"
+              class="btn-primary btn-color-primary exteraless-icon-pack-btn"
+              onClick={handleSave}
+            >
+              {editingId() ? i18n('Save') : i18n('Exterayond.Ayu.Filter.Add')}
+            </button>
+            <Show when={editingId()}>
+              <button
+                type="button"
+                class="btn-primary btn-color-primary exteraless-icon-pack-btn is-secondary"
+                onClick={resetForm}
+              >
+                {i18n('Cancel')}
+              </button>
+            </Show>
+          </div>
+        </div>
+        <Show
+          when={filters().length > 0}
+          fallback={
+            <div class="exteraless-ayu-filter-empty">{i18n('Exterayond.Ayu.Filter.Empty')}</div>
+          }
+        >
+          <div class="exteraless-ayu-filter-list">
+            <For each={filters()}>{(rule) => (
+              <div class="exteraless-ayu-filter-item">
+                <div class="exteraless-ayu-filter-meta">
+                  <code class="exteraless-ayu-filter-pattern">
+                    /{rule.pattern}/{rule.caseInsensitive ? 'i' : ''}
+                  </code>
+                  <span class="exteraless-ayu-filter-badge">
+                    {rule.action === 'hide' ?
+                      i18n('Exterayond.Ayu.Filter.ActionHide') :
+                      i18n('Exterayond.Ayu.Filter.ActionFlag')}
+                    {rule.scopePeerId !== undefined ? ` · ${rule.scopePeerId}` : ''}
+                  </span>
+                </div>
+                <div class="exteraless-ayu-filter-item-actions">
+                  <button
+                    type="button"
+                    class="btn-primary btn-color-primary exteraless-icon-pack-btn is-secondary"
+                    onClick={() => startEdit(rule)}
+                  >
+                    {i18n('Edit')}
+                  </button>
+                  <button
+                    type="button"
+                    class="btn-primary btn-color-primary exteraless-icon-pack-btn is-secondary"
+                    onClick={() => handleDelete(rule.id)}
+                  >
+                    {i18n('Delete')}
+                  </button>
+                </div>
+              </div>
+            )}</For>
+          </div>
+        </Show>
+      </Show>
+    </Section>
   );
 };
 
@@ -248,11 +432,20 @@ const ExterayondAyuMoments = () => {
         <ToggleRow settingKey="AskBeforeOpeningStory" title="Exterayond.Ayu.AskBeforeOpeningStory" />
         <ToggleRow settingKey="SaveLocalLastSeen" title="Exterayond.Ayu.SaveLocalLastSeen" />
         <ToggleRow settingKey="OEAyuSaveReadDate" title="Exterayond.Ayu.SaveReadDate" />
+        <ToggleRow settingKey="OEAyuForwardProtectedAsCopy" title="Exterayond.Ayu.ForwardProtectedAsCopy" />
       </Section>
 
       <Section name="Exterayond.Ayu.MessageSaving">
         <ToggleRow settingKey="EnableSaveDeletedMessages" title="Exterayond.Ayu.SaveDeletedMessages" />
         <ToggleRow settingKey="EnableSaveEditsHistory" title="Exterayond.Ayu.SaveEditsHistory" />
+        <ToggleRow settingKey="OEAyuSaveMedia" title="Exterayond.Ayu.SaveMedia" />
+        <Show when={exterayondSettings.OEAyuSaveMedia}>
+          <ToggleRow settingKey="OEAyuSaveMediaPrivate" title="Exterayond.Ayu.SaveDeletedInPrivateChats" />
+          <ToggleRow settingKey="OEAyuSaveMediaGroups" title="Exterayond.Ayu.SaveDeletedInGroups" />
+          <ToggleRow settingKey="OEAyuSaveMediaChannels" title="Exterayond.Ayu.SaveDeletedInChannels" />
+          <ToggleRow settingKey="OEAyuSaveMediaBots" title="Exterayond.Ayu.SaveDeletedForBot" />
+          <ToggleRow settingKey="OEAyuSaveMediaSaved" title="Exterayond.Ayu.SaveMediaSaved" />
+        </Show>
         <Show when={exterayondSettings.EnableSaveDeletedMessages || exterayondSettings.EnableSaveEditsHistory}>
           <ToggleRow settingKey="SaveInArchivedChats" title="Exterayond.Ayu.SaveInArchivedChats" />
         </Show>
@@ -336,7 +529,14 @@ const ExterayondAyuMoments = () => {
         </Row>
       </Section>
 
+      <AyuFiltersSection />
+
       <Section name="Exterayond.Ayu.Database">
+        <Row clickable={() => void import('@components/popups/exterayondDeletedMessages').then(({default: showDeleted}) => showDeleted())}>
+          <Row.Icon icon="delete" />
+          <Row.Title>{i18n('Exterayond.Ayu.ViewDeleted.Title')}</Row.Title>
+          <Row.Subtitle>{i18n('Exterayond.Ayu.DbStats', [stats().deletedCount, stats().editedCount])}</Row.Subtitle>
+        </Row>
         <Row clickable={() => void import('@components/popups/exterayondExport').then(({default: showExport}) => showExport({initialScope: 'ayu'}))}>
           <Row.Icon icon="folder_download" />
           <Row.Title>{i18n('Exterayond.Export.AyuRow')}</Row.Title>

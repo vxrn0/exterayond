@@ -2126,6 +2126,102 @@ html.oe-hide-new-chat-button #new-menu {
   }
 }
 
+.exteraless-ayu-filter-form {
+  display: flex;
+  flex-direction: column;
+  gap: .5rem;
+  padding: .5rem 1rem .75rem;
+}
+
+.exteraless-ayu-filter-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+
+.exteraless-ayu-filter-check {
+  display: inline-flex;
+  align-items: center;
+  gap: .3rem;
+  font-size: .8125rem;
+  color: var(--primary-text-color);
+  cursor: pointer;
+}
+
+.exteraless-ayu-filter-select {
+  height: 2rem;
+  padding: 0 .5rem;
+  border-radius: .5rem;
+  border: 1px solid var(--border-color);
+  background: var(--background-color-true);
+  color: var(--primary-text-color);
+  font-size: .8125rem;
+}
+
+.exteraless-ayu-filter-scope {
+  flex: 1;
+  min-width: 7rem;
+  height: 2rem;
+}
+
+.exteraless-ayu-filter-error {
+  font-size: .78rem;
+  color: var(--danger-color);
+}
+
+.exteraless-ayu-filter-actions {
+  display: flex;
+  gap: .5rem;
+}
+
+.exteraless-ayu-filter-empty {
+  padding: .5rem 1rem .75rem;
+  font-size: .8125rem;
+  color: var(--secondary-text-color);
+}
+
+.exteraless-ayu-filter-list {
+  display: flex;
+  flex-direction: column;
+  gap: .375rem;
+  padding: 0 1rem .75rem;
+}
+
+.exteraless-ayu-filter-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  padding: .5rem .625rem;
+  border-radius: .5rem;
+  background: var(--background-color);
+}
+
+.exteraless-ayu-filter-meta {
+  display: flex;
+  flex-direction: column;
+  gap: .125rem;
+  min-width: 0;
+}
+
+.exteraless-ayu-filter-pattern {
+  font-size: .8125rem;
+  color: var(--primary-text-color);
+  word-break: break-all;
+}
+
+.exteraless-ayu-filter-badge {
+  font-size: .75rem;
+  color: var(--secondary-text-color);
+}
+
+.exteraless-ayu-filter-item-actions {
+  display: inline-flex;
+  gap: .25rem;
+  flex: 0 0 auto;
+}
+
 .oe-custom-seed-row {
   display: flex;
   align-items: center;
