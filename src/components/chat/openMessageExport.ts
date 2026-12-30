@@ -1,5 +1,5 @@
 import type {Message} from '@layer';
-import type {ReadingManagers} from '@lib/managers';
+import type {AppManagers} from '@lib/managers';
 import type {ExportableMessage} from '@lib/exterayondMessageExport';
 import getPeerTitle from '@components/wrappers/getPeerTitle';
 import {toastNew} from '@components/toast';
@@ -34,7 +34,7 @@ const getMessageText = (message: Message.message): string => {
 };
 
 export default async function openMessageExportPopup(
-  managers: ReadingManagers,
+  managers: AppManagers,
   chatPeerId: PeerId,
   rawMessages: readonly (Message.message | Message.messageService)[]
 ): Promise<void> {
