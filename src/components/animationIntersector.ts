@@ -180,11 +180,11 @@ export class AnimationIntersector {
     // a `play`. Rebuild the observer against the active window and re-observe everything on every
     // pop-in/out. When the app window never changes (no PiP) this never fires.
     onAppWindowChange(() => {
-      this.observer.disconnect();
+      this.observer?.disconnect();
       this.createObserver();
       for(const group in this.byGroups) {
         for(const item of this.byGroups[group as AnimationItemGroup]) {
-          this.observer.observe(item.el);
+          this.observer?.observe(item.el);
         }
       }
     });
@@ -196,8 +196,8 @@ export class AnimationIntersector {
 
   private createObserver() {
     // Active window's constructor → its viewport is the observer's implicit root (see onAppWindowChange).
-    const IO = (getAppWindow() as Window & typeof globalThis).IntersectionObserver;
-    this.observer = new IO(this.onObserve);
+    const IO = (getAppWindow() as Window & typeof globalThis)?.IntersectionObserver;
+    this.observer = typeof IO === 'function' ? new IO(this.onObserve) : undefined;
   }
 
   public toggleMediaPause(paused: boolean) {
@@ -279,7 +279,7 @@ export class AnimationIntersector {
     // stop getting callbacks entirely.
     if(!elementItems?.length) {
       this.byElement.delete(el);
-      this.observer.unobserve(el);
+      this.observer?.unobserve(el);
     }
 
     clearTimeout(player.staleTimer);
@@ -348,7 +348,7 @@ export class AnimationIntersector {
       this.byElement.set(item.el, elementItems = []);
     }
     elementItems.push(item);
-    this.observer.observe(item.el);
+    this.observer?.observe(item.el);
     this.byPlayer.set(animation, item);
   }
 
@@ -536,12 +536,12 @@ export class AnimationIntersector {
     }
 
     animations.forEach((animation) => {
-      this.observer.unobserve(animation.el);
+      this.observer?.unobserve(animation.el);
     });
 
     fastRaf(() => {
       animations.forEach((animation) => {
-        this.observer.observe(animation.el);
+        this.observer?.observe(animation.el);
       });
     });
   }
