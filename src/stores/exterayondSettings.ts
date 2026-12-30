@@ -1186,7 +1186,7 @@ export const setExterayondGhostMode = (enabled: boolean): boolean => {
   return anyChanged;
 };
 
-if(typeof document !== 'undefined') {
+if(typeof document !== 'undefined' && typeof rootScope?.addEventListener === 'function') {
   // * hotListen keeps a hot re-run of this module from stacking a second
   // * pair of listeners (scripts/import-graph.mjs)
   hotListen(import.meta.hot, rootScope, 'user_auth', pushWorkerState);
