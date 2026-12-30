@@ -90,6 +90,30 @@ $md3-spring: cubic-bezier(.34, 1.56, .64, 1);
   background: color-mix(in srgb, var(--oe-p-surface) 64%, transparent);
 }
 
+.rhythmBackdrop {
+  position: absolute;
+  inset: -18%;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      circle at 50% 34%,
+      color-mix(in srgb, var(--oe-p-primary) 52%, transparent) 0%,
+      color-mix(in srgb, var(--oe-p-primary-container) 34%, transparent) 38%,
+      transparent 72%
+    );
+  opacity: calc(0.18 + var(--oe-rhythm-level, 0) * 0.62);
+  transform: scale(calc(0.94 + var(--oe-rhythm-bass, 0) * 0.24));
+  filter: blur(28px);
+  transition: opacity 90ms linear, transform 90ms linear;
+  will-change: opacity, transform;
+}
+
+.is-rhythm .cover:not(.is-paused-scale) {
+  transform: scale(calc(1 + var(--oe-rhythm-bass, 0) * 0.045));
+  will-change: transform;
+}
+
 // * Unified MD3 header bar inside the card (replaces stock PopupElement.Header)
 .topRow {
   position: relative;
@@ -539,6 +563,30 @@ $md3-spring: cubic-bezier(.34, 1.56, .64, 1);
   justify-content: center;
   gap: 8px;
   width: 100%;
+
+  &.actionsIsland {
+    gap: 2px;
+    padding: 4px;
+    border-radius: 999px;
+    background: var(--oe-p-surface-high);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+
+    .actionPill {
+      height: 38px;
+      border-radius: 999px;
+      background: transparent;
+
+      &:hover {
+        background: color-mix(in srgb, var(--oe-p-on-surface) 8%, transparent);
+      }
+
+      &.actionPillActive {
+        background: var(--oe-p-primary);
+        color: var(--oe-p-on-primary);
+        border-radius: 999px;
+      }
+    }
+  }
 }
 
 .actionPill {

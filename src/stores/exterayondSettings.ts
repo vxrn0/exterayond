@@ -164,6 +164,12 @@ export const OE_DEFAULTS = {
   OEPlayerMiniNext: true,
   /** `SpeedPitch`: when true, sets `media.preservesPitch = false` (nightcore / slowed+reverb). */
   OEPlayerIndependentPitch: false,
+  /** Actions row style: 0 Classic (separate pills), 1 Actions Island (single pill group). */
+  OEPlayerActionsStyle: 0,
+  /** Dock the MD3 mini player as a full-width top bar flush with the chat column. */
+  OEPlayerMiniTop: false,
+  /** Optional Web Audio AnalyserNode rhythm glow/scale background in the MD3 player. */
+  OEPlayerRhythmBackground: false,
   /** `ReverseImageSearch`: 0 Google Lens, 1 Yandex, 2 Bing, 3 TinEye. */
   OEReverseImageEngine: 0,
   /** `InlineResults`: 0 radians (default), 1 degrees for sin/cos/tan. */
@@ -818,6 +824,7 @@ const NUMERIC_RANGES: {[K in NumericKey]: readonly [min: number, max: number]} =
   OEPlayerMiniShape: [0, 2],
   OEPlayerMiniProgress: [0, 3],
   OEPlayerMiniColors: [0, 1],
+  OEPlayerActionsStyle: [0, 1],
   DoubleTapAction: [0, 13],
   DoubleTapActionOut: [0, 13],
   /** The pill ids are 1..15 (`PillType`); -1 is Android's "none" sentinel. */
@@ -2006,6 +2013,7 @@ if(typeof document !== 'undefined') {
       classList.toggle('oe-md3-mini-cover-round', getPlayerMiniCover() === 1);
       classList.toggle('oe-md3-mini-cover-hidden', getPlayerMiniCover() === 2);
       classList.toggle('oe-md3-mini-compact', exterayondSettings.OEPlayerMiniCompact);
+      classList.toggle('oe-md3-mini-top', exterayondSettings.OEPlayerMiniTop);
       classList.toggle('oe-md3-mini-colors-cover', exterayondSettings.OEPlayerMiniColors === 0);
       classList.toggle('oe-md3-mini-progress-ring', getPlayerMiniProgress() === 0);
       classList.toggle('oe-md3-mini-progress-line', getPlayerMiniProgress() === 1);

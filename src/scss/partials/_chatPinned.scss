@@ -119,6 +119,20 @@
   display: none;
 }
 
+// * OEPlayerMiniTop: dock the music mini player as a full-width top bar flush
+// * with the chat column edge instead of a floating rounded plate.
+:root.oe-md3-mini-top .pinned-audio.is-music {
+  max-width: none;
+  border-radius: 0;
+  border-bottom: 1px solid var(--border-color);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+
+  .pinned-audio-progress {
+    margin-inline: 0;
+    border-radius: 0;
+  }
+}
+
 .pinned-message {
   --custom-emoji-size: calc(var(--font-size) + 2px) !important;
 
