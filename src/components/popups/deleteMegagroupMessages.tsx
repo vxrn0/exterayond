@@ -56,6 +56,7 @@ export type PopupDeleteMegagroupMessagesOptions = ({
 import {getMiddleware} from '@helpers/middleware';
 import ListenerSetter from '@helpers/listenerSetter';
 import {bindManagersToSession} from '@lib/accounts/bindManagersToAccount';
+import {exterayondSettings} from '@stores/exterayondSettings';
 
 export default async function showDeleteMegagroupMessagesPopup(options: PopupDeleteMegagroupMessagesOptions) {
   const reaction = 'reaction' in options ? options.reaction : undefined;
@@ -203,6 +204,15 @@ function updateReactionTitle() {
   };
 
   const fields = flatten(actions.map(wrap));
+  for(const field of fields) {
+    if(field.action === 'ban' && exterayondSettings.DefaultDeleteMenuBanUsers) {
+      field.checked = true;
+    } else if(field.action === 'report' && exterayondSettings.DefaultDeleteMenuReportSpam) {
+      field.checked = true;
+    } else if(field.action === 'delete' && exterayondSettings.DefaultDeleteMenuDeleteAll) {
+      field.checked = true;
+    }
+  }
   if(isSinglePeer) {
     const nested: DeleteCheckboxFieldsField[] = [];
     if(moderateOptions.deleteAllMessages) {

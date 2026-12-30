@@ -926,6 +926,9 @@ export default class ChatSelection extends AppSelection {
   public selectionDeleteBtn: HTMLElement;
   public selectionCopyBtn: HTMLElement;
   public selectionSaveBtn: HTMLElement;
+  public selectionEditBtn: HTMLElement;
+  public selectionReplyBtn: HTMLElement;
+  public selectionSelectBetweenBtn: HTMLElement;
   public selectionExportImageBtn: HTMLElement;
   public selectionReportBtn: HTMLElement;
   private lastSelectionState: {cantForward: boolean, cantDelete: boolean, cantSend: boolean};
@@ -1380,6 +1383,55 @@ export default class ChatSelection extends AppSelection {
           this.cancelSelection();
         }, attachClickOptions);
 
+        this.selectionEditBtn = ButtonIcon('edit selection-container-edit', {ariaLabel: 'Edit'});
+        this.selectionEditBtn.classList.toggle('hide', !exterayondSettings.ActionBarButtonEdit);
+        attachClickEvent(this.selectionEditBtn, () => {
+          const mids = this.getSelectedMids();
+          if(mids.length === 1) {
+            const mid = mids[0];
+            this.cancelSelection();
+            void this.input.initMessageEditing(mid);
+          }
+        }, attachClickOptions);
+
+        this.selectionReplyBtn = ButtonIcon('reply selection-container-reply', {ariaLabel: 'Reply'});
+        this.selectionReplyBtn.classList.toggle('hide', !exterayondSettings.ActionBarButtonReply);
+        attachClickEvent(this.selectionReplyBtn, () => {
+          const mids = this.getSelectedMids();
+          if(mids.length === 1) {
+            const mid = mids[0];
+            this.cancelSelection();
+            void this.input.initMessageReply({replyToMsgId: mid});
+          }
+        }, attachClickOptions);
+
+        this.selectionSelectBetweenBtn = ButtonIcon('select selection-container-select-between', {ariaLabel: 'Exterayond.ActionBarButtons.SelectBetween'});
+        this.selectionSelectBetweenBtn.classList.toggle('hide', !exterayondSettings.ActionBarButtonSelectBetween);
+        attachClickEvent(this.selectionSelectBetweenBtn, async() => {
+          const peerId = this.chat.peerId;
+          const current = this.selectedMids.get(peerId);
+          if(!current || current.size < 2) {
+            toastNew({langPackKey: 'Exterayond.ActionBarButtons.SelectBetweenHint'});
+            return;
+          }
+          const sorted = Array.from(current).sort((a, b) => a - b);
+          const minMid = sorted[0];
+          const maxMid = sorted[sorted.length - 1];
+          const managers = bindManagersToSession(this.managers);
+          const history = await managers.appMessagesManager.getHistory({
+            peerId,
+            threadId: this.chat.threadId,
+            offsetId: maxMid + 1,
+            limit: 100,
+            backLimit: 0
+          });
+          const toSelect = (history.history || []).filter((mid) => mid >= minMid && mid <= maxMid && !current.has(mid));
+          for(const mid of toSelect) {
+            this.toggleMid(peerId, mid);
+          }
+          this.updateContainer();
+        }, attachClickOptions);
+
         this.selectionExportImageBtn = ButtonIcon('image selection-container-export-image', {ariaLabel: 'Exterayond.MessageExport.Title'});
         attachClickEvent(this.selectionExportImageBtn, async() => {
           const managers = bindManagersToSession(this.managers);
@@ -1414,9 +1466,9 @@ export default class ChatSelection extends AppSelection {
         }
 
         const leftSlot = document.createDocumentFragment();
-        leftSlot.append(this.selectionDeleteBtn, this.selectionCopyBtn);
+        leftSlot.append(this.selectionDeleteBtn, this.selectionCopyBtn, this.selectionSelectBetweenBtn);
         const rightSlot = document.createDocumentFragment();
-        rightSlot.append(this.selectionExportImageBtn, this.selectionSaveBtn, rightButton);
+        rightSlot.append(this.selectionEditBtn, this.selectionReplyBtn, this.selectionExportImageBtn, this.selectionSaveBtn, rightButton);
 
         this.selectionContainer = ChatInputPlate({
           class: 'selection-container',
@@ -1471,6 +1523,12 @@ export default class ChatSelection extends AppSelection {
     this.selectionCopyBtn?.toggleAttribute('disabled', !length);
     this.selectionSaveBtn?.classList.toggle('hide', !exterayondSettings.ActionBarButtonSave);
     this.selectionSaveBtn?.toggleAttribute('disabled', cantForward);
+    this.selectionEditBtn?.classList.toggle('hide', !exterayondSettings.ActionBarButtonEdit);
+    this.selectionEditBtn?.toggleAttribute('disabled', length !== 1);
+    this.selectionReplyBtn?.classList.toggle('hide', !exterayondSettings.ActionBarButtonReply);
+    this.selectionReplyBtn?.toggleAttribute('disabled', length !== 1);
+    this.selectionSelectBetweenBtn?.classList.toggle('hide', !exterayondSettings.ActionBarButtonSelectBetween);
+    this.selectionSelectBetweenBtn?.toggleAttribute('disabled', length < 2);
     this.selectionExportImageBtn?.toggleAttribute('disabled', !length || cantForward);
     this.selectionReportBtn?.toggleAttribute('disabled', !length);
   };
@@ -1487,6 +1545,9 @@ export default class ChatSelection extends AppSelection {
       this.selectionDeleteBtn =
       this.selectionCopyBtn =
       this.selectionSaveBtn =
+      this.selectionEditBtn =
+      this.selectionReplyBtn =
+      this.selectionSelectBetweenBtn =
       this.selectionExportImageBtn =
       this.selectionReportBtn =
       null;

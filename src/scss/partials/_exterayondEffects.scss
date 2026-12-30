@@ -102,3 +102,7 @@
   min-width: var(--button-size);
   gap: 2px;
 }
+
+.oe-hide-chat-title .topbar .chat-info .peer-title {
+  visibility: hidden;
+}
