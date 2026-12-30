@@ -93,12 +93,12 @@ Fix these before tagging Release 1.0:
 ## 3. Active Feature Backlog
 
 ### 3.1. User-Prioritized & Re-enabled Tracks
-- [ ] **Material You & Built-in Icon Packs (`ICONS-07..12`):**
-  - **Built-in icon sets (zero manual ZIP hunting):** ship one-click selectable base packs (`OEAppearanceBaseIconPack`) matching `BaseIconPacks` (`0 = Default / Stock`, `1 = Solar Icon Set`, `2 = Remix Icon`) **plus `3 = Material Symbols Rounded` (Material You / MD3 native icon set)**, lazy-loaded cleanly so `Default = stock`.
-  - **Dynamic Material You / Monet tinting (`src/lib/exterayondIconPacks.ts`):** switch monochrome SVG rendering from `background-image` + `color: transparent` to CSS `mask-image` + `background-color: currentColor` (preserving `background-image` only for multicolor PNG/WebP/colored SVG assets) so icons dynamically inherit light/dark theme colors, Monet palettes, active accents, disabled opacity, and danger red.
-  - **Full Web K & Android `.icons` coverage:** expand `ANDROID_TO_WEB_ICON_MAP` in `src/lib/exterayondIconPacks.ts` from 76 entries to full `BaseIconPacks` / Android drawable parity (~500+ keys → `src/icons.ts`), fix dynamic icon updates that omit `data-oe-icon` (e.g., `src/components/sendingStatusIcon.ts:390`), and ensure all Web K `.tgico` / sidebar / chat / header / player / folder icons respond cleanly.
-  - **Visual Pack Preview & Live Icon Picker (`src/components/sidebarLeft/tabs/exterayondIconPacksTab.tsx`):** add preview strips (`IconPackPreviewView`) on every pack card showing key Material You / chat / nav icons, plus interactive on-screen icon picker mode (`IconPickerController` + `ReplaceIconBottomSheet` web analog) to click any UI icon and replace/reset it directly.
-  - **`.extera` backup sync (`src/lib/exteraBackup/etgBackup.ts`):** wire bidirectional mapping for `iconPack` (`exteraGram`) and `iconReplacements` (`exteraless` / `NaConfig`).
+- [x] **Material You & Built-in Icon Packs (`ICONS-07..12`):**
+  - **Built-in icon sets (zero manual ZIP hunting):** lazy-loaded selectable base packs (`OEAppearanceBaseIconPack` in `src/lib/exterayondBuiltInIconPacks.ts`): `0 = Default / Stock`, `1 = Solar`, `2 = Remix`, `3 = Material Symbols Rounded`.
+  - **Dynamic Material You / Monet tinting (`src/lib/exterayondIconPacks.ts`):** `isMonochromeSvgDataUrl` renders monochrome SVGs via CSS `mask-image` + `background-color: currentColor` (keeping `background-image` for multicolor/raster assets) so icons dynamically inherit theme/Monet/danger/disabled colors.
+  - **Expanded coverage & dynamic tracking:** expanded `ANDROID_TO_WEB_ICON_MAP` to 380+ verified Android drawable aliases -> `src/icons.ts`, added `data-oe-icon` tracking in `src/components/sendingStatusIcon.ts:390`.
+  - **Visual Pack Preview & Live Icon Picker:** added live-tinted preview strips on built-in and custom pack cards in `src/components/sidebarLeft/tabs/exterayondIconPacksTab.tsx`, plus `startIconPickerMode` (`src/lib/exterayondIconPicker.ts`) to click any UI icon and jump straight into editing it in the active custom pack.
+  - **`.extera` backup sync (`src/lib/exteraBackup/etgBackup.ts`):** wired `iconPack` (`OEAppearanceBaseIconPack`) and `iconReplacements` (`OEIconReplacements`).
 - [x] **Appearance Color & Material You Theme Engine Overhaul (`THEME-01`):**
   - Perceptual OKLCH M3 tonal engine (`src/lib/exterayondOklchPalette.ts`) for Light & Dark themes with WCAG `enforceLinkContrast (>= 4.5)` and `Telemone` / `Classic` styles.
   - Full Web K + `--oe-m3-*` token coverage, `.night` mirror overrides, `:root.oe-monet-active` styling, and zero-leak inline restore on Stock.
