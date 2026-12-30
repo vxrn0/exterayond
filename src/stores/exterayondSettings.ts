@@ -584,6 +584,19 @@ export const OE_DEFAULTS = {
    */
   OEIconReplacements: '',
   /**
+   * Custom Translator (`TRANS-01..18` + `TranslateBeforeSend`):
+   * 0 = Native Telegram, 1 = Google, 2 = Yandex, 3 = MyMemory, 4 = DeepL, 5 = AI Assistant.
+   * DeepL API key is stored strictly in localStorage (`exterayond_deepl_api_key`).
+   */
+  OETransProvider: 0,
+  OETransTargetLang: '',
+  OETransAutoEnabled: false,
+  OETransDoNotTranslate: '',
+  OETransKeepOriginal: false,
+  OETransBeforeSendEnabled: false,
+  OETransBeforeSendLang: 'en',
+  OETransDeepLUseFreeApi: true,
+  /**
    * Android `NaConfig` AyuMoments Phase 1 (`AYU-01..02, 04..05, 07..08, 12..14, 19`):
    * local deleted-message retention, edit history, chat-type/bot filters, and
    * deleted bubble mark appearance. Off by default (`EnableSaveDeletedMessages`
@@ -830,6 +843,8 @@ const NUMERIC_RANGES: {[K in NumericKey]: readonly [min: number, max: number]} =
   OEAppearanceColorSeedSource: [0, 2],
   /** Built-in base icon set (`ICONS-07`): 0 stock, 1 Solar, 2 Remix, 3 Material Symbols. */
   OEAppearanceBaseIconPack: [0, 3],
+  /** Custom Translator provider (`TRANS-01..18`): 0 TG, 1 Google, 2 Yandex, 3 MyMemory, 4 DeepL, 5 AI. */
+  OETransProvider: [0, 5],
   /** Pill stack weather unit (`PILLS-05`): 0 Celsius, 1 Fahrenheit. */
   OEPillWeatherUnit: [0, 1],
   /** Map preview provider (`MAP-02`): 0 Telegram, 1 Yandex, 2 Off. */
@@ -1184,6 +1199,8 @@ const LIVE_EVENT_KEYS: ExterayondSettingsKey[] = [
   'hideGroupSticker', 'OEIconPacksEnabled', 'OEIconPacksActive', 'OEIconPacksEditing',
   'OEAppearanceBaseIconPack', 'OEIconReplacements',
   'OEShowFeedTab', 'OEShowFeedUnreadCounter', 'OEFeedCategories', 'OEFeedExcludedPeers', 'OEChatsWideFeedPosts',
+  'OETransProvider', 'OETransTargetLang', 'OETransAutoEnabled', 'OETransDoNotTranslate', 'OETransKeepOriginal',
+  'OETransBeforeSendEnabled', 'OETransBeforeSendLang', 'OETransDeepLUseFreeApi',
   'OEEmojiCustomFontEnabled', 'OEEmojiPackId'
 ];
 

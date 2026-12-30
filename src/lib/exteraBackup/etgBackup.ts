@@ -99,11 +99,9 @@ export const KNOWN_UNSUPPORTED_KEYS: string[] = [
   'useSystemIconShape', 'useGoogleCrashlytics',
   'inAppVibration', 'titleText', 'downloadSpeedBoost', 'tabletMode',
   'doubleTapSeekDuration', 'cameraType', 'videoMessagesCamera',
-  'translationProvider',
   'predictiveBackIntensity', 'flashWarmth', 'flashIntensity',
   'bottomNavigationBarMode',
   'unlimitedRecentStickers', 'quickAdminShortcuts',
-  'targetLang',
   'customSavePath',
   'springAnimations', 'transitionAnimation',
   'pluginsCompactView',
@@ -283,7 +281,9 @@ const SUPPORTED: SupportedEntry[] = [
   {section: SECTION_EXTERA, key: 'mainMenuLayout', kind: 'string', storeKey: 'MainMenuLayoutHalf', validate: (value) => isMenuIdArray(value, true)},
   {section: SECTION_EXTERA, key: 'mainMenuHiddenItems', kind: 'string', storeKey: 'MainMenuHiddenHalf', validate: (value) => isMenuIdArray(value, false)},
   {section: SECTION_EXTERA, key: 'iconPack', kind: 'int', min: 0, max: 3, storeKey: 'OEAppearanceBaseIconPack'},
-  {section: SECTION_EXTERA, key: 'iconReplacements', kind: 'string', storeKey: 'OEIconReplacements', validate: isIconReplacementsJson}
+  {section: SECTION_EXTERA, key: 'iconReplacements', kind: 'string', storeKey: 'OEIconReplacements', validate: isIconReplacementsJson},
+  {section: SECTION_EXTERA, key: 'translationProvider', kind: 'int', min: 0, max: 5, storeKey: 'OETransProvider'},
+  {section: SECTION_EXTERA, key: 'targetLang', kind: 'string', storeKey: 'OETransTargetLang'}
 ];
 
 export type ReadBackupResult = {
