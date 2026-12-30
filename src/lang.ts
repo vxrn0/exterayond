@@ -8086,6 +8086,23 @@ const lang = {
   'Exterayond.MessageExport.Downloaded': 'PNG downloaded',
   'Exterayond.MessageExport.Empty': 'No exportable messages selected',
 
+  'Exterayond.CustomPills': 'Custom Pills',
+  'Exterayond.CustomPills.Info': 'Create up to 50 HTTPS JSON pills with templates and conditional colors.',
+  'Exterayond.CustomPills.Add': 'Add Custom Pill',
+  'Exterayond.CustomPills.Name': 'Pill name',
+  'Exterayond.CustomPills.TapUrl': 'Optional HTTPS tap URL',
+  'Exterayond.CustomPills.RefreshSeconds': 'Refresh interval (seconds)',
+  'Exterayond.CustomPills.ColorRules': 'Color rules',
+  'Exterayond.CustomPills.AddRule': 'Add rule',
+  'Exterayond.CustomPills.Test': 'Test',
+  'Exterayond.CustomPills.Saved': 'Custom pill saved',
+  'Exterayond.CustomPills.Deleted': 'Custom pill deleted',
+  'Exterayond.CustomPills.InvalidFields': 'Name, HTTPS URL and JSON path are required',
+  'Exterayond.CustomPills.Import': 'Import Custom Pills JSON',
+  'Exterayond.CustomPills.Export': 'Export Custom Pills JSON',
+  'Exterayond.CustomPills.Imported': 'Custom pills imported',
+  'Exterayond.CustomPills.ImportFailed': 'Could not import custom pills JSON',
+
   'Apply': 'Apply'
 };
 
