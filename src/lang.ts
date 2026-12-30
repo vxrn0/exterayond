@@ -8069,6 +8069,23 @@ const lang = {
   'Exterayond.ColorEngine.Swatch.Link': 'Link',
   'Exterayond.ColorEngine.Reset': 'Reset Color Engine to Stock',
 
+  'Exterayond.MessageExport.Title': 'Export as Image',
+  'Exterayond.MessageExport.Rendering': 'Rendering preview…',
+  'Exterayond.MessageExport.Theme': 'Theme',
+  'Exterayond.MessageExport.Theme.Dark': 'Dark',
+  'Exterayond.MessageExport.Theme.Light': 'Light',
+  'Exterayond.MessageExport.ShowAuthors': 'Show authors',
+  'Exterayond.MessageExport.ShowTime': 'Show timestamps',
+  'Exterayond.MessageExport.ShowSource': 'Show chat title',
+  'Exterayond.MessageExport.BlurText': 'Blur message text',
+  'Exterayond.MessageExport.Watermark': 'Include watermark',
+  'Exterayond.MessageExport.Copy': 'Copy PNG',
+  'Exterayond.MessageExport.Download': 'Download PNG',
+  'Exterayond.MessageExport.Copied': 'Image copied to clipboard',
+  'Exterayond.MessageExport.CopyFailed': 'Could not copy PNG to clipboard',
+  'Exterayond.MessageExport.Downloaded': 'PNG downloaded',
+  'Exterayond.MessageExport.Empty': 'No exportable messages selected',
+
   'Apply': 'Apply'
 };
 
