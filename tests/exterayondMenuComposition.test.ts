@@ -19,11 +19,12 @@ const VIEWER_PATH = 'src/components/mediaViewer/index.ts';
 const SELECTION_PATH = 'src/components/chat/selection.ts';
 
 describe('FORMAT_TOOLTIP_TOGGLE_KEYS (MENU-06)', () => {
-  test('maps the eight tooltip buttons the Android Text* keys own', async() => {
+  test('maps the twelve tooltip buttons the Android Text* keys own', async() => {
     const {FORMAT_TOOLTIP_TOGGLE_KEYS} = await import('@stores/exterayondSettings');
     // * the persisted Android names are the contract (NaConfig, all bool
     // * default true): TextBold, TextItalic, TextUnderline, TextStrikethrough,
-    // * TextQuote, TextSpoiler, TextLink, TextCreateDate
+    // * TextQuote, TextSpoiler, TextLink, TextCreateDate, TextMonospace,
+    // * TextHighlight, TextSubscript, TextSuperscript
     expect(FORMAT_TOOLTIP_TOGGLE_KEYS).toEqual({
       bold: 'TextBold',
       italic: 'TextItalic',
@@ -32,7 +33,11 @@ describe('FORMAT_TOOLTIP_TOGGLE_KEYS (MENU-06)', () => {
       quote: 'TextQuote',
       spoiler: 'TextSpoiler',
       link: 'TextLink',
-      date: 'TextCreateDate'
+      date: 'TextCreateDate',
+      monospace: 'TextMonospace',
+      highlight: 'TextHighlight',
+      subscript: 'TextSubscript',
+      superscript: 'TextSuperscript'
     });
   });
 
@@ -54,11 +59,10 @@ describe('the media viewer menu gate (MENU-07)', () => {
   test('the Forward menu item composes the toggle into every visibility pass', async() => {
     const source = await readFile(VIEWER_PATH, 'utf-8');
     // * setMessageActionVisibility rewrites each menu item's verify per
-    // * message; the gate must live inside that rewrite and read the store
-    // * when the menu actually opens. `verify` returns true to KEEP the
-    // * item (upstream's `!hide` semantics) — the port had dropped the
-    // * negation and filtered every item backwards
-    expect(source).toMatch(/!hide\s*&& \(button !== this\.btnMenuForward \|\| exterayondSettings\.MediaViewerMenuItemForward\)/);
+    // * message using the unified [buttons, hide, menuAllowed] table.
+    expect(source).toMatch(/\[\[this\.buttons\.forward, this\.btnMenuForward\], options\.cantForward, exterayondSettings\.MediaViewerMenuItemForward\]/);
+    expect(source).toMatch(/const hidden = hide \|\| !menuAllowed;/);
+    expect(source).toMatch(/button\.verify = \(\) => !hide && menuAllowed;/);
   });
 
   test('the toggle also gates the topbar forward button — the desktop surface of the same row', async() => {
@@ -72,23 +76,31 @@ describe('the media viewer menu gate (MENU-07)', () => {
     // * same action is the topbar button, so the pass must gate it too or the
     // * hub row does nothing where this client runs
     expect(baseSource).toMatch(/buttonOptions:\s*\{\s*onlyMobile:\s*true\s*\}/);
-    // * the HTMLElement branch composes the key for the forward button, and
-    // * the second composition is the menu item's verify — no third one
-    // * (edit/copy/download/delete have no menu key)
-    expect(source).toMatch(/button === this\.buttons\.forward && !exterayondSettings\.MediaViewerMenuItemForward/);
-    expect(source.match(/exterayondSettings\.MediaViewerMenuItemForward/g)).toHaveLength(2);
+    // * the unified actions loop gates both HTMLElement buttons and menu items
+    expect(source).toMatch(/button\.classList\.toggle\('hide', hidden\);/);
+    for(const key of [
+      'MediaViewerMenuItemEdit',
+      'MediaViewerMenuItemForward',
+      'MediaViewerMenuItemCopy',
+      'MediaViewerMenuItemDownload',
+      'MediaViewerMenuItemDelete',
+      'MediaViewerMenuItemRotate'
+    ]) {
+      expect(source).toContain(`exterayondSettings.${key}`);
+    }
   });
 });
 
 describe('the selection bar gate (MENU-08)', () => {
   test('the forward button is built with the toggle applied and re-read on every selection update', async() => {
     const source = await readFile(SELECTION_PATH, 'utf-8');
-    // * the gate sits at the build of the forward button — the first paint —
-    // * and in onUpdateContainer, which runs on every selection change like
-    // * Android's updateActionBar setItemVisibility pass (live mid-session)
+    // * the gate sits at the build of each action bar button — the first paint —
+    // * and in onUpdateContainer, which runs on every selection change
     expect(source.match(/selectionForwardBtn\?\.classList\.toggle\('hide', !exterayondSettings\.ActionBarButtonForward\)|selectionForwardBtn\.classList\.toggle\('hide', !exterayondSettings\.ActionBarButtonForward\)/g)).toHaveLength(2);
-    // * the scheduled send-now button is a different action and never hides
-    expect(source).not.toMatch(/selectionSendNowBtn\.classList\.toggle\('hide', !exterayondSettings/);
+    expect(source.match(/selectionSendNowBtn\?\.classList\.toggle\('hide', !exterayondSettings\.ActionBarButtonSendNow\)|selectionSendNowBtn\.classList\.toggle\('hide', !exterayondSettings\.ActionBarButtonSendNow\)/g)).toHaveLength(2);
+    expect(source.match(/selectionDeleteBtn\?\.classList\.toggle\('hide', !exterayondSettings\.ActionBarButtonDelete\)|selectionDeleteBtn\.classList\.toggle\('hide', !exterayondSettings\.ActionBarButtonDelete\)/g)).toHaveLength(2);
+    expect(source.match(/selectionCopyBtn\?\.classList\.toggle\('hide', !exterayondSettings\.ActionBarButtonCopy\)|selectionCopyBtn\.classList\.toggle\('hide', !exterayondSettings\.ActionBarButtonCopy\)/g)).toHaveLength(2);
+    expect(source.match(/selectionSaveBtn\?\.classList\.toggle\('hide', !exterayondSettings\.ActionBarButtonSave\)|selectionSaveBtn\.classList\.toggle\('hide', !exterayondSettings\.ActionBarButtonSave\)/g)).toHaveLength(2);
   });
 });
 
