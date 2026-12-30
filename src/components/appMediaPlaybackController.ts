@@ -615,6 +615,9 @@ export class AppMediaPlaybackController extends EventListenerBase<{
 
     if(this.playingMedia === media) {
       media.playbackRate = this.playbackRate;
+      if('preservesPitch' in media) {
+        (media as HTMLMediaElement & {preservesPitch: boolean}).preservesPitch = !exterayondSettings.OEPlayerIndependentPitch;
+      }
 
       if(doc.type === 'audio') {
         media.loop = this.loop;
@@ -1438,6 +1441,9 @@ export class AppMediaPlaybackController extends EventListenerBase<{
     if(!standalone) {
       this.applyVolumeToMedia(this.playingMedia, this.getVolumeForType(mediaType), this.muted, mediaType);
       this.playingMedia.playbackRate = this.playbackRate;
+      if('preservesPitch' in this.playingMedia) {
+        (this.playingMedia as HTMLMediaElement & {preservesPitch: boolean}).preservesPitch = !exterayondSettings.OEPlayerIndependentPitch;
+      }
       if(mediaType === 'audio') {
         this.playingMedia.loop = this.loop;
       }

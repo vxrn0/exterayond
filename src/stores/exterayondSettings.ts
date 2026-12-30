@@ -162,6 +162,12 @@ export const OE_DEFAULTS = {
   OEPlayerMiniPrevious: false,
   /** Android `OEPlayerMiniNext` (default true): the plate's next-track button. */
   OEPlayerMiniNext: true,
+  /** `SpeedPitch`: when true, sets `media.preservesPitch = false` (nightcore / slowed+reverb). */
+  OEPlayerIndependentPitch: false,
+  /** `ReverseImageSearch`: 0 Google Lens, 1 Yandex, 2 Bing, 3 TinEye. */
+  OEReverseImageEngine: 0,
+  /** `InlineResults`: 0 radians (default), 1 degrees for sin/cos/tan. */
+  OEChatsInlineAngleUnit: 0,
   /** Android `OEPlayerMiniClose` (default true): the plate's close button. */
   OEPlayerMiniClose: true,
   OEChatsRemoveMessageTail: true,
@@ -845,6 +851,10 @@ const NUMERIC_RANGES: {[K in NumericKey]: readonly [min: number, max: number]} =
   OEAppearanceBaseIconPack: [0, 3],
   /** Custom Translator provider (`TRANS-01..18`): 0 TG, 1 Google, 2 Yandex, 3 MyMemory, 4 DeepL, 5 AI. */
   OETransProvider: [0, 5],
+  /** Reverse image search engine: 0 Google Lens, 1 Yandex, 2 Bing, 3 TinEye. */
+  OEReverseImageEngine: [0, 3],
+  /** Inline math trig unit: 0 radians, 1 degrees. */
+  OEChatsInlineAngleUnit: [0, 1],
   /** Pill stack weather unit (`PILLS-05`): 0 Celsius, 1 Fahrenheit. */
   OEPillWeatherUnit: [0, 1],
   /** Map preview provider (`MAP-02`): 0 Telegram, 1 Yandex, 2 Off. */
