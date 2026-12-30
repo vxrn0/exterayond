@@ -1,8 +1,19 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
-import {IntersectionObserverMock} from '@tests/mocks/intersectionObserver';
 import {render} from 'solid-js/web';
 
-vi.stubGlobal('IntersectionObserver', IntersectionObserverMock);
+vi.hoisted(() => {
+  // Stub before any static tab imports touch IntersectionObserver at module load
+  if(typeof globalThis.IntersectionObserver !== 'function') {
+    globalThis.IntersectionObserver = class IntersectionObserver {
+      public observe() {}
+      public unobserve() {}
+      public disconnect() {}
+      public takeRecords(): IntersectionObserverEntry[] {
+        return [];
+      }
+    } as unknown as typeof IntersectionObserver;
+  }
+});
 vi.mock('@environment/webpSupport', () => ({default: false}));
 import {JSX} from 'solid-js';
 import Exteraless from '@components/sidebarLeft/tabs/exterayondTab';
