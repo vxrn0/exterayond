@@ -1,4 +1,4 @@
-import {createSignal, onMount} from 'solid-js';
+import {createSignal, For, onMount} from 'solid-js';
 import Row from '@components/rowTsx';
 import Section from '@components/section';
 import RangeSettingSelector from '@components/rangeSettingSelector';
@@ -25,7 +25,10 @@ import {
   DOUBLE_TAP_ACTIONS,
   DOUBLE_TAP_INCOMING_OPTIONS,
   DOUBLE_TAP_OUTGOING_OPTIONS,
-  doubleTapActionLangKey
+  doubleTapActionLangKey,
+  getTextStyleOrder,
+  formatTextStyleOrder,
+  type TextStyleButtonId
 } from '@stores/exterayondSettings';
 import type {ExterayondSettingsKey} from '@stores/exterayondSettings';
 
@@ -71,6 +74,21 @@ const REACTION_TOGGLES: Array<[key: ExterayondSettingsKey, langKey: LangPackKey]
   ['OEChatsHideReactionsGroups', 'Exterayond.HideReactions.Groups'],
   ['OEChatsHideReactionsPrivate', 'Exterayond.HideReactions.Private']
 ];
+
+const TEXT_STYLE_LABELS: Record<TextStyleButtonId, LangPackKey> = {
+  bold: 'KeyboardShortcuts.Action.Bold',
+  italic: 'KeyboardShortcuts.Action.Italic',
+  underline: 'KeyboardShortcuts.Action.Underline',
+  strikethrough: 'KeyboardShortcuts.Action.Strikethrough',
+  quote: 'Quote',
+  spoiler: 'KeyboardShortcuts.Action.Spoiler',
+  date: 'AddDate',
+  link: 'KeyboardShortcuts.Action.Link',
+  monospace: 'KeyboardShortcuts.Action.Monospace',
+  highlight: 'Chat.Input.Editor.Format.Highlight',
+  subscript: 'Chat.Input.Editor.Format.Subscript',
+  superscript: 'Chat.Input.Editor.Format.Superscript'
+};
 
 const ExterayondChats = () => {
   const [exterayondSettings, setExterayondSetting] = useExterayondSettings();
@@ -206,6 +224,9 @@ const ExterayondChats = () => {
         <ToggleRow settingKey="DisableTrending" title="Exterayond.DisableTrending" subtitle="Exterayond.DisableTrending.Info" />
         <ToggleRow settingKey="hideGroupSticker" title="Exterayond.HideGroupSticker" subtitle="Exterayond.HideGroupSticker.Info" />
         <ToggleRow settingKey="hideSendAsChannel" title="Exterayond.HideSendAsPeer" subtitle="Exterayond.HideSendAsPeer.Info" />
+        <ToggleRow settingKey="OEChatsKeepAttachButton" title="Exterayond.KeepAttachButton" subtitle="Exterayond.KeepAttachButton.Info" />
+        <ToggleRow settingKey="OEChatsHideMoneyButton" title="Exterayond.HideMoneyButton" subtitle="Exterayond.HideMoneyButton.Info" />
+        <ToggleRow settingKey="OEChatsDisableMarkdown" title="Exterayond.DisableMarkdown" subtitle="Exterayond.DisableMarkdown.Info" />
       </Section>
       <Section name="Exterayond.Chats.Interface">
         <ToggleRow settingKey="OEChatsHideCallButton" title="Exterayond.HideCallButton" />
@@ -220,6 +241,8 @@ const ExterayondChats = () => {
         <ToggleRow settingKey="OEAppearanceHideMessageSummary" title="Exterayond.HideMessageSummary" />
         <ToggleRow settingKey="DisableDialogsFloatingButton" title="Exterayond.HideFloatingButton" />
         <ToggleRow settingKey="HideAllTab" title="Exterayond.HideAllChats" />
+        <ToggleRow settingKey="OEChatsUnreadCapsule" title="Exterayond.UnreadCapsule" subtitle="Exterayond.UnreadCapsule.Info" />
+        <ToggleRow settingKey="OEChatsDontAutoplayWidgets" title="Exterayond.DontAutoplayWidgets" subtitle="Exterayond.DontAutoplayWidgets.Info" />
       </Section>
       <Section name="Exterayond.Chats.Confirmations">
         <ToggleRow settingKey="DeleteChatForBothSides" title="Exterayond.DeleteChatForBothSides" subtitle="Exterayond.DeleteChatForBothSides.Info" />
@@ -486,6 +509,47 @@ const ExterayondChats = () => {
               />
             </Row.CheckboxFieldToggle>
             <Row.Title>{i18n('Chat.Input.Editor.Toolbar.AI')}</Row.Title>
+          </Row>
+        </details>
+        <details class="exterayond-options-reveal">
+          <summary>{i18n('Exterayond.TextStyle.Order')}</summary>
+          <div class="oe-textstyle-order-list">
+            <For each={getTextStyleOrder(exterayondSettings.OEChatsTextStyleOrder)}>
+              {(id, idx) => {
+                const move = (delta: number) => {
+                  const list = getTextStyleOrder(exterayondSettings.OEChatsTextStyleOrder);
+                  const from = list.indexOf(id);
+                  const to = from + delta;
+                  if(from < 0 || to < 0 || to >= list.length) return;
+                  [list[from], list[to]] = [list[to], list[from]];
+                  setExterayondSetting('OEChatsTextStyleOrder', formatTextStyleOrder(list));
+                };
+                return (
+                  <div class="oe-textstyle-order-row">
+                    <span class="oe-textstyle-order-label">{i18n(TEXT_STYLE_LABELS[id])}</span>
+                    <button
+                      type="button"
+                      class="oe-textstyle-order-btn"
+                      disabled={idx() === 0}
+                      onClick={() => move(-1)}
+                    >
+                      ↑
+                    </button>
+                    <button
+                      type="button"
+                      class="oe-textstyle-order-btn"
+                      disabled={idx() === getTextStyleOrder(exterayondSettings.OEChatsTextStyleOrder).length - 1}
+                      onClick={() => move(1)}
+                    >
+                      ↓
+                    </button>
+                  </div>
+                );
+              }}
+            </For>
+          </div>
+          <Row clickable={() => setExterayondSetting('OEChatsTextStyleOrder', '')}>
+            <Row.Title>{i18n('Exterayond.TextStyle.ResetOrder')}</Row.Title>
           </Row>
         </details>
       </Section>

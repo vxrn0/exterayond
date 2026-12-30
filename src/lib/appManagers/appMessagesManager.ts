@@ -2647,7 +2647,7 @@ export class AppMessagesManager extends AppManager {
       scheduleRepeatPeriod: number,
       entities: MessageEntity[],
       richMessage: RichMessagePayload
-    }> & Partial<Pick<Parameters<AppMessagesManager['sendText']>[0], 'webPage' | 'webPageOptions' | 'noWebPage' | 'invertMedia'>> = {}
+    }> & Partial<Pick<Parameters<AppMessagesManager['sendText']>[0], 'webPage' | 'webPageOptions' | 'noWebPage' | 'invertMedia' | 'noMarkdown'>> = {}
   ): Promise<void> {
     /* if(!this.canEditMessage(messageId)) {
       return Promise.reject({type: 'MESSAGE_EDIT_FORBIDDEN'});
@@ -2677,7 +2677,7 @@ export class AppMessagesManager extends AppManager {
     }
 
     let entities = richMessage ? [] : options.entities || [];
-    if(text && !richMessage) {
+    if(text && !richMessage && !options.noMarkdown) {
       [text, entities] = parseMarkdown(text, entities);
     }
 

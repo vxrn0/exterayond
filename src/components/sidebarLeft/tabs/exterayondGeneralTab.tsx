@@ -4,6 +4,8 @@ import CheckboxFieldTsx from '@components/checkboxFieldTsx';
 import ExterayondSelectRow from '@components/exterayondSelectRow';
 import {i18n} from '@lib/langPack';
 import {useExterayondSettings} from '@stores/exterayondSettings';
+import useFolders from '@stores/folders';
+import {FOLDER_ID_ALL} from '@lib/appManagers/constants';
 import {isArchiveHidden, setArchiveHidden} from '@stores/exterayondPreferences';
 import {InputFieldTsx} from '@components/inputFieldTsx';
 import {createSignal, For, onMount, Show} from 'solid-js';
@@ -26,6 +28,7 @@ import I18n from '@lib/langPack';
  */
 const General = () => {
   const [exterayondSettings, setExterayondSetting] = useExterayondSettings();
+  const {folderItems} = useFolders();
   const [botAccounts, setBotAccounts] = createSignal<SignedInAccountEntry[]>([]);
 
   onMount(() => {
@@ -157,6 +160,34 @@ const General = () => {
         <Row.Title>{i18n('Exterayond.SortByUnread')}</Row.Title>
         <Row.Subtitle>{i18n('Exterayond.SortByUnread.Info')}</Row.Subtitle>
       </Row>
+      <ExterayondSelectRow
+        title="Exterayond.StartupFolder"
+        value={exterayondSettings.OEGeneralStartupFolderMode}
+        options={[
+          {value: 0, label: 'Exterayond.StartupFolder.First'},
+          {value: 1, label: 'Exterayond.StartupFolder.Last'},
+          {value: 2, label: 'Exterayond.StartupFolder.Specific'}
+        ]}
+        onChange={(value) => setExterayondSetting('OEGeneralStartupFolderMode', value)}
+      />
+      <Show when={exterayondSettings.OEGeneralStartupFolderMode === 2}>
+        <Row>
+          <Row.Title>{i18n('Exterayond.StartupFolder.Folder')}</Row.Title>
+          <select
+            class="exterayond-select"
+            value={String(exterayondSettings.OEGeneralStartupFolderId)}
+            onChange={(e) => setExterayondSetting('OEGeneralStartupFolderId', Number(e.currentTarget.value))}
+          >
+            <For each={folderItems}>
+              {(item) => (
+                <option value={String(item.id)}>
+                  {item.id === FOLDER_ID_ALL ? I18n.format('FilterAllChatsShort', true) : (item.filter.title?.text || `#${item.id}`)}
+                </option>
+              )}
+            </For>
+          </select>
+        </Row>
+      </Show>
       <Row>
         <Row.CheckboxFieldToggle>
           <CheckboxFieldTsx

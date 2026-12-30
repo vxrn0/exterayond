@@ -11801,9 +11801,12 @@ export default class ChatBubbles {
             props.title = sponsoredMessage ? wrapEmojiText(sponsoredMessage.title) : title;
           }
 
-          const description = wrapWebPageDescription(webPage, getRichTextOptions(webPage.entities), isSponsored);
-          if(description.textContent) {
-            props.text = description;
+          const hideIvSummary = !!webPage.cached_page && exterayondSettings.OEAppearanceHideIvSummary;
+          if(!hideIvSummary) {
+            const description = wrapWebPageDescription(webPage, getRichTextOptions(webPage.entities), isSponsored);
+            if(description.textContent) {
+              props.text = description;
+            }
           }
 
           let isSquare = false;

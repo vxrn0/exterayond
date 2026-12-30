@@ -31,7 +31,7 @@ import tooltipController from '@helpers/tooltipController';
 import captureInputContent from '@components/chat/inputEditor/captureInputContent';
 import {FOCUS_TRAP_ATTACHED_ATTRIBUTE} from '@helpers/dom/focusTrap';
 import getInputFormattingTypes from '@helpers/dom/getInputFormattingTypes';
-import {exterayondSettings, FORMAT_TOOLTIP_TOGGLE_KEYS} from '@stores/exterayondSettings';
+import {exterayondSettings, FORMAT_TOOLTIP_TOGGLE_KEYS, getTextStyleOrder} from '@stores/exterayondSettings';
 import isDocumentRTL from '@helpers/dom/isDocumentRTL';
 import getLayoutWidth from '@helpers/dom/getLayoutWidth';
 
@@ -607,6 +607,39 @@ export default class MarkupTooltip {
       'superscript'
     ] as const).some((type) => !hiddenTypes.has(type));
 
+    const customOrderRaw = exterayondSettings.OEChatsTextStyleOrder;
+    if(customOrderRaw) {
+      const ordered = getTextStyleOrder(customOrderRaw);
+      const frag = document.createDocumentFragment();
+      frag.append(this.aiButton, this.aiDelimiter);
+      for(const type of ordered) {
+        const btn = this.buttons[type];
+        if(btn) frag.append(btn);
+      }
+      this.dateLinkDelimiter.classList.add('hide');
+      this.extendedDelimiter.classList.add('hide');
+      this.row.replaceChildren(frag);
+    } else {
+      this.row.replaceChildren(
+        this.aiButton,
+        this.aiDelimiter,
+        this.buttons.bold,
+        this.buttons.italic,
+        this.buttons.underline,
+        this.buttons.strikethrough,
+        this.buttons.quote,
+        this.buttons.spoiler,
+        this.dateLinkDelimiter,
+        this.buttons.date,
+        this.buttons.link,
+        this.extendedDelimiter,
+        this.buttons.monospace,
+        this.buttons.highlight,
+        this.buttons.subscript,
+        this.buttons.superscript
+      );
+    }
+
     const aiAvailable = this.input.classList.contains('input-message-input');
     const showAi = aiAvailable && !exterayondSettings.OEAppearanceHideAiEditor;
     this.aiButton.classList.toggle('hide', !showAi);
@@ -614,14 +647,16 @@ export default class MarkupTooltip {
       'hide',
       !showAi || !(hasBasicFormatting || hasDateOrLink || hasExtendedFormatting)
     );
-    this.dateLinkDelimiter.classList.toggle(
-      'hide',
-      !hasBasicFormatting || !hasDateOrLink
-    );
-    this.extendedDelimiter.classList.toggle(
-      'hide',
-      !hasExtendedFormatting || !(showAi || hasBasicFormatting || hasDateOrLink)
-    );
+    if(!customOrderRaw) {
+      this.dateLinkDelimiter.classList.toggle(
+        'hide',
+        !hasBasicFormatting || !hasDateOrLink
+      );
+      this.extendedDelimiter.classList.toggle(
+        'hide',
+        !hasExtendedFormatting || !(showAi || hasBasicFormatting || hasDateOrLink)
+      );
+    }
 
     const isFirstShow = this.container.classList.contains('hide');
     if(isFirstShow) {

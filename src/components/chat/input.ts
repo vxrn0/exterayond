@@ -3612,7 +3612,7 @@ export default class ChatInput {
         const hasDirect = !!(good && channel?.linked_monoforum_id);
         const hasGift = good && isBroadcast;
         this.directControlBtn.classList.toggle('hide', !hasDirect);
-        this.giftControlBtn.classList.toggle('hide', !hasGift);
+        this.giftControlBtn.classList.toggle('hide', !hasGift || exterayondSettings.OEChatsHideMoneyButton);
         this.controlPlate.classList.toggle(CHAT_INPUT_PLATE_SINGLE_CLASS, !hasDirect && !hasGift);
       }
 
@@ -3687,7 +3687,7 @@ export default class ChatInput {
             if(!middleware()) return;
             callbackify(ackedGlobalPrivacy.result, (globalPrivacy) => {
               if(!middleware()) return;
-              this.btnSendGift.classList.toggle('hide', !this.shouldShowGiftButton(peerFull as UserFull.userFull, globalPrivacy));
+              this.btnSendGift.classList.toggle('hide', exterayondSettings.OEChatsHideMoneyButton || !this.shouldShowGiftButton(peerFull as UserFull.userFull, globalPrivacy));
             });
           });
         }
@@ -3822,7 +3822,7 @@ export default class ChatInput {
       this.managers.appPrivacyManager.getGlobalPrivacySettings()
     ]);
     if(this.chat?.peerId !== peerId) return;
-    this.btnSendGift.classList.toggle('hide', isBot || !this.shouldShowGiftButton(userFull, globalPrivacy));
+    this.btnSendGift.classList.toggle('hide', exterayondSettings.OEChatsHideMoneyButton || isBot || !this.shouldShowGiftButton(userFull, globalPrivacy));
   }
 
   /** The composer starts laying out for a chat: whether the chat's profile is still the one the layout reads */
@@ -4527,7 +4527,9 @@ export default class ChatInput {
     const {value: richValue, entities: markdownEntities1, caretPos} = getRichValueWithCaret(this.messageInputField.input);
 
     // const entities = parseEntities(value);
-    const [value, markdownEntities] = parseMarkdown(richValue, markdownEntities1, true);
+    const [value, markdownEntities] = exterayondSettings.OEChatsDisableMarkdown ?
+      [richValue, markdownEntities1 || []] :
+      parseMarkdown(richValue, markdownEntities1, true);
     const entities = mergeEntities(markdownEntities, parseEntities(value));
     this.updateEphemeralComposer(richValue);
 
@@ -4899,7 +4901,9 @@ export default class ChatInput {
     }
 
     if(entities === undefined || !hadValue) {
-      const [_value, newEntities] = parseMarkdown(value, entities, true);
+      const [_value, newEntities] = exterayondSettings.OEChatsDisableMarkdown ?
+        [value, entities || []] :
+        parseMarkdown(value, entities, true);
       entities = mergeEntities(newEntities, parseEntities(_value));
     }
 
@@ -5563,7 +5567,7 @@ export default class ChatInput {
     this.updateReplyMarkupToggle(isInputEmpty);
 
     if(this.btnSendGift) {
-      this.btnSendGift.classList.toggle('show', isInputEmpty && !this.isWelcomeComposer);
+      this.btnSendGift.classList.toggle('show', isInputEmpty && !this.isWelcomeComposer && !exterayondSettings.OEChatsHideMoneyButton);
     }
 
     // External listeners (e.g. star badge animation) want the icon family, not
@@ -5878,6 +5882,7 @@ export default class ChatInput {
           text: part,
           entities: parts.length > 1 ? sliceMessageEntities(entities, start, part.length) : entities,
           richMessage,
+          noMarkdown: exterayondSettings.OEChatsDisableMarkdown ? true : sendTextParams.noMarkdown,
           noWebPage: richMessage ? true : sendTextParams.noWebPage,
           webPage: richMessage || index ? undefined : sendTextParams.webPage,
           webPageOptions: richMessage ? undefined : sendTextParams.webPageOptions,
@@ -6473,7 +6478,9 @@ export default class ChatInput {
         await this.managers.apiManager.getLimit('caption') :
         (await this.managers.apiManager.getConfig()).message_length_max;
       if(!isCurrent()) return;
-      const [sentText] = parseMarkdown(editValue, editEntities?.map((entity) => ({...entity})));
+      const [sentText] = exterayondSettings.OEChatsDisableMarkdown ?
+        [editValue] :
+        parseMarkdown(editValue, editEntities?.map((entity) => ({...entity})));
       const excess = [...sentText].length - maxLength;
       if(excess > 0) {
         toastNew({langPackKey: 'EditLimitReached', langPackArguments: [excess]});
@@ -6489,6 +6496,7 @@ export default class ChatInput {
           {
             entities: editEntities,
             richMessage,
+            noMarkdown: exterayondSettings.OEChatsDisableMarkdown || undefined,
             noWebPage: richMessage ? true : noWebPage,
             webPage: richMessage || this.getWebPagePromise ? undefined : this.willSendWebPage,
             webPageOptions: richMessage ? undefined : this.webPageOptions,

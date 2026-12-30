@@ -43,6 +43,12 @@ import {
   unmuteCommunity
 } from '@components/communities/communityMute';
 import {hotReloadGuard} from '@lib/solidjs/hotReloadGuardProvider';
+import {
+  FORUM_MODE_SIDEBAR,
+  FORUM_MODE_TOPICS,
+  getForumViewMode,
+  setForumViewMode
+} from '@lib/exterayondForumMode';
 import {bindManagersToSession} from '@lib/accounts/bindManagersToAccount';
 import blockUserWithConfirmation, {unblockUser} from '@components/blockUser';
 
@@ -223,11 +229,25 @@ export default class DialogsContextMenu {
       icon: 'topics',
       text: 'TopicViewAsTopics',
       onClick: () => {
+        setForumViewMode(this.peerId, FORUM_MODE_TOPICS);
         hotReloadGuard.appImManager.toggleViewAsMessages(this.peerId, false);
       },
       // the flag outlives the forum it was set for, so ask the peer too
       verify: () => apiManagerProxy.isForum(this.peerId) &&
-        !!(this.dialog && (this.dialog as Dialog).pFlags.view_forum_as_messages)
+        (!!(this.dialog && (this.dialog as Dialog).pFlags.view_forum_as_messages) ||
+          getForumViewMode(this.peerId) === FORUM_MODE_SIDEBAR)
+    }, {
+      icon: 'folder',
+      text: 'Exterayond.Forum.ViewAsSidebar',
+      onClick: () => {
+        setForumViewMode(this.peerId, FORUM_MODE_SIDEBAR);
+        if(this.dialog && (this.dialog as Dialog).pFlags.view_forum_as_messages) {
+          hotReloadGuard.appImManager.toggleViewAsMessages(this.peerId, false);
+        }
+        void hotReloadGuard.appImManager.setInnerPeer({peerId: this.peerId});
+      },
+      verify: () => apiManagerProxy.isForum(this.peerId) &&
+        getForumViewMode(this.peerId) !== FORUM_MODE_SIDEBAR
     }, {
       icon: 'topics',
       text: 'SavedViewAsChats',

@@ -94,13 +94,15 @@ export const OE_DEFAULTS = {
   OEAppearanceM3ListItems: false,
   /**
    * The ninth MD3 part (web-side, packet 065): the M3 modal chrome — popup
-   * and dialog cards, context-menu cards and the search field. Android has
-   * no toggle of its own (its M3 themes recolor modals through the theme),
-   * so the key, the default and the root class are this port's contract;
-   * the eighth-part master's x/8 count deliberately excludes it. Off keeps
-   * the stock chrome byte-for-byte.
+   * and dialog cards, context-menu cards and the search field. Counted in
+   * `getMd3StyleCount()` / `getMd3StyleTotal()` alongside `OEAppearanceMd3QrScanner`
+   * for the full 9/9 MD3 set. Off keeps the stock chrome byte-for-byte.
    */
   OEAppearanceMd3Dialogs: false,
+  /**
+   * MD3 QR scanner / QR display popup styling (9th MD3 component).
+   */
+  OEAppearanceMd3QrScanner: false,
   /**
    * Android NaConfig folder-tab counter mode: 0 all chats, 1 except muted
    * (the effective default through NaConfig's legacy preference), 2 off.
@@ -791,7 +793,36 @@ export const OE_DEFAULTS = {
    */
   OEGeneralBotPrivacyEnabled: false,
   OEGeneralBotPrivacyAlwaysAsk: true,
-  OEGeneralBotPrivacyUserId: ''
+  OEGeneralBotPrivacyUserId: '',
+  /**
+   * Startup folder (`MODE_FIRST = 0`, `MODE_LAST = 1`, `MODE_SPECIFIC = 2`).
+   * Mode 0 preserves stock Web K boot behavior.
+   */
+  OEGeneralStartupFolderMode: 0,
+  OEGeneralStartupFolderId: 0,
+  OEGeneralStartupFolderLastId: 0,
+  /**
+   * Local custom emoji/icon badges on folder tabs for non-Premium users.
+   */
+  OEAppearanceLocalPremiumFolderIcons: false,
+  /**
+   * Chat composer & view utility toggles (`off = stock`).
+   */
+  OEChatsKeepAttachButton: false,
+  OEChatsHideMoneyButton: false,
+  OEChatsUnreadCapsule: false,
+  OEChatsDontAutoplayWidgets: false,
+  OEChatsDisableMarkdown: false,
+  /** Comma-separated formatting tooltip button order; empty = stock order. */
+  OEChatsTextStyleOrder: '',
+  /**
+   * Appearance drawer/header & Instant View utilities (`off = stock`).
+   */
+  OEAppearanceHideAccountsSection: false,
+  /** Left sidebar / app header title mode: 0 Stock/Telegram, 1 Name, 2 Username, 3 Exterayond, 4 Custom. */
+  OEAppearanceTitleText: 0,
+  OEAppearanceTitleCustomText: '',
+  OEAppearanceHideIvSummary: false
 } as const;
 
 export type ExterayondSettingsKey = keyof typeof OE_DEFAULTS;
@@ -874,7 +905,13 @@ const NUMERIC_RANGES: {[K in NumericKey]: readonly [min: number, max: number]} =
   /** Pill stack weather unit (`PILLS-05`): 0 Celsius, 1 Fahrenheit. */
   OEPillWeatherUnit: [0, 1],
   /** Map preview provider (`MAP-02`): 0 Telegram, 1 Yandex, 2 Off. */
-  OEMapPreviewProvider: [0, 2]
+  OEMapPreviewProvider: [0, 2],
+  /** Startup folder mode: 0 First, 1 Last, 2 Specific. */
+  OEGeneralStartupFolderMode: [0, 2],
+  OEGeneralStartupFolderId: [0, 999999],
+  OEGeneralStartupFolderLastId: [0, 999999],
+  /** Header title text mode: 0 Stock/Telegram, 1 Name, 2 Username, 3 Exterayond, 4 Custom. */
+  OEAppearanceTitleText: [0, 4]
 };
 
 /** A value of the wrong type or out of range falls back like an untrusted import. */
@@ -1227,7 +1264,12 @@ const LIVE_EVENT_KEYS: ExterayondSettingsKey[] = [
   'OEShowFeedTab', 'OEShowFeedUnreadCounter', 'OEFeedCategories', 'OEFeedExcludedPeers', 'OEChatsWideFeedPosts',
   'OETransProvider', 'OETransTargetLang', 'OETransAutoEnabled', 'OETransDoNotTranslate', 'OETransKeepOriginal',
   'OETransBeforeSendEnabled', 'OETransBeforeSendLang', 'OETransDeepLUseFreeApi',
-  'OEEmojiCustomFontEnabled', 'OEEmojiPackId'
+  'OEEmojiCustomFontEnabled', 'OEEmojiPackId',
+  'OEAppearanceLocalPremiumFolderIcons',
+  'OEChatsKeepAttachButton', 'OEChatsHideMoneyButton', 'OEChatsUnreadCapsule',
+  'OEChatsDontAutoplayWidgets', 'OEChatsDisableMarkdown', 'OEChatsTextStyleOrder',
+  'OEAppearanceHideAccountsSection', 'OEAppearanceTitleText', 'OEAppearanceTitleCustomText',
+  'OEAppearanceHideIvSummary', 'OEAppearanceMd3QrScanner'
 ];
 
 /** Sets one setting (validated) and writes the whole record back. */
@@ -1705,7 +1747,8 @@ export const getHashtagSearchType = (publicChannel: boolean): 'my' | 'public' | 
 const MD3_BOOLEAN_KEYS = [
   'OEAppearanceNewLoadingStyle',
   'OEAppearanceNewNavigationBarStyle', 'OEAppearanceM3ListItems',
-  'OEAppearanceMd3Player', 'OEAppearanceMd3MiniPlayer'
+  'OEAppearanceMd3Player', 'OEAppearanceMd3MiniPlayer',
+  'OEAppearanceMd3Dialogs', 'OEAppearanceMd3QrScanner'
 ] as const;
 
 export const getMd3StyleCount = () => MD3_BOOLEAN_KEYS.filter((key) => exterayondSettings[key]).length +
@@ -1874,6 +1917,46 @@ export const FORMAT_TOOLTIP_TOGGLE_KEYS = {
   superscript: 'TextSuperscript'
 } as const satisfies Record<string, ExterayondSettingsKey>;
 
+export type TextStyleButtonId = keyof typeof FORMAT_TOOLTIP_TOGGLE_KEYS;
+
+export const DEFAULT_TEXT_STYLE_ORDER: readonly TextStyleButtonId[] = [
+  'bold',
+  'italic',
+  'underline',
+  'strikethrough',
+  'quote',
+  'spoiler',
+  'date',
+  'link',
+  'monospace',
+  'highlight',
+  'subscript',
+  'superscript'
+];
+
+/** Parses `OEChatsTextStyleOrder` into a validated full button order. */
+export const getTextStyleOrder = (raw: string = exterayondSettings.OEChatsTextStyleOrder): TextStyleButtonId[] => {
+  if(!raw) return [...DEFAULT_TEXT_STYLE_ORDER];
+  const validSet = new Set<string>(DEFAULT_TEXT_STYLE_ORDER);
+  const result: TextStyleButtonId[] = [];
+  for(const part of raw.split(',')) {
+    const id = part.trim() as TextStyleButtonId;
+    if(validSet.has(id) && !result.includes(id)) {
+      result.push(id);
+    }
+  }
+  for(const id of DEFAULT_TEXT_STYLE_ORDER) {
+    if(!result.includes(id)) result.push(id);
+  }
+  return result;
+};
+
+/** Serializes a text-style button order; returns empty string when equal to stock default. */
+export const formatTextStyleOrder = (order: readonly TextStyleButtonId[]): string => {
+  const value = order.join(',');
+  return value === DEFAULT_TEXT_STYLE_ORDER.join(',') ? '' : value;
+};
+
 /** Android `PlayerStyle.order()`: 0 progress, 1 controls, 2 actions. */
 export const DEFAULT_PLAYER_BLOCK_ORDER = [0, 1, 2] as const;
 
@@ -2029,6 +2112,11 @@ if(typeof document !== 'undefined') {
       classList.toggle('oe-md3-mini-progress-none', getPlayerMiniProgress() === 2);
       classList.toggle('oe-md3-mini-progress-border', getPlayerMiniProgress() === 3);
       classList.toggle('oe-md3-dialogs', exterayondSettings.OEAppearanceMd3Dialogs);
+      classList.toggle('oe-md3-qr-scanner', exterayondSettings.OEAppearanceMd3QrScanner);
+      classList.toggle('oe-keep-attach-button', exterayondSettings.OEChatsKeepAttachButton);
+      classList.toggle('oe-hide-money-button', exterayondSettings.OEChatsHideMoneyButton);
+      classList.toggle('oe-unread-capsule', exterayondSettings.OEChatsUnreadCapsule);
+      classList.toggle('oe-hide-iv-summary', exterayondSettings.OEAppearanceHideIvSummary);
       classList.toggle('oe-no-reply-colors', !exterayondSettings.OEChatsReplyColors);
       classList.toggle('oe-no-reply-emoji', !exterayondSettings.OEChatsReplyEmoji);
       classList.toggle('oe-no-reply-background', !exterayondSettings.OEChatsReplyBackground);

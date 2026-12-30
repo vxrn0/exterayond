@@ -78,7 +78,7 @@ export default function showLinkQrCodePopup(options: LinkQrCodePopupOptions) {
     return (
       <>
         <PopupElement.Body class={styles.body}>
-          <div ref={host} class={styles.card} />
+          <div ref={host} class={classNames(styles.card, 'oe-qr-card')} />
           <div class={classNames(styles.about, 'text-overflow-wrap')}>{i18n(aboutLangKey)}</div>
         </PopupElement.Body>
         <PopupElement.Footer>
@@ -94,7 +94,7 @@ export default function showLinkQrCodePopup(options: LinkQrCodePopupOptions) {
 
   createPopup(() => (
     <PopupElement
-      class={styles.popup}
+      class={classNames(styles.popup, 'oe-qr-popup')}
       show={show()}
       closable
       old

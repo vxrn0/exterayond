@@ -1,11 +1,15 @@
-import {createSignal, onCleanup, Show} from 'solid-js';
+import {createSignal, For, onCleanup, Show} from 'solid-js';
 import Row from '@components/rowTsx';
 import Section from '@components/section';
 import RangeSettingSelector from '@components/rangeSettingSelector';
 import CheckboxFieldTsx from '@components/checkboxFieldTsx';
 import ExterayondSelectRow from '@components/exterayondSelectRow';
 import type {ColorPickerColor} from '@components/colorPicker';
-import {i18n} from '@lib/langPack';
+import I18n, {i18n} from '@lib/langPack';
+import {FOLDER_ID_ALL} from '@lib/appManagers/constants';
+import {getLocalFolderIcon, setLocalFolderIcon} from '@lib/exterayondFolderIcons';
+import useFolders from '@stores/folders';
+import {InputFieldTsx} from '@components/inputFieldTsx';
 import rootScope from '@lib/rootScope';
 import themeController from '@helpers/themeController';
 import {subscribeOn} from '@helpers/solid/subscribeOn';
@@ -237,6 +241,7 @@ const AccentColorSection = (props: {registerPendingAccent?: (api: PendingAccentA
 
 const ExterayondAppearance = () => {
   const [exterayondSettings, setExterayondSetting] = useExterayondSettings();
+  const {folderItems} = useFolders();
   const [tab] = useSuperTab();
   let pendingAccentApi: PendingAccentApi | undefined;
 
@@ -247,7 +252,9 @@ const ExterayondAppearance = () => {
     ['OEAppearanceNewNavigationBarStyle', 'Exterayond.Md3.Navigation'],
     ['OEAppearanceM3ListItems', 'Exterayond.Md3.ListItems'],
     ['OEAppearanceMd3Player', 'Exterayond.Md3.Player'],
-    ['OEAppearanceMd3MiniPlayer', 'Exterayond.Md3.MiniPlayer']
+    ['OEAppearanceMd3MiniPlayer', 'Exterayond.Md3.MiniPlayer'],
+    ['OEAppearanceMd3Dialogs', 'Exterayond.Md3.Dialogs'],
+    ['OEAppearanceMd3QrScanner', 'Exterayond.Md3.QrScanner']
   ] as const;
 
   // * Android PlayerStyleEditor.refreshVisibility: size for the framed covers,
@@ -431,18 +438,6 @@ const ExterayondAppearance = () => {
             </Row>
           ))}
         </details>
-        {/* * the ninth MD3 part (packet 065) stays an independent row below the
-          * collapsible 7-item list counted by x/7 */}
-        <Row>
-          <Row.CheckboxFieldToggle>
-            <CheckboxFieldTsx
-              toggle
-              checked={exterayondSettings.OEAppearanceMd3Dialogs}
-              onChange={(value) => setExterayondSetting('OEAppearanceMd3Dialogs', value)}
-            />
-          </Row.CheckboxFieldToggle>
-          <Row.Title>{i18n('Exterayond.Md3.Dialogs')}</Row.Title>
-        </Row>
       </Section>
       <Section name="Exterayond.Player.Cover" caption="Exterayond.Player.StyleInfo">
         <ExterayondSelectRow
@@ -812,6 +807,47 @@ const ExterayondAppearance = () => {
           ]}
           onChange={(value) => setExterayondSetting('IgnoreUnreadCount', value)}
         />
+        <Row>
+          <Row.CheckboxFieldToggle>
+            <CheckboxFieldTsx
+              toggle
+              checked={exterayondSettings.OEAppearanceLocalPremiumFolderIcons}
+              onChange={(value) => setExterayondSetting('OEAppearanceLocalPremiumFolderIcons', value)}
+            />
+          </Row.CheckboxFieldToggle>
+          <Row.Title>{i18n('Exterayond.LocalFolderIcons')}</Row.Title>
+          <Row.Subtitle>{i18n('Exterayond.LocalFolderIcons.Info')}</Row.Subtitle>
+        </Row>
+        <Show when={exterayondSettings.OEAppearanceLocalPremiumFolderIcons}>
+          <details class="exterayond-options-reveal">
+            <summary>{i18n('Exterayond.LocalFolderIcons.Edit')}</summary>
+            <For each={folderItems}>
+              {(item) => (
+                <div class="oe-custom-seed-row">
+                  <span>
+                    {item.id === FOLDER_ID_ALL ? I18n.format('FilterAllChatsShort', true) : (item.filter.title?.text || `#${item.id}`)}
+                  </span>
+                  <input
+                    type="text"
+                    maxLength={8}
+                    placeholder="📁"
+                    value={getLocalFolderIcon(item.id) || ''}
+                    onInput={(e) => setLocalFolderIcon(item.id, e.currentTarget.value)}
+                    style={{
+                      width: '4rem',
+                      'text-align': 'center',
+                      height: '2rem',
+                      'border-radius': '0.5rem',
+                      border: '1px solid var(--border-color)',
+                      background: 'var(--background-color-true)',
+                      color: 'var(--primary-text-color)'
+                    }}
+                  />
+                </div>
+              )}
+            </For>
+          </details>
+        </Show>
       </Section>
       <Section name="Exterayond.AvatarCorners">
         <div class="exteraless-avatar-preview">
@@ -1005,6 +1041,49 @@ const ExterayondAppearance = () => {
           </Row.CheckboxFieldToggle>
           <Row.Title>{i18n('Exterayond.ProfileMusicCard')}</Row.Title>
           <Row.Subtitle>{i18n('Exterayond.ProfileMusicCard.Info')}</Row.Subtitle>
+        </Row>
+        <Row>
+          <Row.CheckboxFieldToggle>
+            <CheckboxFieldTsx
+              toggle
+              checked={exterayondSettings.OEAppearanceHideAccountsSection}
+              onChange={(value) => setExterayondSetting('OEAppearanceHideAccountsSection', value)}
+            />
+          </Row.CheckboxFieldToggle>
+          <Row.Title>{i18n('Exterayond.HideAccountsSection')}</Row.Title>
+          <Row.Subtitle>{i18n('Exterayond.HideAccountsSection.Info')}</Row.Subtitle>
+        </Row>
+        <ExterayondSelectRow
+          title="Exterayond.TitleText"
+          value={exterayondSettings.OEAppearanceTitleText}
+          options={[
+            {value: 0, label: 'Exterayond.TitleText.Stock'},
+            {value: 1, label: 'Exterayond.TitleText.Name'},
+            {value: 2, label: 'Exterayond.TitleText.Username'},
+            {value: 3, label: 'Exterayond.TitleText.Exterayond'},
+            {value: 4, label: 'Exterayond.TitleText.Custom'}
+          ]}
+          onChange={(value) => setExterayondSetting('OEAppearanceTitleText', value)}
+        />
+        <Show when={exterayondSettings.OEAppearanceTitleText === 4}>
+          <div style={{padding: '0 1rem 0.75rem'}}>
+            <InputFieldTsx
+              label="Exterayond.TitleText.CustomLabel"
+              value={exterayondSettings.OEAppearanceTitleCustomText}
+              onRawInput={(value: string) => setExterayondSetting('OEAppearanceTitleCustomText', value)}
+            />
+          </div>
+        </Show>
+        <Row>
+          <Row.CheckboxFieldToggle>
+            <CheckboxFieldTsx
+              toggle
+              checked={exterayondSettings.OEAppearanceHideIvSummary}
+              onChange={(value) => setExterayondSetting('OEAppearanceHideIvSummary', value)}
+            />
+          </Row.CheckboxFieldToggle>
+          <Row.Title>{i18n('Exterayond.HideIvSummary')}</Row.Title>
+          <Row.Subtitle>{i18n('Exterayond.HideIvSummary.Info')}</Row.Subtitle>
         </Row>
       </Section>
       <Section name="Exterayond.PremiumEffects" caption="Exterayond.PremiumEffects.Info">

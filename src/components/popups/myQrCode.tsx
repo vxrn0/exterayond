@@ -547,8 +547,8 @@ function MyQrCodePopup(props: {
   return (
     <PopupElement
       managers={managers}
-      class={classNames(styles.popup, mediaSizes.isMobile && styles.fullscreen)}
-      containerClass={styles.popupContainer}
+      class={classNames(styles.popup, 'oe-qr-popup', mediaSizes.isMobile && styles.fullscreen)}
+      containerClass={classNames(styles.popupContainer, 'oe-qr-popup-container')}
       containerProps={{'aria-label': I18n.format('QRCode.Title', true)}}
       closable
       show={ready()}
@@ -662,12 +662,12 @@ function MyQrCodePopup(props: {
               )}
             </For>
           </div>
-          <div ref={islandElement} class={classNames(styles.island, panel() && styles.islandAway)} role="group" aria-label={I18n.format('QRCode.Title', true)}>
+          <div ref={islandElement} class={classNames(styles.island, 'oe-qr-island', panel() && styles.islandAway)} role="group" aria-label={I18n.format('QRCode.Title', true)}>
             <For each={PANELS}>
               {(item) => (
                 <Button.Icon
                   ref={(element) => buttons[item.id] = element}
-                  class={classNames('btn-icon', styles.control, item.iconClass)}
+                  class={classNames('btn-icon', styles.control, 'oe-qr-control', item.iconClass)}
                   icon={item.icon}
                   aria-label={I18n.format(item.title, true)}
                   aria-expanded={panel() === item.id}
@@ -678,9 +678,9 @@ function MyQrCodePopup(props: {
             </For>
           </div>
         </Show>
-        <ExportCopyButton actions={exportActions} class={classNames(styles.control, styles.copy, styles.iconCopy, exportAway() && styles.controlAway)} />
-        <div class={styles.bar}>
-          <ExportShareSaveButtons actions={exportActions} class={classNames(styles.control, exportAway() && styles.controlAway)} shareClass={styles.iconShare} saveClass={styles.iconSave} groupClass={styles.barGroup} shareRef={(element) => shareButton = element} />
+        <ExportCopyButton actions={exportActions} class={classNames(styles.control, styles.copy, styles.iconCopy, 'oe-qr-control', exportAway() && styles.controlAway)} />
+        <div class={classNames(styles.bar, 'oe-qr-bar')}>
+          <ExportShareSaveButtons actions={exportActions} class={classNames(styles.control, 'oe-qr-control', exportAway() && styles.controlAway)} shareClass={styles.iconShare} saveClass={styles.iconSave} groupClass={styles.barGroup} shareRef={(element) => shareButton = element} />
         </div>
       </div>
     </PopupElement>
