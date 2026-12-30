@@ -721,6 +721,11 @@ export const OE_DEFAULTS = {
   OEAiSystemPrompt: '',
   OEAiReplaceEditor: false,
   OEAiReplaceSummary: false,
+  OEAiTemperature: 0.7,
+  OEAiInsertAsQuote: false,
+  OEAiShowResponseOnly: false,
+  OEAiActiveProviderId: '',
+  OEAiActiveRoleId: '',
   /**
    * Seasonal canvas effects (`LOOK-06` & `W-7`): 0 Off, 1 Snow, 2 Fireworks.
    * Scope: 0 Header, 1 Chat, 2 Both.
@@ -882,7 +887,9 @@ const NUMERIC_RANGES: {[K in NumericKey]: readonly [min: number, max: number]} =
   /** Pill stack weather unit (`PILLS-05`): 0 Celsius, 1 Fahrenheit. */
   OEPillWeatherUnit: [0, 1],
   /** Map preview provider (`MAP-02`): 0 Telegram, 1 Yandex, 2 Off. */
-  OEMapPreviewProvider: [0, 2]
+  OEMapPreviewProvider: [0, 2],
+  /** Built-in AI Assistant sampling temperature (`0.0..2.0`). */
+  OEAiTemperature: [0, 2]
 };
 
 /** A value of the wrong type or out of range falls back like an untrusted import. */
@@ -894,7 +901,8 @@ const clampAnySetting = (key: ExterayondSettingsKey, value: unknown): boolean | 
       return fallback;
     }
 
-    return Math.max(min, Math.min(max, key === 'stickerSize' ? value : Math.round(value)));
+    const isFloat = key === 'stickerSize' || key === 'OEAiTemperature';
+    return Math.max(min, Math.min(max, isFloat ? Math.round(value * 100) / 100 : Math.round(value)));
   }
 
   if(typeof fallback === 'string') {
