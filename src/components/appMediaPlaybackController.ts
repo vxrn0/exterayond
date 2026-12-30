@@ -1,3 +1,4 @@
+import {createEffect, createRoot} from 'solid-js';
 import type {MyDocument} from '@appManagers/appDocsManager';
 import type {SearchSuperContext} from '@components/appSearchSuper';
 import rootScope from '@lib/rootScope';
@@ -248,6 +249,15 @@ export class AppMediaPlaybackController extends EventListenerBase<{
       if(!this.pause() && this.pip) {
         this.pip.pause();
       }
+    });
+
+    createRoot(() => {
+      createEffect(() => {
+        const preserves = !exterayondSettings.OEPlayerIndependentPitch;
+        if(this.playingMedia && 'preservesPitch' in this.playingMedia) {
+          (this.playingMedia as HTMLMediaElement & {preservesPitch: boolean}).preservesPitch = preserves;
+        }
+      });
     });
 
     // * exteraless pauseOnMinimizeVoice / pauseOnMinimizeRound / autoPauseVideo:

@@ -37,6 +37,7 @@ import {
 import {extractPaletteFromImage, paletteToCssVars, type Md3PlayerPalette} from '@components/popups/md3PlayerColors';
 import {
   buildLyricsQuery,
+  fetchItunesArtwork,
   fetchOnlineLyrics,
   getCachedLyrics,
   isLyricsKnownMissing,
@@ -60,6 +61,52 @@ const COVER_EMPHASIZED = 'cubic-bezier(.2, 0, 0, 1)';
 
 /** Non-default cover styles; index is `coverStyle - 1` (0 card needs no class). */
 const COVER_STYLE_CLASSES = ['is-wide', 'is-full', 'is-disc'] as const;
+
+type AudioAnalyserEntry = {
+  ctx: AudioContext;
+  analyser: AnalyserNode;
+  data: Uint8Array<ArrayBuffer>;
+};
+
+const mediaAnalysers = new WeakMap<HTMLMediaElement, AudioAnalyserEntry | null>();
+
+function getOrCreateAnalyser(media: HTMLMediaElement): AudioAnalyserEntry | undefined {
+  if(mediaAnalysers.has(media)) {
+    const existing = mediaAnalysers.get(media);
+    if(existing && existing.ctx.state === 'suspended') {
+      void existing.ctx.resume().catch(() => {});
+    }
+    return existing || undefined;
+  }
+  const AudioCtx = window.AudioContext || (window as unknown as {webkitAudioContext?: typeof AudioContext}).webkitAudioContext;
+  if(!AudioCtx) {
+    mediaAnalysers.set(media, null);
+    return undefined;
+  }
+  try {
+    const ctx = new AudioCtx();
+    const source = ctx.createMediaElementSource(media);
+    const analyser = ctx.createAnalyser();
+    analyser.fftSize = 128;
+    analyser.smoothingTimeConstant = 0.78;
+    source.connect(analyser);
+    analyser.connect(ctx.destination);
+    const entry: AudioAnalyserEntry = {
+      ctx,
+      analyser,
+      data: new Uint8Array(new ArrayBuffer(analyser.frequencyBinCount))
+    };
+    mediaAnalysers.set(media, entry);
+    if(ctx.state === 'suspended') {
+      void ctx.resume().catch(() => {});
+    }
+    return entry;
+  } catch{
+    // CORS-tainted or already-routed media elements cannot be analysed; never break playback.
+    mediaAnalysers.set(media, null);
+    return undefined;
+  }
+}
 
 type PanelMode = 'none' | 'lyrics' | 'queue';
 
@@ -150,6 +197,8 @@ export default function showMd3Player(controller: AppMediaPlaybackController) {
     const [lyricsData, setLyricsData] = createSignal<LyricsData>();
     const [queueItems, setQueueItems] = createSignal<Md3QueueEntry[]>([]);
     const [menuOpen, setMenuOpen] = createSignal(false);
+    const [rhythmLevel, setRhythmLevel] = createSignal(0);
+    const [rhythmBass, setRhythmBass] = createSignal(0);
     const readIsDark = () => {
       try { return themeController.isNight(); } catch{ return true; }
     };
@@ -163,8 +212,10 @@ export default function showMd3Player(controller: AppMediaPlaybackController) {
     let coverBox: HTMLDivElement;
     let contentEl: HTMLDivElement;
     let coverCleanup: () => void;
+    let coverAbort: AbortController | undefined;
     let lyricsAbort: AbortController | undefined;
     let lyricsDocKey: string | undefined;
+    let karaokeRafId: number | undefined;
 
     const run = (action: () => void) => {
       if(!isSessionLeaving(session)) action();
@@ -283,6 +334,8 @@ export default function showMd3Player(controller: AppMediaPlaybackController) {
         loadLyrics();
       }
       coverCleanup?.();
+      coverAbort?.abort();
+      coverAbort = undefined;
       cover.replaceChildren();
       cover.style.width = '';
       cover.style.height = '';
@@ -298,6 +351,31 @@ export default function showMd3Player(controller: AppMediaPlaybackController) {
         }).then(() => {
           readCoverImage();
         }).catch(() => {});
+      } else {
+        const meta = getAudioTitles(next.doc);
+        const abort = new AbortController();
+        coverAbort = abort;
+        const targetDocId = next.doc.id;
+        void fetchItunesArtwork(meta?.performer, meta?.title, abort.signal).then((url) => {
+          if(abort.signal.aborted || coverDocId !== targetDocId || !url || !cover) return;
+          const img = document.createElement('img');
+          img.crossOrigin = 'anonymous';
+          img.alt = '';
+          img.decoding = 'async';
+          img.src = url;
+          img.addEventListener('load', () => {
+            if(coverDocId !== targetDocId) return;
+            setCoverSrc(url);
+            try {
+              setCoverPalette(extractPaletteFromImage(img, isDark()));
+            } catch{}
+          }, {once: true});
+          img.addEventListener('error', () => {
+            if(coverDocId !== targetDocId) return;
+            img.remove();
+          }, {once: true});
+          cover.replaceChildren(img);
+        }).catch(() => {});
       }
     };
 
@@ -306,7 +384,79 @@ export default function showMd3Player(controller: AppMediaPlaybackController) {
       mediaListeners.removeAll();
       progress.removeListeners();
       coverCleanup?.();
+      coverAbort?.abort();
       lyricsAbort?.abort();
+      if(karaokeRafId !== undefined) cancelAnimationFrame(karaokeRafId);
+    });
+
+    createEffect(() => {
+      const shouldTick = panel() === 'lyrics' && playing();
+      if(!shouldTick) return;
+      let cancelled = false;
+      const tick = () => {
+        if(cancelled) return;
+        const media = details().media;
+        if(media && !media.paused) {
+          setTime(media.currentTime || 0);
+        }
+        karaokeRafId = requestAnimationFrame(tick);
+      };
+      karaokeRafId = requestAnimationFrame(tick);
+      onCleanup(() => {
+        cancelled = true;
+        if(karaokeRafId !== undefined) {
+          cancelAnimationFrame(karaokeRafId);
+          karaokeRafId = undefined;
+        }
+      });
+    });
+
+    createEffect(() => {
+      const enabled = exterayondSettings.OEPlayerRhythmBackground && playing();
+      const media = details().media;
+      if(!enabled || !media || !liteMode.isAvailable('animations')) {
+        setRhythmLevel(0);
+        setRhythmBass(0);
+        return;
+      }
+      const entry = getOrCreateAnalyser(media);
+      if(!entry) {
+        setRhythmLevel(0);
+        setRhythmBass(0);
+        return;
+      }
+      let rafId = 0;
+      let cancelled = false;
+      const tick = () => {
+        if(cancelled) return;
+        try {
+          entry.analyser.getByteFrequencyData(entry.data);
+          const bins = entry.data;
+          let sum = 0;
+          let bassSum = 0;
+          const bassBins = Math.min(8, bins.length);
+          for(let i = 0; i < bins.length; i++) {
+            sum += bins[i];
+            if(i < bassBins) bassSum += bins[i];
+          }
+          const avg = bins.length ? sum / (bins.length * 255) : 0;
+          const bass = bassBins ? bassSum / (bassBins * 255) : 0;
+          setRhythmLevel(Math.min(1, avg * 1.6));
+          setRhythmBass(Math.min(1, bass * 1.4));
+        } catch{
+          setRhythmLevel(0);
+          setRhythmBass(0);
+          return;
+        }
+        rafId = requestAnimationFrame(tick);
+      };
+      rafId = requestAnimationFrame(tick);
+      onCleanup(() => {
+        cancelled = true;
+        if(rafId) cancelAnimationFrame(rafId);
+        setRhythmLevel(0);
+        setRhythmBass(0);
+      });
     });
 
     createEffect(() => {
@@ -480,6 +630,8 @@ export default function showMd3Player(controller: AppMediaPlaybackController) {
       '--oe-player-artist-size': playerTitleSizes()[1] + 'px',
       '--oe-player-controls-scale': '' + playerControlsScale(),
       '--oe-player-spin-duration': DISC_SPIN_DURATION,
+      '--oe-rhythm-level': rhythmLevel().toFixed(3),
+      '--oe-rhythm-bass': rhythmBass().toFixed(3),
       ...paletteVars()
     });
 
@@ -576,7 +728,10 @@ export default function showMd3Player(controller: AppMediaPlaybackController) {
 
     const actionsBlock = () => (
       <Show when={exterayondSettings.OEPlayerShowActions}>
-        <div class={styles.actionsRow}>
+        <div
+          class={styles.actionsRow}
+          classList={{[styles.actionsIsland]: exterayondSettings.OEPlayerActionsStyle === 1}}
+        >
           <button
             type="button"
             class={styles.actionPill}
@@ -636,9 +791,20 @@ export default function showMd3Player(controller: AppMediaPlaybackController) {
             <div class={styles.backdropScrim} />
           </div>
         </Show>
+        <Show when={exterayondSettings.OEPlayerRhythmBackground}>
+          <div
+            class={styles.rhythmBackdrop}
+            style={{
+              '--oe-rhythm-level': rhythmLevel().toFixed(3),
+              '--oe-rhythm-bass': rhythmBass().toFixed(3)
+            }}
+            aria-hidden="true"
+          />
+        </Show>
         <div
           ref={contentEl}
           class={contentClass()}
+          classList={{[styles['is-rhythm']]: exterayondSettings.OEPlayerRhythmBackground}}
           style={styleVars()}
           aria-label={I18n.format('Exterayond.Md3.Player', true)}
           onClick={() => menuOpen() && setMenuOpen(false)}

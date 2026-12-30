@@ -161,6 +161,28 @@ defineStories('exterayond', [
       const {default: showExterayondUserCssPopup} = await import('@components/popups/exterayondUserCss');
       showExterayondUserCssPopup();
     }
+  },
+  {
+    id: 'exterayondCrossAccountForward',
+    title: 'Forward to another account',
+    open: async(ctx) => {
+      const {default: showExterayondCrossAccountForwardPopup} = await import('@components/popups/exterayondCrossAccountForward');
+      const peerId = ctx.peer('private');
+      const msg = ctx.message('private');
+      showExterayondCrossAccountForwardPopup({
+        peerId,
+        message: msg?._ === 'message' ? msg : undefined,
+        previewAccounts: [
+          {accountNumber: 2, userId: 200001, label: 'Work Account'},
+          {accountNumber: 3, userId: 200002, label: 'Alt Account'}
+        ],
+        previewDialogs: [
+          {peerId: 200001, title: 'Saved Messages', isSaved: true},
+          {peerId: 200100, title: 'Design Team'},
+          {peerId: 200200, title: 'Alice'}
+        ]
+      });
+    }
   }
 ]);
 

@@ -4,7 +4,7 @@ import getAudioTitles from '@appManagers/utils/docs/getAudioTitles';
 import {IconTsx} from '@components/iconTsx';
 import toHHMMSS from '@helpers/string/toHHMMSS';
 import I18n, {i18n} from '@lib/langPack';
-import {lyricIndexAt, type LyricsData} from '@components/popups/md3PlayerLyrics';
+import {lyricIndexAt, type LyricLine, type LyricsData} from '@components/popups/md3PlayerLyrics';
 import styles from '@components/popups/md3Player.module.scss';
 
 export type Md3LyricsState = 'idle' | 'loading' | 'offer' | 'not_found' | 'error' | 'instrumental' | 'ready';
@@ -55,6 +55,39 @@ export function Md3LyricsPanel(props: {
     return data.synced
       ? I18n.format('Exterayond.Player.Lyrics.SourceSynced', true, [provider])
       : I18n.format('Exterayond.Player.Lyrics.SourcePlain', true, [provider]);
+  };
+
+  const renderLineContent = (line: LyricLine, lineIdx: number, nextLineTime?: number) => {
+    const words = line.words;
+    if(!words?.length || lineIdx !== activeIndex()) {
+      return line.text;
+    }
+    return (
+      <For each={words}>
+        {(word, wIdx) => {
+          const progress = () => {
+            const now = props.timeMs;
+            if(now < word.time) return 0;
+            const end = word.endTime ?? words[wIdx() + 1]?.time ?? nextLineTime ?? (word.time + 600);
+            if(now >= end || end <= word.time) return 1;
+            return Math.max(0, Math.min(1, (now - word.time) / (end - word.time)));
+          };
+          const pct = () => `${(progress() * 100).toFixed(1)}%`;
+          return (
+            <span
+              class={styles.lyricWord}
+              classList={{
+                [styles.lyricWordPast]: progress() >= 1,
+                [styles.lyricWordActive]: progress() > 0 && progress() < 1
+              }}
+              style={{'--word-progress': pct()}}
+            >
+              {word.text}
+            </span>
+          );
+        }}
+      </For>
+    );
   };
 
   return (
@@ -125,7 +158,7 @@ export function Md3LyricsPanel(props: {
                   disabled={!props.lyrics!.synced}
                   onClick={() => props.lyrics!.synced && props.onSeek(line.time)}
                 >
-                  {line.text}
+                  {renderLineContent(line, idx(), props.lyrics!.lines[idx() + 1]?.time)}
                 </button>
               </Show>
             )}

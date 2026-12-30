@@ -39,6 +39,7 @@ import positionMenu, {MenuPositionPadding, positionFloatingMenu} from '@helpers/
 import {getAppWindow, getOverlayRoot} from '@helpers/appWindow';
 import contextMenuController from '@helpers/contextMenuController';
 import {pluginsRuntime} from '@plugins/runtime';
+import {hasMultipleSignedInAccounts} from '@lib/exterayondCrossAccountForward';
 import {attachContextMenuListener} from '@helpers/dom/attachContextMenuListener';
 import {getLinkFirstChild, holdLinkPlate} from '@helpers/dom/linkPress';
 import filterAsync from '@helpers/array/filterAsync';
@@ -1537,6 +1538,15 @@ export default class ChatContextMenu {
         this.chat.type !== ChatType.Scheduled &&
         (!isLocalMessage(this.message) || this.message.fromId === SERVICE_PEER_ID) &&
         this.message._ !== 'messageService'
+    }, {
+      icon: 'forward',
+      text: 'Exterayond.CrossForward.MenuItem',
+      onClick: this.onCrossAccountForwardClick,
+      verify: async() => !isAnchoredEphemeralMessage(this.message) &&
+        !this.noForwards &&
+        this.chat.type !== ChatType.Scheduled &&
+        this.message._ === 'message' &&
+        await hasMultipleSignedInAccounts()
     }, {
       // * CHAT-35 / Android NekoConfig.showRepeat: "Repeat" forwards the
       // * message back into the same chat (ChatActivity.repeatMessage's
@@ -3065,6 +3075,14 @@ export default class ChatContextMenu {
       snippet
     });
     toastNew({langPackKey: added ? 'Exterayond.Bookmarks.Added' : 'Exterayond.Bookmarks.Removed'});
+  };
+
+  private onCrossAccountForwardClick = async() => {
+    const message = this.message;
+    if(!message || message._ !== 'message') return;
+    const peerId = this.messagePeerId;
+    const {default: showExterayondCrossAccountForwardPopup} = await import('@components/popups/exterayondCrossAccountForward');
+    showExterayondCrossAccountForwardPopup({peerId, message});
   };
 
   private onSelectClick = () => {
