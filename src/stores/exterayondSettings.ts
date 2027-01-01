@@ -771,11 +771,11 @@ export const OE_DEFAULTS = {
   /** Name order: 0 Default, 1 First Last, 2 Last First. */
   OEGeneralNameOrder: 0,
   OEGeneralRememberAllBackMessages: false,
-  /**
-   * iOS-style translucent chat header & navigation bar (`LOOK-24`, `LOOK-25`).
-   */
+  /** iOS-style translucent chat header & navigation bar (`LOOK-24`, `LOOK-25`). */
   OEAppearanceIosChatHeader: false,
   OEAppearanceIosNavBar: false,
+  /** Settings row icon badge style: 0 Telegram (stock), 1 Material You colored, 2 Material You accent, 3 Minimal. */
+  OEAppearanceRowIconStyle: 0,
   /**
    * Theme palette derivation mode (`THEME-01`): 0 Classic Material, 1 Monet / Tonal.
    */
@@ -959,6 +959,8 @@ const NUMERIC_RANGES: {[K in NumericKey]: readonly [min: number, max: number]} =
   OEAppearanceColorSeedSource: [0, 3],
   /** Built-in base icon set (`ICONS-07`): 0 stock, 1 Solar, 2 Remix, 3 Material Symbols. */
   OEAppearanceBaseIconPack: [0, 3],
+  /** Settings row icon badge style: 0 Telegram (stock), 1 Material You colored, 2 Material You accent, 3 Minimal. */
+  OEAppearanceRowIconStyle: [0, 3],
   /** Custom Translator provider (`TRANS-01..18`): 0 TG, 1 Google, 2 Yandex, 3 MyMemory, 4 DeepL, 5 AI. */
   OETransProvider: [0, 5],
   /** Reverse image search engine: 0 Google Lens, 1 Yandex, 2 Bing, 3 TinEye. */
@@ -2287,6 +2289,9 @@ if(typeof document !== 'undefined') {
       classList.toggle('oe-local-premium', exterayondSettings.OEOtherLocalPremium);
       classList.toggle('oe-ios-chat-header', exterayondSettings.OEAppearanceIosChatHeader);
       classList.toggle('oe-ios-nav-bar', exterayondSettings.OEAppearanceIosNavBar);
+      classList.toggle('oe-row-icons-m3-colored', exterayondSettings.OEAppearanceRowIconStyle === 1);
+      classList.toggle('oe-row-icons-m3-accent', exterayondSettings.OEAppearanceRowIconStyle === 2);
+      classList.toggle('oe-row-icons-minimal', exterayondSettings.OEAppearanceRowIconStyle === 3);
       classList.toggle('oe-hide-profile-music-card', !exterayondSettings.OEAppearanceProfileMusicCard);
       if(exterayondSettings.DeletedMarkColor) {
         style.setProperty('--oe-ayu-deleted-color', '#' + ((exterayondSettings.DeletedMarkColor >>> 0) & 0xffffff).toString(16).padStart(6, '0'));

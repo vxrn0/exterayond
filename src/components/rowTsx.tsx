@@ -17,7 +17,7 @@ import createComponentContext, {ComponentContextValue} from '@helpers/solid/crea
 import createContextMenu from '@helpers/dom/createContextMenu';
 import {hasMouseMovedSinceDown} from '@helpers/dom/clickEvent';
 import ListenerSetter from '@helpers/listenerSetter';
-import {getRowIconBackgroundImage} from '@helpers/rowIconBackground';
+import {getRowIconBackgroundColor, getRowIconBackgroundImage} from '@helpers/rowIconBackground';
 import {attachHotClassName} from '@helpers/solid/classname';
 import buttonKeyDown from '@helpers/solid/buttonKeyDown';
 import labelControl from '@helpers/dom/labelControl';
@@ -434,7 +434,8 @@ Row.Icon = (props: {
         props.class
       )}
       style={!props.noBackground && {
-        'background-image': getRowIconBackgroundImage(props.icon)
+        'background-image': getRowIconBackgroundImage(props.icon),
+        '--oe-row-icon-base-color': props.icon === 'premium_badge' ? 'var(--primary-color)' : getRowIconBackgroundColor(props.icon)
       }}
     >
       {props.text ?

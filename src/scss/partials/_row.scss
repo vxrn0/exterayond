@@ -590,3 +590,47 @@ $row-border-radius: $border-radius-medium;
     border-end-end-radius: var(--oe-m3-outer-radius);
   }
 }
+
+// * Settings row icon tile styles (`OEAppearanceRowIconStyle`)
+:root.oe-row-icons-m3-colored .row-icon.row-icon-colored,
+.oe-row-icon-preview-tile.is-m3-colored {
+  background-image: none !important;
+  border-radius: 50%;
+  background-color: color-mix(in srgb, var(--oe-row-icon-base-color, var(--primary-color)) 18%, var(--surface-color));
+  color: color-mix(in srgb, var(--oe-row-icon-base-color, var(--primary-color)) 82%, var(--primary-text-color));
+}
+
+html.night.oe-row-icons-m3-colored .row-icon.row-icon-colored,
+html.night .oe-row-icon-preview-tile.is-m3-colored {
+  background-color: color-mix(in srgb, var(--oe-row-icon-base-color, var(--primary-color)) 24%, var(--surface-color));
+  color: color-mix(in srgb, var(--oe-row-icon-base-color, var(--primary-color)) 68%, #fff);
+}
+
+:root.oe-row-icons-m3-accent .row-icon.row-icon-colored,
+.oe-row-icon-preview-tile.is-m3-accent {
+  background-image: none !important;
+  border-radius: 50%;
+  background-color: var(--oe-m3-secondary-container, color-mix(in srgb, var(--primary-color) 16%, transparent));
+  color: var(--oe-m3-on-secondary-container, var(--primary-color));
+}
+
+:root.oe-row-icons-minimal .row-icon.row-icon-colored,
+.oe-row-icon-preview-tile.is-minimal {
+  background-image: none !important;
+  border-radius: 0;
+  background-color: transparent;
+  color: var(--secondary-text-color);
+}
+
+.oe-row-icon-preview-tile {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: .5rem;
+  font-size: 1.125rem;
+  line-height: 1;
+  color: #fff;
+  flex-shrink: 0;
+}

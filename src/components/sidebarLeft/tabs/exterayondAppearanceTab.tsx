@@ -5,6 +5,9 @@ import RangeSettingSelector from '@components/rangeSettingSelector';
 import CheckboxFieldTsx from '@components/checkboxFieldTsx';
 import ExterayondSelectRow from '@components/exterayondSelectRow';
 import type {ColorPickerColor} from '@components/colorPicker';
+import {IconTsx} from '@components/iconTsx';
+import {getRowIconBackgroundColor, getRowIconBackgroundImage} from '@helpers/rowIconBackground';
+import type {LangPackKey} from '@lib/langPack';
 import I18n, {i18n} from '@lib/langPack';
 import {FOLDER_ID_ALL} from '@lib/appManagers/constants';
 import {getLocalFolderIcon, setLocalFolderIcon} from '@lib/exterayondFolderIcons';
@@ -238,6 +241,44 @@ const AccentColorSection = (props: {registerPendingAccent?: (api: PendingAccentA
     </Section>
   );
 };
+
+const ROW_ICON_PREVIEW_ICONS: readonly Icon[] = [
+  'time_filled',
+  'location_filled',
+  'link_filled',
+  'commentssticker_filled'
+];
+
+const ROW_ICON_STYLE_OPTIONS: readonly {
+  value: 0 | 1 | 2 | 3;
+  nameKey: LangPackKey;
+  subtitleKey: LangPackKey;
+  previewClass?: string;
+}[] = [
+  {
+    value: 0,
+    nameKey: 'Exterayond.RowIconStyle.Stock',
+    subtitleKey: 'Exterayond.RowIconStyle.Stock.Info'
+  },
+  {
+    value: 1,
+    nameKey: 'Exterayond.RowIconStyle.M3Colored',
+    subtitleKey: 'Exterayond.RowIconStyle.M3Colored.Info',
+    previewClass: 'is-m3-colored'
+  },
+  {
+    value: 2,
+    nameKey: 'Exterayond.RowIconStyle.M3Accent',
+    subtitleKey: 'Exterayond.RowIconStyle.M3Accent.Info',
+    previewClass: 'is-m3-accent'
+  },
+  {
+    value: 3,
+    nameKey: 'Exterayond.RowIconStyle.Minimal',
+    subtitleKey: 'Exterayond.RowIconStyle.Minimal.Info',
+    previewClass: 'is-minimal'
+  }
+];
 
 const ExterayondAppearance = () => {
   const [exterayondSettings, setExterayondSetting] = useExterayondSettings();
@@ -1135,14 +1176,52 @@ const ExterayondAppearance = () => {
           <Row.Title>{i18n('Exterayond.WallpaperPattern')}</Row.Title>
           <Row.Subtitle>{i18n('Exterayond.WallpaperPattern.Info')}</Row.Subtitle>
         </Row>
-        <Row clickable={() => tab.slider.createTab(hotReloadGuard.tabs.AppExterayondIconPacksTab).open()}>
-          <Row.Icon icon="brush" />
-          <Row.Title>{i18n('Exterayond.IconPacks')}</Row.Title>
-        </Row>
         <Row clickable={() => import('@components/popups/exterayondEmojiPacks').then((m) => m.default())}>
           <Row.Icon icon="smile" />
           <Row.Title>{i18n('Exterayond.EmojiPacks.Title')}</Row.Title>
           <Row.Subtitle>{i18n('Exterayond.EmojiPacks.Enable.Info')}</Row.Subtitle>
+        </Row>
+      </Section>
+      <Section name="Exterayond.RowIconStyle" caption="Exterayond.RowIconStyle.Info">
+        <div class="oe-icon-pack-base-grid">
+          <For each={ROW_ICON_STYLE_OPTIONS}>{(option) => {
+            const selected = () => exterayondSettings.OEAppearanceRowIconStyle === option.value;
+            return (
+              <button
+                type="button"
+                class="oe-icon-pack-base-card"
+                classList={{'is-selected': selected()}}
+                aria-pressed={selected()}
+                onClick={() => setExterayondSetting('OEAppearanceRowIconStyle', option.value)}
+              >
+                <span class="oe-icon-pack-base-card-header">
+                  <span class="oe-icon-pack-base-card-title">{i18n(option.nameKey)}</span>
+                  <Show when={selected()}>
+                    <IconTsx icon="check" class="oe-icon-pack-base-card-check" data-oe-icon-stock="1" />
+                  </Show>
+                </span>
+                <span class="oe-icon-pack-base-card-desc">{i18n(option.subtitleKey)}</span>
+                <div class="oe-icon-pack-preview-strip">
+                  <For each={ROW_ICON_PREVIEW_ICONS}>{(icon) => (
+                    <span
+                      class="oe-row-icon-preview-tile"
+                      classList={option.previewClass ? {[option.previewClass]: true} : undefined}
+                      style={{
+                        'background-image': getRowIconBackgroundImage(icon),
+                        '--oe-row-icon-base-color': getRowIconBackgroundColor(icon)
+                      }}
+                    >
+                      <IconTsx icon={icon} data-oe-icon-stock="1" />
+                    </span>
+                  )}</For>
+                </div>
+              </button>
+            );
+          }}</For>
+        </div>
+        <Row clickable={() => tab.slider.createTab(hotReloadGuard.tabs.AppExterayondIconPacksTab).open()}>
+          <Row.Icon icon="brush" />
+          <Row.Title>{i18n('Exterayond.IconPacks')}</Row.Title>
         </Row>
       </Section>
       <Section name="Exterayond.Seasonal.Section">
